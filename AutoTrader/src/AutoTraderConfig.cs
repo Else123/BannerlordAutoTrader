@@ -102,7 +102,7 @@
 
         // On by default while this fork is in testing: the decision log is what makes in-game
         // behaviour diagnosable afterwards.
-        public static bool DebugMode { get; set; } = true;
+        public static bool DebugMode { get; set; } = false;
 
     }
 }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Module>
-	<Name value = "AutoTrader Speed (Dev)"/>
+	<Name value = "AutoTrader Speed"/>
 	<Id value = "AutoTraderSpeed"/>
-	<Version value = "v1.4.6"/>
+	<Version value = "v1.5.7"/>
 	<SingleplayerModule value="true"/>
 	<MultiplayerModule value="false"/>
 	<Official value="false"/>

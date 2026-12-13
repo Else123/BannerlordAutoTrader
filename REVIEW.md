@@ -1,5 +1,8 @@
 # Structure review and refactoring plan
 
+Snapshot of 2026-07-29, kept as a record and not updated since - test counts, file descriptions and
+the game version below are those of that day.
+
 State: `feature/speed-aware-mounts`, 53 unit tests, builds clean, runs in a v1.4.7 campaign.
 
 ## Where the code sits

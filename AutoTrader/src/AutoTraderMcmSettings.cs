@@ -24,7 +24,7 @@ namespace AutoTrader
     ///  - All animal decisions live in the Animals section, not spread across Buy and Sell.
     ///
     /// While this fork is being tested, the defaults deliberately switch every feature ON
-    /// (warehouse including caravan pickup, both hardwood supply routes, debug logging) so that a
+    /// (warehouse including caravan pickup, both hardwood supply routes) so that a
     /// playthrough exercises everything without hunting through the menu. Revisit these before a
     /// public release, where quieter defaults would make the better first impression.
     /// </summary>
@@ -34,7 +34,7 @@ namespace AutoTrader
         // keeps stored values for keys it already knows, so a new default alone would not apply.
         public override string Id => "AutoTraderSpeed_v3";
 
-        public override string DisplayName => "AutoTrader Speed (Dev)";
+        public override string DisplayName => "AutoTrader Speed";
 
         public override string FolderName => "AutoTraderSpeed";
 
@@ -294,10 +294,10 @@ namespace AutoTrader
         // --- 7. Diagnostics --------------------------------------------------
 
         [SettingPropertyBool("Debug logging", Order = 0, RequireRestart = false,
-            HintText = "On by default while this build is being tested. Writes every decision to AutoTrader.log " +
+            HintText = "Off by default. Writes every decision to AutoTrader.log " +
                 "(Configs folder); the previous session is kept as AutoTrader.previous.log. Slows trading down.")]
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 6)]
-        public bool DebugMode { get; set; } = true;
+        public bool DebugMode { get; set; } = false;
 
         /// <summary>
         /// Translates this page into the effective <see cref="AutoTraderConfig"/> the logic reads.

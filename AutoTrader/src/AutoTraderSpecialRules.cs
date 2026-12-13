@@ -28,7 +28,6 @@ namespace AutoTrader
         }
 
         // Hardwood stock, governed by one target (SmeltHardwoodTargetValue) for both supply routes.
-        // Note both rules compare the PARTY's hardwood, not the amount on offer.
 
         /// <summary>
         /// The hardwood the party should hold: the configured floor, raised in proportion to the
@@ -43,24 +42,6 @@ namespace AutoTrader
                 AutoTraderConfig.HardwoodTargetMaxValue);
         }
 
-        /// <summary>Buy hardwood directly while below the target ("Buy hardwood" / "Both" modes).</summary>
-        public static bool ShouldBuyHardwood(ILogicConnector logicConnector)
-        {
-            if (!AutoTraderConfig.ResupplyHardwoodValue || !logicConnector.IsItemHardwood())
-                return false;
-            return logicConnector.GetHardwoodCount() < EffectiveHardwoodTarget(logicConnector);
-        }
-
-        /// <summary>Keep hardwood while any supply mode is active and the target is not reached.</summary>
-        public static bool ShouldKeepHardwood(ILogicConnector logicConnector)
-        {
-            if (!logicConnector.IsItemHardwood())
-                return false;
-            if (!AutoTraderConfig.ResupplyHardwoodValue && !AutoTraderConfig.BuySmeltablesForHardwoodValue)
-                return false;
-            return logicConnector.GetHardwoodCount() < EffectiveHardwoodTarget(logicConnector);
-        }
-
         /// <summary>
         /// Whether the party is short of food. Measured in days of marching, which scales with
         /// party size - a fixed item count starves a large party and overstocks a small one.
@@ -68,12 +49,6 @@ namespace AutoTrader
         public static bool NeedsMoreFood(ILogicConnector logicConnector)
         {
             return logicConnector.GetFoodDaysRemaining() < AutoTraderConfig.KeepFoodDaysValue;
-        }
-
-        /// <summary>Food may only be sold once the reserve is comfortably covered.</summary>
-        public static bool MaySellFood(ILogicConnector logicConnector)
-        {
-            return logicConnector.GetFoodDaysRemaining() > AutoTraderConfig.KeepFoodDaysValue;
         }
 
     }

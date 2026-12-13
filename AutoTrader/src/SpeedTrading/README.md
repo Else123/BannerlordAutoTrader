@@ -50,7 +50,8 @@ whose category is just `horse`.
 ## Structure
 
 - `PartySnapshot`, `MountRecommendation`, `PartySpeedAdvisor` are engine-free and unit
-  tested (`tests/SpeedTradingTests`, 25 tests) - no game install needed to run them.
+  tested (`tests/SpeedTradingTests`) - no game install needed to run them:
+  `dotnet test tests\SpeedTradingTests\SpeedTradingTests.csproj`.
 - `AutoTraderLogicConnector` holds the TaleWorlds calls; `AutoTraderLogic` turns the
   advisor's plan into per-item buy/sell budgets.
 - Settings live in MCM under "5. Animals"; `AutoTraderConfig` is the internal effective
