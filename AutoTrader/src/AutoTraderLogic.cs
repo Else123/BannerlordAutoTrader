@@ -105,6 +105,11 @@ namespace AutoTrader
                 DepositUnsoldGoods();
                 _logicConnector.BeginInventoryDisplayRefresh();
                 PrintTradeSummary(_availablePlayerGold - startAvailableGold);
+                string questNote = _logicConnector.GetQuestKeptNote();
+                if (questNote != null)
+                {
+                    AutoTraderHelpers.PrintMessage(questNote);
+                }
             } catch ( Exception e)
             {
                 AutoTraderHelpers.PrintMessage("My Lord! Something terrible happened to our autotraders! The last we heard of them is:\n" + e.ToString());

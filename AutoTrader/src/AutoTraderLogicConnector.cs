@@ -84,6 +84,7 @@ namespace AutoTrader
 
         public bool InitInventory()
         {
+            RefreshQuestDemands();
             var merchantType = GetMerchantType();
             if (merchantType == MerchantType.Town)
             {

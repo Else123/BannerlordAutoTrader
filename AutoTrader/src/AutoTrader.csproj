@@ -184,6 +184,7 @@
     <Compile Include="AutoTraderLogicConnector.Party.cs" />
     <Compile Include="AutoTraderLogicConnector.Market.cs" />
     <Compile Include="AutoTraderLogicConnector.Warehouse.cs" />
+    <Compile Include="AutoTraderLogicConnector.Quests.cs" />
     <Compile Include="AutoTraderSpecialRules.cs" />
     <Compile Include="AutoTraderSubModule.cs" />
     <Compile Include="AutoTraderMcmSettings.cs" />
@@ -194,6 +195,7 @@
     <Compile Include="Trading\SellGate.cs" />
     <Compile Include="Trading\BuyGate.cs" />
     <Compile Include="Trading\ItemFilter.cs" />
+    <Compile Include="Trading\QuestDemands.cs" />
     <Compile Include="Warehouse\ConsignmentPlanner.cs" />
     <Compile Include="Warehouse\WarehouseBehavior.cs" />
     <Compile Include="SpeedTrading\PartySnapshot.cs" />

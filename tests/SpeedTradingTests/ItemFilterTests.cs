@@ -18,10 +18,11 @@ namespace SpeedTradingTests
 
         private static FilterItem Item(int amount = 1, bool locked = false, bool traded = false,
             bool smithing = false, bool horse = false, bool armor = false, bool weapon = false,
-            bool livestock = false, bool tradeGood = false, bool consumable = false)
+            bool livestock = false, bool tradeGood = false, bool consumable = false,
+            string neededForQuest = null)
         {
             return new FilterItem(amount, locked, traded, smithing, horse, armor, weapon, livestock,
-                tradeGood, consumable);
+                tradeGood, consumable, neededForQuest);
         }
 
         private static bool Filtered(FilterItem item, FilterSettings s, bool buying)
@@ -61,6 +62,87 @@ namespace SpeedTradingTests
         public void SmeltFodderCollectionDoesNotAffectSelling()
         {
             Assert.True(Filtered(Item(weapon: true), Settings(weapons: false, smeltFodder: true), Selling));
+        }
+
+        // --- quest goods -------------------------------------------------------
+
+        [Fact]
+        public void Sell_NeededForQuest_IsFiltered()
+        {
+            Assert.True(Filtered(Item(tradeGood: true, neededForQuest: "Bring grain"), Settings(), Selling));
+        }
+
+        [Fact]
+        public void Buy_NeededForQuest_IsNotFiltered()
+        {
+            Assert.False(Filtered(Item(tradeGood: true, neededForQuest: "Bring grain"), Settings(), Buying));
+        }
+
+        [Fact]
+        public void Sell_NeededForQuest_ReasonNamesQuest()
+        {
+            string reason;
+            bool filtered = ItemFilter.IsFiltered(Item(tradeGood: true, neededForQuest: "Bring grain"),
+                Settings(), Selling, out reason);
+
+            Assert.True(filtered);
+            Assert.Equal("needed for quest: Bring grain", reason);
+        }
+
+        [Fact]
+        public void Sell_LockedQuestGood_ReasonIsLocked()
+        {
+            // The lock gate comes before the quest gate, so a locked item reports the lock.
+            string reason;
+            ItemFilter.IsFiltered(Item(locked: true, tradeGood: true, neededForQuest: "Bring grain"),
+                Settings(), Selling, out reason);
+
+            Assert.Equal("locked in the inventory", reason);
+        }
+
+        [Fact]
+        public void Sell_QuestSmithingMaterial_StaysFilteredWhenSmithingSalesAllowed()
+        {
+            // The smithing rule returns "passes" early when selling is allowed; the quest rule must come first.
+            string reason;
+            bool filtered = ItemFilter.IsFiltered(Item(smithing: true, neededForQuest: "Bring iron"),
+                Settings(sellSmithing: true), Selling, out reason);
+
+            Assert.True(filtered);
+            Assert.Equal("needed for quest: Bring iron", reason);
+        }
+
+        [Fact]
+        public void IsKeptOnlyForQuest_QuestIsTheOnlyReason_True()
+        {
+            Assert.True(ItemFilter.IsKeptOnlyForQuest(Item(tradeGood: true, neededForQuest: "Bring grain"), Settings()));
+        }
+
+        [Fact]
+        public void IsKeptOnlyForQuest_LockedItem_False()
+        {
+            Assert.False(ItemFilter.IsKeptOnlyForQuest(
+                Item(locked: true, tradeGood: true, neededForQuest: "Bring grain"), Settings()));
+        }
+
+        [Fact]
+        public void IsKeptOnlyForQuest_AlreadyTraded_False()
+        {
+            Assert.False(ItemFilter.IsKeptOnlyForQuest(
+                Item(traded: true, tradeGood: true, neededForQuest: "Bring grain"), Settings()));
+        }
+
+        [Fact]
+        public void IsKeptOnlyForQuest_CategoryNotTraded_False()
+        {
+            Assert.False(ItemFilter.IsKeptOnlyForQuest(
+                Item(tradeGood: true, neededForQuest: "Bring grain"), Settings(goods: false)));
+        }
+
+        [Fact]
+        public void IsKeptOnlyForQuest_NoQuestNeed_False()
+        {
+            Assert.False(ItemFilter.IsKeptOnlyForQuest(Item(tradeGood: true), Settings()));
         }
 
         // --- the plain gates ---------------------------------------------------

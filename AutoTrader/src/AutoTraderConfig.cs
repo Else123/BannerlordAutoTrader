@@ -83,6 +83,8 @@
         public static bool SellConsumablesValue { get; set; } = true;
         public static bool BuyLivestockValue { get; set; } = false;
         public static bool SellLivestockValue { get; set; } = true;
+        // Never sell or store goods and items a running quest asks for.
+        public static bool ProtectQuestGoodsValue { get; set; } = true;
 
         // Town warehouse (the vanilla settlement stash).
         public const int WarehouseOff = 0;

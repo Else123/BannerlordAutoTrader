@@ -68,6 +68,10 @@
       <HintPath>$(BannerlordBinPath)\TaleWorlds.Library.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="TaleWorlds.Localization">
+      <HintPath>$(BannerlordBinPath)\TaleWorlds.Localization.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="TaleWorlds.MountAndBlade">
       <HintPath>$(BannerlordBinPath)\TaleWorlds.MountAndBlade.dll</HintPath>
       <Private>False</Private>
@@ -85,6 +89,7 @@
     <Compile Include="TradeStateBackup.cs" />
     <Compile Include="WarehouseConsignScenario.cs" />
     <Compile Include="TownTradeScenario.cs" />
+    <Compile Include="QuestGoodsScenario.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="SubModule.xml">

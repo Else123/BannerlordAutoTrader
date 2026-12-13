@@ -153,6 +153,12 @@ namespace AutoTrader
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public int SellUpToTier { get; set; } = 2;
 
+        [SettingPropertyBool("Protect quest goods", Order = 8, RequireRestart = false,
+            HintText = "Goods and items that a running quest asks for are never sold or stored. " +
+                "Turn off only if it holds back the wrong goods.")]
+        [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
+        public bool ProtectQuestGoods { get; set; } = true;
+
         // --- 4. Supplies -----------------------------------------------------
 
         [SettingPropertyBool("Buy food", Order = 0, RequireRestart = false)]
@@ -331,6 +337,7 @@ namespace AutoTrader
             AutoTraderConfig.SellArmorValue = s.SellArmor;
             AutoTraderConfig.WeaponsArmorTierValue = s.SellUpToTier;
             AutoTraderConfig.MatchEquipmentToHeroesValue = s.MatchEquipmentToHeroes;
+            AutoTraderConfig.ProtectQuestGoodsValue = s.ProtectQuestGoods;
 
             // Supplies.
             AutoTraderConfig.BuyConsumablesValue = s.BuyConsumables;

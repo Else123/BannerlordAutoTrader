@@ -68,6 +68,12 @@ namespace AutoTrader
         bool IsItemTierLowerThan(ItemObject.ItemTiers tier);
 
         bool IsItemFiltered(List<string> doneItems = null);
+
+        /// <summary>
+        /// On-screen note naming the goods held back this run because an active quest needs them
+        /// ("Kept for quests: A, B"), or null when nothing was held back.
+        /// </summary>
+        string GetQuestKeptNote();
         void TransferItem();
         int GetProjectedProfit(int buyoutPrice);
         int GetItemPrice();

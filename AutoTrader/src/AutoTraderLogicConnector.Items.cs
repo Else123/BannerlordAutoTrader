@@ -187,7 +187,8 @@ namespace AutoTrader
                 AutoTraderHelpers.IsWeapon(itemObject),
                 AutoTraderHelpers.IsLivestock(itemObject),
                 AutoTraderHelpers.IsTradeGood(itemObject),
-                AutoTraderHelpers.IsConsumable(itemObject));
+                AutoTraderHelpers.IsConsumable(itemObject),
+                _isBuying ? null : GetQuestNeed(_currentItemRosterElement));
 
             FilterSettings settings = new FilterSettings(
                 AutoTraderConfig.SellSmithingValue,
@@ -205,6 +206,12 @@ namespace AutoTrader
             if (filtered)
             {
                 AutoTraderHelpers.PrintDebugMessage(" - filtered: " + reason);
+                // Only the sell side counts as "kept", and only when the quest alone stops the sale.
+                string itemName = itemObject.Name.ToString();
+                if (!_isBuying && ItemFilter.IsKeptOnlyForQuest(item, settings) && !_questKept.Contains(itemName))
+                {
+                    _questKept.Add(itemName);
+                }
             }
             return filtered;
         }

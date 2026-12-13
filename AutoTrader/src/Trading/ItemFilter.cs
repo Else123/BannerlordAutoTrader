@@ -43,9 +43,14 @@ namespace AutoTrader.Trading
         public readonly bool IsTradeGood;
         public readonly bool IsConsumable;
 
+        /// <summary>Title of an active quest that needs this item, or null when none does.</summary>
+        public readonly string NeededForQuest;
+
         public FilterItem(int amount, bool isLocked, bool alreadyTraded, bool isSmithingMaterial,
-            bool isHorse, bool isArmor, bool isWeapon, bool isLivestock, bool isTradeGood, bool isConsumable)
+            bool isHorse, bool isArmor, bool isWeapon, bool isLivestock, bool isTradeGood, bool isConsumable,
+            string neededForQuest = null)
         {
+            NeededForQuest = neededForQuest;
             Amount = amount;
             IsLocked = isLocked;
             AlreadyTraded = alreadyTraded;
@@ -56,6 +61,13 @@ namespace AutoTrader.Trading
             IsLivestock = isLivestock;
             IsTradeGood = isTradeGood;
             IsConsumable = isConsumable;
+        }
+
+        /// <summary>The same item, as if no quest needed it.</summary>
+        public FilterItem WithoutQuestNeed()
+        {
+            return new FilterItem(Amount, IsLocked, AlreadyTraded, IsSmithingMaterial, IsHorse, IsArmor,
+                IsWeapon, IsLivestock, IsTradeGood, IsConsumable);
         }
     }
 
@@ -81,6 +93,14 @@ namespace AutoTrader.Trading
             if (item.IsLocked)
             {
                 reason = "locked in the inventory";
+                return true;
+            }
+
+            // Only the sell side: selling would strip goods a quest still needs, while buying more
+            // of them can only help the quest.
+            if (!isBuying && item.NeededForQuest != null)
+            {
+                reason = "needed for quest: " + item.NeededForQuest;
                 return true;
             }
 
@@ -146,6 +166,13 @@ namespace AutoTrader.Trading
 
             reason = "passes";
             return false;
+        }
+
+        /// <returns>True when a quest need is the only thing keeping this item from being sold.</returns>
+        public static bool IsKeptOnlyForQuest(in FilterItem item, in FilterSettings s)
+        {
+            string ignored;
+            return item.NeededForQuest != null && !IsFiltered(item.WithoutQuestNeed(), s, false, out ignored);
         }
     }
 }
