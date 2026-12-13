@@ -44,11 +44,13 @@ namespace AutoTrader
         }
 
         /// <summary>
-        /// Moves the whole remaining stack of the named item from the party into this town's
-        /// warehouse (the vanilla stash) and returns how many units were stored.
+        /// Moves the whole remaining stack with this stack key from the party into this town's
+        /// warehouse (the vanilla stash) and returns how many units were stored. Quest items are
+        /// never stored: the stash is filled directly, past InventoryLogic, which would refuse them.
         /// </summary>
-        public int DepositItemToStash(string itemName)
+        public int DepositItemToStash(string stackKey, out string itemName)
         {
+            itemName = null;
             Settlement settlement = Settlement.CurrentSettlement;
             if (settlement == null || settlement.Stash == null)
             {
@@ -60,16 +62,19 @@ namespace AutoTrader
             {
                 ItemRosterElement element = partyRoster[i];
                 ItemObject item = element.EquipmentElement.Item;
-                if (item == null || item.Name.ToString() != itemName)
+                if (item == null || GetStackKey(element) != stackKey)
                 {
                     continue;
                 }
 
                 int amount = element.Amount;
-                if (amount <= 0)
+                if (amount <= 0 || element.EquipmentElement.IsQuestItem)
                 {
+                    AutoTraderHelpers.PrintDebugMessage(" - [warehouse] quest item kept, not stored");
                     return 0;
                 }
+
+                itemName = item.Name.ToString();
 
                 settlement.Stash.AddToCounts(element.EquipmentElement, amount);
                 partyRoster.AddToCounts(element.EquipmentElement, -amount);

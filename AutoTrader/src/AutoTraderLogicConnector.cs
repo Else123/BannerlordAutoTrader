@@ -165,15 +165,35 @@ namespace AutoTrader
 
 
 
-        public void TransferItem()
+        public bool TransferItem()
         {
             // Generate command
             TransferCommand transferCommand = TransferCommand.Transfer(1,
                 _isBuying ? InventoryLogic.InventorySide.OtherInventory : InventoryLogic.InventorySide.PlayerInventory,
                 _isBuying ? InventoryLogic.InventorySide.PlayerInventory : InventoryLogic.InventorySide.OtherInventory,
                 _currentItemRosterElement, EquipmentIndex.None, EquipmentIndex.None, CharacterObject.PlayerCharacter);
-            _inventoryLogic.AddTransferCommand(transferCommand);
-            AutoTraderHelpers.PrintDebugMessage(" - Transfer of item " + GetItemName() + " complete! (" + (_isBuying? "Buy" : "Sell") + ")");
+
+            // AddTransferCommand returns nothing. InventoryLogic raises AfterTransfer synchronously with the
+            // list of roster changes the transfer made; a refused transfer (quest item, element not in the
+            // source roster) raises it with an empty list. This reads the game's own verdict and does not
+            // depend on prices or on the stack being removed from the roster when it is sold out.
+            bool executed = false;
+            InventoryLogic.ProcessResultListDelegate onAfterTransfer = (logic, results) => executed = results != null && results.Count > 0;
+            _inventoryLogic.AfterTransfer += onAfterTransfer;
+            try
+            {
+                _inventoryLogic.AddTransferCommand(transferCommand);
+            }
+            finally
+            {
+                _inventoryLogic.AfterTransfer -= onAfterTransfer;
+            }
+
+            if (executed)
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - Transfer of item " + GetItemName() + " complete! (" + (_isBuying? "Buy" : "Sell") + ")");
+            }
+            return executed;
         }
 
 
@@ -187,23 +207,34 @@ namespace AutoTrader
 
 
 
-        public void SetCurrentElementByName(string itemName)
+        public bool SetCurrentElementByKey(string stackKey)
         {
-            bool found = false;
             foreach (ItemRosterElement element in GetItemRoster())
             {
-                if (element.EquipmentElement.Item.Name.ToString().Equals(itemName))
+                if (element.EquipmentElement.Item != null && GetStackKey(element) == stackKey)
                 {
-                    found = true;
-                    AutoTraderHelpers.PrintDebugMessage("Found by name: " + element.EquipmentElement.Item.Name.ToString() + " == " + itemName);
+                    AutoTraderHelpers.PrintDebugMessage("Found by key: " + element.EquipmentElement.GetModifiedItemName().ToString() + " == " + stackKey);
                     _currentItemRosterElement = element;
-                    break;
+                    return true;
                 }
             }
-            if (!found)
-            {
-                AutoTraderHelpers.PrintDebugMessage("!!!!! Could not find element with name : " + itemName + " !!!!!");
-            }
+
+            // Nothing stays current, so no later call can act on the element of an earlier item.
+            _currentItemRosterElement = ItemRosterElement.Invalid;
+            AutoTraderHelpers.PrintDebugMessage(" - no element with key " + stackKey + " in the roster any more");
+            return false;
+        }
+
+        public string GetCurrentStackKey()
+        {
+            return GetStackKey(_currentItemRosterElement);
+        }
+
+        // Item and modifier are what the game itself tells stacks apart by (EquipmentElement.IsEqualTo).
+        private static string GetStackKey(ItemRosterElement element)
+        {
+            EquipmentElement equipment = element.EquipmentElement;
+            return StackKey.Of(equipment.Item.StringId, equipment.ItemModifier?.StringId, equipment.IsQuestItem);
         }
 
 

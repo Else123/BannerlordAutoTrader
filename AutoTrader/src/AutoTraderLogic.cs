@@ -33,14 +33,20 @@ namespace AutoTrader
         private int _sellPackBudget;
         private int _sellLivestockBudget;
 
-        // Items that only failed to sell because the merchant ran out of gold - exactly what the
-        // warehouse is for.
-        private List<string> _goldBlockedItems;
+        // Budget class of the unit CanBuy/CanSell just approved. It is only spent once the game
+        // accepted the transfer (ProcessTransaction); each Can* call overwrites it, so a
+        // rejected or unapproved unit never leaks into the next one.
+        private BuyBudget _pendingBuyBudget;
+        private SellBudget _pendingSellBudget;
 
-        // Items the trader was willing to sell but the local price was too poor for. When the
-        // party is over its cargo quota these may go to the warehouse instead of being hauled on;
-        // they are goods we already decided to part with, so consigning them at home is safe.
-        private List<string> _priceBlockedItems;
+        // Stack keys of items that only failed to sell because the merchant ran out of gold -
+        // exactly what the warehouse is for.
+        private List<string> _goldBlockedStacks;
+
+        // Stack keys of items the trader was willing to sell but the local price was too poor for.
+        // When the party is over its cargo quota these may go to the warehouse instead of being
+        // hauled on; they are goods we already decided to part with, so consigning them at home is safe.
+        private List<string> _priceBlockedStacks;
 
         // Post-trade summary counters (units transacted this run).
         private int _unitsBought;
@@ -73,8 +79,8 @@ namespace AutoTrader
 
             _soldItems = new List<string>();
             _boughtItems = new List<string>();
-            _goldBlockedItems = new List<string>();
-            _priceBlockedItems = new List<string>();
+            _goldBlockedStacks = new List<string>();
+            _priceBlockedStacks = new List<string>();
             _unitsBought = 0;
             _unitsSold = 0;
             _mountsBought = 0;
@@ -225,11 +231,18 @@ namespace AutoTrader
             _logicConnector.IsBuying = false;
             var itemSellList = new List<KeyValuePair<string, KeyValuePair<float, float>>>();
 
-            foreach( string itemName in _logicConnector.GetPlayerItemRosterNames())
+            // Keys, not names: two stacks of one good (another modifier, a quest item) share the name.
+            // The keys are taken up front because a stack that sells out leaves the roster and the
+            // roster moves its last element into the gap.
+            foreach (string stackKey in _logicConnector.GetPlayerItemRosterKeys())
             {
                 AutoTraderHelpers.PrintDebugMessage("-------------------------------------------------------------------");
-                AutoTraderHelpers.PrintDebugMessage(" - current item: " + itemName);
-                _logicConnector.SetCurrentElementByName(itemName);
+                if (!_logicConnector.SetCurrentElementByKey(stackKey))
+                {
+                    AutoTraderHelpers.PrintDebugMessage(" - skipping because the stack is gone");
+                    continue;
+                }
+                AutoTraderHelpers.PrintDebugMessage(" - current item: " + _logicConnector.GetItemName());
 
                 // Check if its filtered
                 if (_logicConnector.IsItemFiltered(_boughtItems))
@@ -257,7 +270,11 @@ namespace AutoTrader
                     if (canSell)
                     {
                         // Update members
-                        ProcessTransaction(buyout_price);
+                        if (!ProcessTransaction(buyout_price))
+                        {
+                            // The game refused this item; retrying it would only be refused again.
+                            break;
+                        }
                         amount--;
                     }
 
@@ -305,7 +322,7 @@ namespace AutoTrader
                 }
 
                 AutoTraderHelpers.PrintDebugMessage(" --> adding to buy list!");
-                itemBuyList.Add(new KeyValuePair<string, KeyValuePair<float, float>>(_logicConnector.GetItemName(), new KeyValuePair<float, float>(averagePrice, profit)));
+                itemBuyList.Add(new KeyValuePair<string, KeyValuePair<float, float>>(_logicConnector.GetCurrentStackKey(), new KeyValuePair<float, float>(averagePrice, profit)));
             }
 
             // Sort the list
@@ -317,12 +334,18 @@ namespace AutoTrader
             {
                 AutoTraderHelpers.PrintDebugMessage("-------------------------------------------------------------------");
 
-                string itemName = element.Key;
+                string stackKey = element.Key;
                 float averagePrice = element.Value.Key;
-                AutoTraderHelpers.PrintDebugMessage(" - current item Name: " + itemName.ToString());
+
+                // A stack bought out earlier in this loop has left the merchant's roster.
+                if (!_logicConnector.SetCurrentElementByKey(stackKey))
+                {
+                    AutoTraderHelpers.PrintDebugMessage(" - skipping because the stack is gone");
+                    continue;
+                }
+                AutoTraderHelpers.PrintDebugMessage(" - current item Name: " + _logicConnector.GetItemName());
                 AutoTraderHelpers.PrintDebugMessage(" - averagePrice: " + averagePrice.ToString());
 
-                _logicConnector.SetCurrentElementByName(itemName);                
                 int amount = _logicConnector.GetItemAmount();
                 int ownAmount = _logicConnector.GetItemAmountInPlayerRoster();
 
@@ -336,7 +359,11 @@ namespace AutoTrader
                     if (canBuy)
                     {
                         // Update members
-                        ProcessTransaction(buyout_price);
+                        if (!ProcessTransaction(buyout_price))
+                        {
+                            // The game refused this item; retrying it would only be refused again.
+                            break;
+                        }
                         amount--;
                         ownAmount++;
                     }
@@ -381,10 +408,10 @@ namespace AutoTrader
 
         private void NotePriceBlocked()
         {
-            string name = _logicConnector.GetItemName();
-            if (!_priceBlockedItems.Contains(name))
+            string stackKey = _logicConnector.GetCurrentStackKey();
+            if (!_priceBlockedStacks.Contains(stackKey))
             {
-                _priceBlockedItems.Add(name);
+                _priceBlockedStacks.Add(stackKey);
             }
         }
 
@@ -409,22 +436,22 @@ namespace AutoTrader
             }
 
             bool overQuota = _availableInventoryCapacity < 0f;
-            AutoTraderHelpers.PrintDebugMessage(" - [warehouse] owned town: goldBlocked=" + _goldBlockedItems.Count
-                + " priceBlocked=" + _priceBlockedItems.Count + " overCargoQuota=" + overQuota);
+            AutoTraderHelpers.PrintDebugMessage(" - [warehouse] owned town: goldBlocked=" + _goldBlockedStacks.Count
+                + " priceBlocked=" + _priceBlockedStacks.Count + " overCargoQuota=" + overQuota);
 
             List<string> stored = new List<string>();
-            foreach (string itemName in _goldBlockedItems)
+            foreach (string stackKey in _goldBlockedStacks)
             {
-                StoreItem(itemName, stored);
+                StoreItem(stackKey, stored);
             }
 
             if (overQuota)
             {
-                foreach (string itemName in _priceBlockedItems)
+                foreach (string stackKey in _priceBlockedStacks)
                 {
-                    if (!_goldBlockedItems.Contains(itemName))
+                    if (!_goldBlockedStacks.Contains(stackKey))
                     {
-                        StoreItem(itemName, stored);
+                        StoreItem(stackKey, stored);
                     }
                 }
             }
@@ -446,9 +473,11 @@ namespace AutoTrader
                 + $"{_logicConnector.GetStashItemCount()} items - see them under Keep, Open stash.");
         }
 
-        private void StoreItem(string itemName, List<string> stored)
+        // The stack is addressed by its key; the on-screen list names the good.
+        private void StoreItem(string stackKey, List<string> stored)
         {
-            int amount = _logicConnector.DepositItemToStash(itemName);
+            string itemName;
+            int amount = _logicConnector.DepositItemToStash(stackKey, out itemName);
             if (amount <= 0)
             {
                 return;
@@ -478,9 +507,30 @@ namespace AutoTrader
             AutoTraderHelpers.PrintMessage(summary);
         }
 
-        private void ProcessTransaction(int buyoutPrice)
+        // Returns false when the game refused the transfer; then nothing is booked.
+        private bool ProcessTransaction(int buyoutPrice)
         {
             AutoTraderHelpers.PrintDebugMessage("### Processing transaction ###");
+            // Transfer first: InventoryLogic books the gold itself from the transfers it accepted, so the
+            // counters below must follow only those.
+            if (!_logicConnector.TransferItem())
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - transfer rejected by the game, nothing booked");
+                return false;
+            }
+
+            // The unit is in: now the mount/pack/livestock budget it was approved against is spent.
+            if (_logicConnector.IsBuying)
+            {
+                ConsumeBuyBudget(_pendingBuyBudget);
+                _pendingBuyBudget = BuyBudget.None;
+            }
+            else
+            {
+                ConsumeSellBudget(_pendingSellBudget);
+                _pendingSellBudget = SellBudget.None;
+            }
+
             // Update available gold
             _availablePlayerGold += _logicConnector.IsBuying ? -buyoutPrice : buyoutPrice;
             _availableMerchantGold += _logicConnector.IsBuying ? buyoutPrice : -buyoutPrice;
@@ -514,10 +564,10 @@ namespace AutoTrader
                     _soldItems.Add(name);
             }
 
-            // Update available weight
+            // Update available weight (after the transfer: MobileParty.TotalWeightCarried is recomputed
+            // when the party's ItemRoster changes, so only now it includes this unit)
             UpdateAvailableInventoryCapacity();
-
-            _logicConnector.TransferItem();
+            return true;
         }
 
         // Buys the current weapon only if it is a cost-effective hardwood source and the
@@ -575,6 +625,7 @@ namespace AutoTrader
         private bool CanBuy(float averagePrice, int amount, int ownAmount, out int buyoutPrice)
         {
             AutoTraderHelpers.PrintDebugMessage("### Can buy check ###");
+            _pendingBuyBudget = BuyBudget.None;
             // TODO: Refactor, too many return statements
 
             // Retrieve price
@@ -596,7 +647,7 @@ namespace AutoTrader
                 {
                     return false;
                 }
-                ConsumeBuyBudget(decision.Budget);
+                _pendingBuyBudget = decision.Budget;
                 return true;
             }
 
@@ -776,6 +827,7 @@ namespace AutoTrader
         private bool CanSell(float averagePrice, int amount, out int buyoutPrice)
         {
             AutoTraderHelpers.PrintDebugMessage("### Can sell check ###");
+            _pendingSellBudget = SellBudget.None;
             // Retrieve price
             buyoutPrice = _logicConnector.GetCostOfRosterElement();
 
@@ -796,7 +848,7 @@ namespace AutoTrader
                 {
                     return false;
                 }
-                ConsumeSellBudget(decision.Budget);
+                _pendingSellBudget = decision.Budget;
                 return true;
             }
 
@@ -875,10 +927,10 @@ namespace AutoTrader
             if (price >= _availableMerchantGold)
             {
                 AutoTraderHelpers.PrintDebugMessage(" - not selling because not enough merchant gold");
-                string blockedName = _logicConnector.GetItemName();
-                if (!_goldBlockedItems.Contains(blockedName))
+                string blockedStack = _logicConnector.GetCurrentStackKey();
+                if (!_goldBlockedStacks.Contains(blockedStack))
                 {
-                    _goldBlockedItems.Add(blockedName);
+                    _goldBlockedStacks.Add(blockedStack);
                 }
                 return false;
             }

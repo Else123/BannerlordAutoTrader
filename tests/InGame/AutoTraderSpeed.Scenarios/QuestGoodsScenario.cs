@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using AutoTrader;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Encounters;
@@ -21,7 +22,8 @@ namespace AutoTraderSpeed.Scenarios
     /// item X through a private <see cref="ItemObject"/> field, the way vanilla delivery quests do.
     /// Phase A (protection on, quest ongoing): X stays, the control good K is sold, a roster element
     /// flagged IsQuestItem stays, and the log names the quest and prints "Kept for quests:" (AC1, AC4, AC9).
-    /// Phase B (protection off, quest ongoing): X is sold (AC6). Phase C (protection on, quest cancelled,
+    /// Phase B (protection off, quest ongoing): X is sold (AC6); the IsQuestItem element, which vanilla refuses
+    /// to move, stays and the run books nothing for it. Phase C (protection on, quest cancelled,
     /// X refilled): X is sold and no "Kept for quests:" line names it (AC7, AC9).
     /// The quest is started outside the town and cancelled before phase C at the latest in the finally
     /// block, which also removes the journal entries vanilla wrote for it, restores the changed MCM values,
@@ -68,6 +70,7 @@ namespace AutoTraderSpeed.Scenarios
         private const string QuestFilterMarker = "needed for quest: ";
         private const string QuestItemNote = "quest item";
         private const string ProtectionOffMarker = "[quest] protection is off";
+        private const string TransferRejectedMarker = "transfer rejected by the game";
 
         public string Id => "autotrader.quest-goods";
 
@@ -213,11 +216,13 @@ namespace AutoTraderSpeed.Scenarios
                 ctx.Check("a.log-kept", keptNamesX, "one '" + KeptMarker + "' line naming " + requested.Name + ", not " + control.Name,
                     kept.Count == 0 ? "none" : string.Join(" | ", kept));
 
-                // Phase B (AC6): protection off, quest still ongoing. The IsQuestItem element goes first: vanilla
-                // refuses to move it, and with protection off the mod would try.
-                party.AddToCounts(questItem, -CountQuestItems(party, questItemGoods));
+                // Phase B (AC6): protection off, quest still ongoing. The IsQuestItem element stays in the party:
+                // with protection off the mod tries to sell it, and vanilla refuses (TransferIsMovementValid: a
+                // quest item without a banner effect; the candidates are plain trade goods). The mod must then
+                // book nothing for it.
                 SetProtection(settings, false);
                 xBefore = Count(party, requested);
+                Dictionary<ItemObject, int> unitsBefore = Snapshot(party);
                 round = new TradeRound();
                 foreach (ScenarioStep step in RunTrade(ctx, trade, "b", round))
                 {
@@ -235,6 +240,25 @@ namespace AutoTraderSpeed.Scenarios
                 CheckContains(ctx, "b.log-protection-off", round.Log, ProtectionOffMarker);
                 CheckAbsent(ctx, "b.log-no-quest-filter", round.Log, QuestFilterMarker);
                 CheckAbsent(ctx, "b.log-no-kept", round.Log, KeptMarker);
+
+                // The refused transfer: the element is still there, the mod logged the refusal once (it does
+                // not retry the element), and its summary counts only the units that really left the party.
+                // The summary, not the hero's gold, is the observation: the gold delta would need the town's
+                // prices per unit, while "sold N" must equal the units that vanished from the roster (every
+                // unit the mod sells or buys moves through ProcessTransaction). Before the fix the three
+                // refused units were booked as sold on top.
+                flagged = CountQuestItems(party, questItemGoods);
+                ctx.Check("b.quest-item-kept", flagged == QuestItemCount, QuestItemCount + " flagged " + questItemGoods.StringId, flagged.ToString());
+                CheckContains(ctx, "b.log-transfer-rejected", round.Log, TransferRejectedMarker);
+                int rejections = CountOccurrences(round.Log, TransferRejectedMarker);
+                ctx.Check("b.log-rejected-once", rejections == 1, "exactly one '" + TransferRejectedMarker + "' line", rejections.ToString());
+                int soldInSummary = SoldUnitsInSummary(round.Log);
+                int soldInRoster = UnitsLeft(unitsBefore, party);
+                ctx.Check("b.summary-sold-booked", soldInSummary == soldInRoster,
+                    "summary 'sold N' == " + soldInRoster + " units that left the party", soldInSummary < 0 ? "no summary line" : soldInSummary.ToString());
+
+                // Removed before phase C, as before: phase C checks the unflagged stacks only.
+                party.AddToCounts(questItem, -flagged);
 
                 // Phase C (AC7): protection on, quest ended, X refilled to the phase A amount.
                 quest.CompleteQuestWithCancel();
@@ -447,6 +471,63 @@ namespace AutoTraderSpeed.Scenarios
             }
 
             return total;
+        }
+
+        // Units per item over all unflagged stacks.
+        private static Dictionary<ItemObject, int> Snapshot(ItemRoster roster)
+        {
+            var units = new Dictionary<ItemObject, int>();
+            foreach (ItemRosterElement element in roster)
+            {
+                ItemObject item = element.EquipmentElement.Item;
+                if (item != null && !element.EquipmentElement.IsQuestItem)
+                {
+                    int known;
+                    units.TryGetValue(item, out known);
+                    units[item] = known + element.Amount;
+                }
+            }
+
+            return units;
+        }
+
+        // Units that left the party since the snapshot. A good the run sold is never bought in the same run
+        // (and the reverse), so summing only the decreases counts exactly the sold units.
+        private static int UnitsLeft(Dictionary<ItemObject, int> before, ItemRoster roster)
+        {
+            Dictionary<ItemObject, int> after = Snapshot(roster);
+            int left = 0;
+            foreach (KeyValuePair<ItemObject, int> entry in before)
+            {
+                int now;
+                after.TryGetValue(entry.Key, out now);
+                if (entry.Value > now)
+                {
+                    left += entry.Value - now;
+                }
+            }
+
+            return left;
+        }
+
+        // "sold N" of the run's summary line ("AutoTrader: sold N, bought M items, net G gold."); -1 if absent.
+        private static int SoldUnitsInSummary(string log)
+        {
+            Match match = Regex.Match(log, @"AutoTrader: sold (\d+), bought \d+ items");
+            return match.Success ? int.Parse(match.Groups[1].Value) : -1;
+        }
+
+        private static int CountOccurrences(string log, string text)
+        {
+            int count = 0;
+            int index = log.IndexOf(text, StringComparison.Ordinal);
+            while (index >= 0)
+            {
+                count++;
+                index = log.IndexOf(text, index + text.Length, StringComparison.Ordinal);
+            }
+
+            return count;
         }
 
         private static int CountQuestItems(ItemRoster roster, ItemObject item)

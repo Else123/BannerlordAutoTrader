@@ -17,13 +17,20 @@ namespace AutoTrader
         bool IsBuying { get; set; }
 
         void SetCurrentElementById(int itemId);
-        void SetCurrentElementByName(string itemName);
+        /// <summary>
+        /// Makes the roster element with this stack key (see Trading.StackKey) current. False when no
+        /// element has the key (any more); then no element is current and the caller must skip it.
+        /// </summary>
+        bool SetCurrentElementByKey(string stackKey);
+        /// <summary>Stack key of the current element.</summary>
+        string GetCurrentStackKey();
         int GetInitialGold();
         int GetTroopWage();
         float GetCurrentWeight();
         float GetInventoryCapacity();
         int GetPlayerItemRosterSize();
-        List<string> GetPlayerItemRosterNames();
+        /// <summary>Stack keys of the party's roster elements, in roster order.</summary>
+        List<string> GetPlayerItemRosterKeys();
         int GetNumPartyMembers();
         int GetNumLivestockAnimals();
         int GetNumFootTroops();
@@ -40,6 +47,7 @@ namespace AutoTrader
         bool IsItemLocked();
         bool IsItemTradeGood();
         int GetItemAmount();
+        /// <summary>Units of the current item the party holds, summed over all its stacks.</summary>
         int GetItemAmountInPlayerRoster();
         string GetItemName();
         float GetItemWeight();
@@ -56,7 +64,8 @@ namespace AutoTrader
         void TickInventoryDisplayRefresh();
         int GetFoodDaysRemaining();
         bool IsInOwnedTown();
-        int DepositItemToStash(string itemName);
+        /// <summary>Stores the party's stack with this key in the town's stash; itemName is its display name.</summary>
+        int DepositItemToStash(string stackKey, out string itemName);
         int GetStashItemCount();
         int GetHardwoodCount();
         int GetHardwoodUnitValue();
@@ -74,7 +83,11 @@ namespace AutoTrader
         /// ("Kept for quests: A, B"), or null when nothing was held back.
         /// </summary>
         string GetQuestKeptNote();
-        void TransferItem();
+        /// <summary>
+        /// Moves one unit of the current item. True only if the game executed the transfer; false when
+        /// it refused (e.g. a quest item), in which case nothing changed.
+        /// </summary>
+        bool TransferItem();
         int GetProjectedProfit(int buyoutPrice);
         int GetItemPrice();
         float GetAveragePriceFallback();

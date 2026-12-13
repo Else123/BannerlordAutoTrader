@@ -20,9 +20,11 @@ warehouse by the mod, without the player configuring anything.
 - `AutoTrader/src/AutoTraderLogic.cs:217-261` - `Sell()`: the single sell loop; a filtered item is
   skipped at `:230` before any sell rule runs.
 - `AutoTrader/src/AutoTraderLogic.cs:393-453` - `DepositUnsoldGoods()` only stores names from
-  `_goldBlockedItems` / `_priceBlockedItems`. Both lists are filled behind the filter, so an item
-  the filter rejects can never reach the warehouse (`DepositItemToStash`,
-  `AutoTraderLogicConnector.Warehouse.cs:50`).
+  `_goldBlockedItems` / `_priceBlockedItems` (since the stack-key fix: `_goldBlockedStacks` /
+  `_priceBlockedStacks`). Both lists are filled behind the filter, so an item the filter rejects
+  can never reach the warehouse (`DepositItemToStash`, `AutoTraderLogicConnector.Warehouse.cs:50`).
+  With protection switched off the filter lets a quest-flagged stack through; `DepositItemToStash`
+  therefore refuses quest-flagged stacks itself.
 - `AutoTrader/src/AutoTraderLogicConnector.cs:85` - `InitInventory()`, called once per trade run
   (`AutoTraderLogic.cs:94`).
 - `AutoTrader/src/AutoTraderHelpers.cs:46` - `PrintDebugMessage` writes to `AutoTrader.log` only

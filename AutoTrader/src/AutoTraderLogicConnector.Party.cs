@@ -284,20 +284,28 @@ namespace AutoTrader
             return count;
         }
 
-        public List<string> GetPlayerItemRosterNames()
+        public List<string> GetPlayerItemRosterKeys()
         {
-            return PartyBase.MainParty.ItemRoster.Select(x => x.EquipmentElement.Item.Name.ToString()).ToList();
+            return PartyBase.MainParty.ItemRoster
+                .Where(x => x.EquipmentElement.Item != null)
+                .Select(GetStackKey)
+                .ToList();
         }
 
+        // Units of the current good the party holds: every stack of the item, whatever its modifier or
+        // quest flag, because the callers cap how much of a good the party carries.
         public int GetItemAmountInPlayerRoster()
         {
+            ItemObject item = _currentItemRosterElement.EquipmentElement.Item;
             int amount = 0;
-            foreach (ItemRosterElement element in PartyBase.MainParty.ItemRoster)
+            if (item != null)
             {
-                if (element.EquipmentElement.Item.Name.ToString().Equals(GetItemName()))
+                foreach (ItemRosterElement element in PartyBase.MainParty.ItemRoster)
                 {
-                    amount = element.Amount;
-                    break;
+                    if (element.EquipmentElement.Item == item)
+                    {
+                        amount += element.Amount;
+                    }
                 }
             }
             AutoTraderHelpers.PrintDebugMessage("- amount in own inventory: " + amount.ToString());
