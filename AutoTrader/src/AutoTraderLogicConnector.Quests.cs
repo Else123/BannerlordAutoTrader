@@ -53,8 +53,8 @@ namespace AutoTrader
             {
                 _questDemands = QuestDemands.None;
                 AutoTraderHelpers.PrintMessage(
-                    new TextObject("{=AutoTrader_Msg_QuestReadFailed}Quest goods are not protected this run, the quests could not be read: {REASON}")
-                        .SetTextVariable("REASON", ex.Message).ToString());
+                    new TextObject("{=AutoTrader_Msg_QuestReadFailed}Quest goods are not protected this run, the quests could not be read:").ToString()
+                    + " " + ex.Message);
             }
         }
 
@@ -142,7 +142,7 @@ namespace AutoTrader
                 what += " " + AutoTraderHelpers.AndMore(_questKept.Count - 4);
             }
             return new TextObject("{=AutoTrader_Msg_QuestKept}Kept for quests: {WHAT}")
-                .SetTextVariable("WHAT", what).ToString();
+                .SetTextVariable("WHAT", AutoTraderHelpers.TextSafe(what)).ToString();
         }
     }
 }

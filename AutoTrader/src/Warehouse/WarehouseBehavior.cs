@@ -151,8 +151,8 @@ namespace AutoTrader.Warehouse
             {
                 AutoTraderHelpers.PrintMessage(
                     new TextObject("{=AutoTrader_Msg_WarehouseLoaded}Warehouse ({TOWN}): {PARTY} loaded {COUNT} items for {GOLD} gold, {LEFT} left.")
-                        .SetTextVariable("TOWN", settlement.Name.ToString())
-                        .SetTextVariable("PARTY", party.Name.ToString())
+                        .SetTextVariable("TOWN", AutoTraderHelpers.TextSafe(settlement.Name.ToString()))
+                        .SetTextVariable("PARTY", AutoTraderHelpers.TextSafe(party.Name.ToString()))
                         .SetTextVariable("COUNT", loadedUnits.ToString())
                         .SetTextVariable("GOLD", paid.ToString())
                         .SetTextVariable("LEFT", CountStash(settlement).ToString()).ToString());
@@ -219,7 +219,7 @@ namespace AutoTrader.Warehouse
             {
                 AutoTraderHelpers.PrintMessage(
                     new TextObject("{=AutoTrader_Msg_WarehouseConsigned}Warehouse ({TOWN}): consigned {COUNT} items for {GOLD} gold, {LEFT} left.")
-                        .SetTextVariable("TOWN", settlement.Name.ToString())
+                        .SetTextVariable("TOWN", AutoTraderHelpers.TextSafe(settlement.Name.ToString()))
                         .SetTextVariable("COUNT", soldUnits.ToString())
                         .SetTextVariable("GOLD", earned.ToString())
                         .SetTextVariable("LEFT", CountStash(settlement).ToString()).ToString());

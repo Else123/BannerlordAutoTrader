@@ -14,7 +14,7 @@
     <string id="AutoTrader_Msg_TradeSummary" text="AutoTrader: {SOLD} verkauft, {BOUGHT} gekauft, Saldo {NET} Gold." />
     <string id="AutoTrader_Msg_TradeSummaryMounts" text="Reittiere +{BOUGHT}/-{SOLD}." />
     <string id="AutoTrader_Msg_TradeSummaryStored" text="{COUNT} im Lager eingelagert (Händler hat kein Gold mehr)." />
-    <string id="AutoTrader_Msg_QuestReadFailed" text="Questwaren sind in diesem Durchlauf nicht geschützt, die Quests konnten nicht gelesen werden: {REASON}" />
+    <string id="AutoTrader_Msg_QuestReadFailed" text="Questwaren sind in diesem Durchlauf nicht geschützt, die Quests konnten nicht gelesen werden:" />
     <string id="AutoTrader_Msg_QuestKept" text="Für Quests behalten: {WHAT}" />
     <string id="AutoTrader_Mcm_Group_Pricing" text="1. Preise" />
     <string id="AutoTrader_Mcm_Group_Budget" text="2. Budget &amp; Kapazität" />
@@ -124,10 +124,10 @@
     <string id="AutoTrader_Mcm_PackAnimalPolicy_Hint" text="Überzählige Packtiere bremsen die Gruppe, tragen aber auch viel Ladung - der Verkauf stoppt, bevor die Gruppe überladen wäre." />
     <string id="AutoTrader_Mcm_BuyLivestock_Name" text="Vieh kaufen" />
     <string id="AutoTrader_Mcm_LivestockPolicy_Name" text="Vieh" />
-    <string id="AutoTrader_Mcm_LivestockPolicy_Hint" text="Rinder und Schafe erhöhen den Herdenabzug und tragen nichts. „Überschuss verkaufen“ behält den Nahrungsvorrat weiter unten." />
+    <string id="AutoTrader_Mcm_LivestockPolicy_Hint" text="Rinder und Schafe erhöhen den Viehtrieb-Geschwindigkeitsmalus und tragen nichts. „Überschuss verkaufen“ behält den Nahrungsvorrat weiter unten." />
     <string id="AutoTrader_Mcm_KeepLivestockReserve_Name" text="Vieh behalten (Nahrungsvorrat)" />
     <string id="AutoTrader_Mcm_WarehouseMode_Name" text="Lager" />
-    <string id="AutoTrader_Mcm_WarehouseMode_Hint" text="In Städten Eures Clans Waren, für die der Händler kein Gold mehr hatte, im Lager der Stadt einlagern, statt sie weiterzuschleppen. Die Kommission verkauft dann täglich einen Teil davon in diesen Markt." />
+    <string id="AutoTrader_Mcm_WarehouseMode_Hint" text="In Städten Eures Clans Waren, für die der Händler kein Gold mehr hatte, im Lager der Stadt einlagern, statt sie weiterzuschleppen. Der Kommissionsverkauf verkauft dann täglich einen Teil davon in diesen Markt." />
     <string id="AutoTrader_Mcm_ConsignmentShare_Name" text="Täglicher Anteil am Stadtgold (%)" />
     <string id="AutoTrader_Mcm_ConsignmentShare_Hint" text="Wie viel vom Gold der Stadt täglich in Lagerverkäufe fließen darf. Niedriger heißt langsamer, aber schonender für die Preise." />
     <string id="AutoTrader_Mcm_ConsignmentMinPrice_Name" text="Mindestpreis für Kommissionsverkauf" />
@@ -140,10 +140,10 @@
     <string id="AutoTrader_Mcm_Preset_warlord" text="Kriegsherr (Armee zuerst)" />
     <string id="AutoTrader_Mcm_Preset_blacksmith" text="Schmied (herstellen &amp; verkaufen)" />
     <string id="AutoTrader_Mcm_Preset_minimalist" text="Minimalist (nur Beute verkaufen)" />
-    <string id="AutoTrader_Msg_Welcome" text="Danke, dass Ihr AutoTrader nutzt! Einstellungen unter Optionen -&gt; Mod-Optionen (MCM)." />
+    <string id="AutoTrader_Msg_Welcome" text="Danke, dass Ihr AutoTrader nutzt! Einstellungen unter Optionen -&gt; Mod Einstellungen (MCM)." />
     <string id="AutoTrader_Msg_VersionMismatch" text="Ihr nutzt AutoTrader für {MOD_VERSION} mit Bannerlord {GAME_VERSION}. Bei Problemen prüft bitte auf der Mod-Seite, ob es eine passende Version gibt." />
     <string id="AutoTrader_Msg_DebugActive" text="WARNUNG: Der AutoTrader-Debug-Modus ist aktiv. Das macht den Autohandel deutlich langsamer." />
-    <string id="AutoTrader_Msg_WarehouseLoaded" text="Lager ({TOWN}): {PARTY} hat {COUNT} Waren für {GOLD} Gold geladen, {LEFT} übrig." />
+    <string id="AutoTrader_Msg_WarehouseLoaded" text="Lager ({TOWN}): {PARTY} hat {COUNT} Waren für {GOLD} Gold gekauft und geladen, {LEFT} übrig." />
     <string id="AutoTrader_Msg_WarehouseConsigned" text="Lager ({TOWN}): {COUNT} Waren für {GOLD} Gold in Kommission verkauft, {LEFT} übrig." />
   </strings>
 </base>

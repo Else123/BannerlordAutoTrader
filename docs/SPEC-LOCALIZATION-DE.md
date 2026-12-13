@@ -104,7 +104,7 @@ neutrally):
 | `Msg_TradeSummaryStored` | Stored {COUNT} in the warehouse (merchant out of gold). |
 | `Msg_QuestKept` | Kept for quests: {WHAT} |
 | `Msg_AndMore` | and {COUNT} more (shared by the quest note and the warehouse line) |
-| `Msg_QuestReadFailed` | Quest goods are not protected this run, the quests could not be read: {REASON} |
+| `Msg_QuestReadFailed` | Quest goods are not protected this run, the quests could not be read: (the reason is appended outside the TextObject, after a space) |
 | `Msg_WarehouseStored` | Warehouse: stored {WHAT}. It now holds {COUNT} items - see them under Keep, Open stash. |
 | `Msg_WarehouseLoaded` | Warehouse ({TOWN}): {PARTY} loaded {COUNT} items for {GOLD} gold, {LEFT} left. |
 | `Msg_WarehouseConsigned` | Warehouse ({TOWN}): consigned {COUNT} items for {GOLD} gold, {LEFT} left. |
@@ -247,10 +247,10 @@ Pre (close before the step that depends on it):
 
 - `[V-SRC]` closed 2026-12-13: loader (`LocalizedTextManager`), fallback (`GetLocalizedText`) and MCM
   resolution (`SettingsPropertyVM`, `SettingsPropertyGroupVM`, `PresetKey`) read as cited.
-- `[OPEN]` before step 4: `TextObject.SetTextVariable(string, int)` and `(string, string)` signatures
-  exist in `TaleWorlds.Localization.dll` v1.5.7 (the build proves it).
-- `[OPEN]` before step 2: a `language_data.xml` with `id="Deutsch"` in a mod merges with the base
-  `Deutsch` language instead of replacing it (MCM ships the same shape; confirmed by the German check).
+- `[V-BUILD]` closed: `TextObject.SetTextVariable(string, string)` exists in `TaleWorlds.Localization.dll` v1.5.7 (the
+  stage build compiles; the code passes strings only).
+- `[V-SRC]` closed (review, decompile): `LanguageData.LoadFromXml` adds the mod's files to the existing
+  `Deutsch` language instead of replacing it. The German check in game still confirms it.
 
 Post:
 
@@ -288,6 +288,10 @@ file is never loaded, and a German translation needs a key scheme and a test.
 - Welle 3: [~] #7 (test green, stage build green; manual German check open)
 - AC: AC1-5, AC8, AC9 done; AC6 (German UI) and AC7 (English unchanged in game) need the game, see Verification
 - Notes:
+  - `DE/language_data.xml` deliberately carries no `name` and no `text_processor` attribute: `LanguageData.Deserialize`
+    would otherwise overwrite the German text processor that Native defines.
+  - Texts passed to `SetTextVariable` are parsed again as templates: free text (exception messages) is appended
+    outside the `TextObject`, names go through `AutoTraderHelpers.TextSafe`. Test rules 9 and 10 guard the placeholders.
   - Runs after `SPEC-MOUNT-LOGIC-DOCS.md` (shared `AutoTraderMcmSettings.cs`, new label).
   - Step 5 touches `AutoTraderLogic.cs`, which is edited in parallel for the trading core: schedule it after
     that work is merged and re-read the current line numbers.

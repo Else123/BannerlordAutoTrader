@@ -54,10 +54,32 @@ namespace SpeedTradingTests
                 .OrderBy(f => f, StringComparer.Ordinal);
         }
 
-        // Source without full-line comments, so documentation may quote ids and literals.
+        // Source without comments (full-line and trailing), so documentation may quote ids and literals.
+        // A "//" inside a string literal (a URL) is kept.
         private static string Code(string file)
         {
-            return string.Join("\n", File.ReadAllLines(file).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+            return string.Join("\n", File.ReadAllLines(file).Select(StripLineComment));
+        }
+
+        private static string StripLineComment(string line)
+        {
+            bool inString = false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (inString)
+                {
+                    if (c == '\\')
+                        i++;
+                    else if (c == '"')
+                        inString = false;
+                }
+                else if (c == '"')
+                    inString = true;
+                else if (c == '/' && i + 1 < line.Length && line[i + 1] == '/')
+                    return line.Substring(0, i);
+            }
+            return line;
         }
 
         private static List<CodeText> CodeTexts()
@@ -241,6 +263,68 @@ namespace SpeedTradingTests
                 Assert.False(string.IsNullOrWhiteSpace(s.Id), "string without id");
                 Assert.False(string.IsNullOrWhiteSpace(s.Text), "empty text for " + s.Id);
             }
+        }
+
+        private static readonly Regex TextObjectStart = new Regex("new TextObject\\(\\s*\"((?:[^\"\\\\\\r\\n]|\\\\.)*)\"", RegexOptions.Compiled);
+        private static readonly Regex SetVar = new Regex("\\.SetTextVariable\\(\\s*\"([A-Za-z0-9_]+)\"", RegexOptions.Compiled);
+
+        [Fact]
+        public void Rule9_SetTextVariableNamesMatchThePlaceholders()
+        {
+            var bad = new List<string>();
+            int checkedCount = 0;
+            foreach (string file in SourceFiles())
+            {
+                string code = Code(file);
+                foreach (Match m in TextObjectStart.Matches(code))
+                {
+                    Match keyed = KeyedText.Match(m.Groups[1].Value);
+                    if (!keyed.Success)
+                        continue;
+
+                    string text = m.Groups[1].Value;
+                    int end = m.Index + m.Length;
+                    Match next = Concat.Match(code, end);
+                    while (next.Success)
+                    {
+                        text += next.Groups[1].Value;
+                        end = next.Index + next.Length;
+                        next = Concat.Match(code, end);
+                    }
+
+                    // The statement: up to the next ';' or the next TextObject, whichever comes first.
+                    int stop = code.IndexOf(';', end);
+                    int other = code.IndexOf("new TextObject(", end, StringComparison.Ordinal);
+                    if (stop < 0 || (other >= 0 && other < stop))
+                        stop = other >= 0 ? other : code.Length;
+                    string statement = code.Substring(end, stop - end);
+
+                    var set = new HashSet<string>(SetVar.Matches(statement).Cast<Match>().Select(x => x.Groups[1].Value));
+                    var expected = Vars(KeyedText.Match(text).Groups[2].Value);
+                    checkedCount++;
+                    if (!set.SetEquals(expected))
+                        bad.Add(keyed.Groups[1].Value + " (literal: " + string.Join(",", expected) + " / set: " + string.Join(",", set) + ")");
+                }
+            }
+            Assert.True(checkedCount > 10, "expected more than 10 keyed TextObject statements, found " + checkedCount);
+            Assert.True(bad.Count == 0, "SetTextVariable names differ from the placeholders: " + string.Join("; ", bad));
+        }
+
+        [Fact]
+        public void Rule10_NoStrayBracesInEnglishOrGermanTexts()
+        {
+            var bad = new List<string>();
+            foreach (CodeText c in CodeTexts().Where(c => !c.Interpolated))
+            {
+                if (Variable.Replace(c.English, "").IndexOfAny(new[] { '{', '}' }) >= 0)
+                    bad.Add("en " + c.Id);
+            }
+            foreach (var s in XmlStrings())
+            {
+                if (Variable.Replace(s.Text, "").IndexOfAny(new[] { '{', '}' }) >= 0)
+                    bad.Add("de " + s.Id);
+            }
+            Assert.True(bad.Count == 0, "stray braces in: " + string.Join(", ", bad.Distinct()));
         }
     }
 }

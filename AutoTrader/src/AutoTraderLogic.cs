@@ -120,7 +120,7 @@ namespace AutoTrader
                 PrintTradeSummary(_availablePlayerGold - startAvailableGold);
                 string heldNote = LossFloor.DescribeHeld(_heldGoods,
                     what => new TextObject("{=AutoTrader_Msg_HeldForMarket}Held for a better market: {WHAT}")
-                        .SetTextVariable("WHAT", what).ToString(),
+                        .SetTextVariable("WHAT", AutoTraderHelpers.TextSafe(what)).ToString(),
                     AutoTraderHelpers.AndMore);
                 if (heldNote != null)
                 {
@@ -537,7 +537,7 @@ namespace AutoTrader
             }
             AutoTraderHelpers.PrintMessage(
                 new TextObject("{=AutoTrader_Msg_WarehouseStored}Warehouse: stored {WHAT}. It now holds {COUNT} items - see them under Keep, Open stash.")
-                    .SetTextVariable("WHAT", what)
+                    .SetTextVariable("WHAT", AutoTraderHelpers.TextSafe(what))
                     .SetTextVariable("COUNT", _logicConnector.GetStashItemCount().ToString()).ToString());
         }
 

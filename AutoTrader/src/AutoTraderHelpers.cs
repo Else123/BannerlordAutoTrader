@@ -44,6 +44,14 @@ namespace AutoTrader
             FileHelper.AppendLineToFileString(debugLogFilePath, message);
         }
 
+        // A TextObject parses the text of a variable again as a template, so braces in a name from the
+        // game or another mod (item, town, party) would garble the message. Free text such as an
+        // exception message is never passed as a variable; it is appended outside the TextObject.
+        public static string TextSafe(string name)
+        {
+            return name == null ? null : name.Replace('{', '(').Replace('}', ')');
+        }
+
         // The "and N more" tail shared by every list that is cut off after a few entries.
         public static string AndMore(int count)
         {
