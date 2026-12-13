@@ -91,6 +91,7 @@
     <Compile Include="TownTradeScenario.cs" />
     <Compile Include="QuestGoodsScenario.cs" />
     <Compile Include="BuyRankingScenario.cs" />
+    <Compile Include="FleetWeightScenario.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="SubModule.xml">

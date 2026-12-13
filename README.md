@@ -12,7 +12,15 @@ Download and install the mod using:
 
 Or build from source (see [Contributing](#contributing) below).
 
-## Contributing
+## Custom profiles
+
+AutoTrader does not have its own profile system; its settings live in Mod Configuration Menu (MCM).
+
+- The active values are stored globally, not in a savegame: one file per mod under
+  `%USERPROFILE%\Documents\Mount and Blade II Bannerlord\Configs\ModSettings\Global\AutoTraderSpeed\`.
+  They apply to every save.
+- Per-save profiles are not offered, so nothing about the settings is written into your savegames.
+- AutoTrader adds no "save profile" button of its own.
 
 Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for detailed setup instructions.
 

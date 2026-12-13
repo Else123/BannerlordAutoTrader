@@ -126,7 +126,7 @@ new, the scenarios `csproj`).
       false).ResultNumber`.
 - [ ] AC2 After adding `N` spare mounts to the party, the helper's weight rises by `50 * N` (no sea perks in
       the scenario); before the fix it rose by `0`.
-- [ ] AC3 The capacity call (`:93`) still passes `isCurrentlyAtSea = true`; the comment at `:151` matches
+- [x] AC3 The capacity call (`:93`) still passes `isCurrentlyAtSea = true`; the comment at `:151` matches
       the call.
 - [ ] AC4 With the land basis (default) `GetCurrentWeight` and `GetInventoryCapacity` return the same values
       as before (the fleet path is not entered).
@@ -134,7 +134,7 @@ new, the scenarios `csproj`).
       file and the statement that MCM has no "save as preset" button.
 - [ ] AC6 A preset file made by following the README appears in the preset dropdown after a restart and
       loads its values (manual check).
-- [ ] AC7 No Harmony patch, no savegame data, no change to the four built-in presets; all 125 existing unit
+- [x] AC7 No Harmony patch, no savegame data, no change to the four built-in presets; all 125 existing unit
       tests stay green.
 
 ## Umsetzungs-Schritte (TODOs)
@@ -197,11 +197,23 @@ saved profiles; the game has no ship cargo roster, and MCM presets already cover
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
-- Welle 1: [ ] #1 [ ] #3
-- Welle 2: [ ] #2 [ ] #4
-- Welle 3: [ ] #5
-- AC: see above
+- Welle 1: [x] #1 (scenario written and compiled; red run not done) [ ] #3 (open, see Notes)
+- Welle 2: [x] #2 [ ] #4 (README section written without the folder/body; see Notes)
+- Welle 3: [ ] #5 (build and 125 unit tests green; rig suite AT and AC6 not run)
+- AC: AC3, AC7 done; AC1, AC2, AC4, AC5, AC6 open (need the rig run or the game)
 - Notes:
+  - 2026-12-13 impl: flag change verified by decompile (`NavalDLCInventoryCapacityModel` and
+    `DefaultInventoryCapacityModel.CalculateTotalWeightCarried`: 2nd parameter is `isCurrentlyAtSea`).
+  - Step 3 stays open. MCM decompile (`MCMv5.dll`, workshop 2859238197): external presets are
+    `<ModSettings dir>\Presets\<settings Id>\*.json` (`BaseSettingsContainer.GetPresets`), with
+    `<ModSettings dir>` = `Documents\Mount and Blade II Bannerlord\Configs\ModSettings` (the real
+    `Global\AutoTraderSpeed\` folder sits there). File body `{ "Id", "Name", "Settings" }`; `Settings` is a flat
+    object keyed by setting property id, dropdowns as integer index, only listed keys override the defaults
+    (`BaseSettingsJsonConverter`, `JsonSettingsPreset.LoadPreset`). NOT confirmed on this install: no
+    `Presets` folder and no `AutoTraderSpeed_v3.json` exist yet (only `AutoTraderSpeed_v2.json`). The README
+    therefore omits the folder and body until a preset file is proven in game (AC5, AC6).
+  - Scenario `autotrader.fleet-weight` is not yet in the `AT` suite list in `Invoke-TestRig.ps1` (separate
+    repo, `Scenarios = @(...)`); add it there before the rig run.
   - The helper is called only under the fleet basis; the land path is not touched.
   - Animal policy at sea and the advisor/`BuyGate` assumptions are listed in Kontext as follow-up work,
     decision D1 (b).

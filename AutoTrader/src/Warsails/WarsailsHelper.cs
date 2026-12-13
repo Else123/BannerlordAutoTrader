@@ -148,8 +148,9 @@ namespace AutoTrader.Warsails
                     return 0;
                 }
 
-                // Call the method: CalculateTotalWeightCarried(mobileParty, false, false)
-                var parameters = new object[] { mobileParty, false, false };
+                // Call the method: CalculateTotalWeightCarried(mobileParty, true, false); the second argument is
+                // isCurrentlyAtSea, so the weight follows the same sea rules as the capacity above (animals count).
+                var parameters = new object[] { mobileParty, true, false };
                 var result = calculateMethod.Invoke(currentModel, parameters);
                 
                 if (result == null)
