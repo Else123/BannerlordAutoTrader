@@ -399,5 +399,92 @@ namespace SpeedTradingTests
             var manual = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10)).ForMountMode(false);
             Assert.Equal(35, manual.BuyLivestock);
         }
+
+        // --- the herd room is shared by pack animals bought in the same run ----------------
+
+        [Fact]
+        public void LivestockBuy_CountsPackAnimalsBoughtInTheSameRun()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            // Cargo is 1000 over capacity: 10 more pack animals are needed (headroom allows them).
+            var s = Snapshot(members: 50, foot: 0, pack: 10, weight: 2000f, capacity: 1000f);
+            var plan = advisor.Recommend(s);
+            Assert.Equal(10, plan.BuyPack);
+            Assert.Equal(25, plan.BuyLivestock);
+            // Herd after the run stays within members - band (45).
+            Assert.True(s.PackAnimals + plan.BuyPack + s.Livestock + plan.BuyLivestock <= 50 - 5);
+        }
+
+        [Fact]
+        public void TwoRunSimulation_PackAndLivestockBoughtTogether_NothingSoldBack()
+        {
+            var advisor = new PartySpeedAdvisor(managePackHerd: true, manageLivestockHerd: true,
+                livestockReserve: 5, buyLivestock: true, bufferPercent: 10);
+            var run1 = advisor.Recommend(Snapshot(members: 100, foot: 30, regular: 40, pack: 10,
+                weight: 2000f, capacity: 1000f));
+            Assert.True(run1.BuyPack > 0);
+            Assert.True(run1.BuyLivestock > 0);
+
+            var run2 = advisor.Recommend(Snapshot(members: 100, foot: 30,
+                regular: 40 - run1.SellRegular + run1.BuyRegular,
+                pack: 10 + run1.BuyPack, livestock: run1.BuyLivestock,
+                weight: 2000f, capacity: 1000f + 100f * run1.BuyPack));
+            Assert.Equal(0, run2.SellLivestock);
+            Assert.Equal(0, run2.SellPack);
+            Assert.Equal(0, run2.SellRegular + run2.SellWar + run2.SellNoble);
+        }
+
+        [Fact]
+        public void TwoRunSimulation_MountsAlone_PackPurchaseShrinksTheBand()
+        {
+            var advisor = new PartySpeedAdvisor(bufferPercent: 10);
+            // 60 members, 40 foot soldiers (band 4), 50 ridable; the cargo needs 50 more pack
+            // animals, which uses up the whole herd room, so no spare mount may be kept.
+            var run1 = advisor.Recommend(Snapshot(members: 60, foot: 40, regular: 50, pack: 10,
+                weight: 6000f, capacity: 1000f));
+            Assert.Equal(50, run1.BuyPack);
+            Assert.Equal(10, run1.SellRegular);
+
+            var run2 = advisor.Recommend(Snapshot(members: 60, foot: 40, regular: 50 - run1.SellRegular,
+                pack: 10 + run1.BuyPack, weight: 6000f, capacity: 1000f + 100f * run1.BuyPack));
+            Assert.Equal(0, run2.SellRegular);
+            Assert.Equal(0, run2.BuyRegular);
+        }
+
+        // --- edge cases ----------------------------------------------------------------------
+
+        [Fact]
+        public void LivestockBuy_ZeroMembers_BuysNothing()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            var plan = advisor.Recommend(Snapshot(members: 0, foot: 0));
+            Assert.Equal(0, plan.BuyLivestock);
+            Assert.False(plan.HasAction);
+        }
+
+        [Fact]
+        public void LivestockBuy_FiftyPercentBuffer_HalvesTheHerdTarget()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 50);
+            var plan = advisor.Recommend(Snapshot(members: 100, foot: 0, pack: 10));
+            Assert.Equal(40, plan.BuyLivestock); // 100 - 50 - 10
+        }
+
+        [Fact]
+        public void LivestockBuy_HerdAlreadyLargerThanTheParty_BuysNothing()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            var plan = advisor.Recommend(Snapshot(members: 100, foot: 0, pack: 80, livestock: 30));
+            Assert.Equal(0, plan.BuyLivestock);
+        }
+
+        [Fact]
+        public void LivestockBuy_FewerMountsThanFootSoldiers_KeepsNoSpares()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            var plan = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 30, pack: 10));
+            Assert.Equal(40, plan.BuyRegular);
+            Assert.Equal(80, plan.BuyLivestock); // 100 - 10 band - 10 pack, no spare kept
+        }
     }
 }

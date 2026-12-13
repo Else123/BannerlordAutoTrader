@@ -106,7 +106,9 @@ namespace AutoTrader.SpeedTrading
             // (SPEC-BUDGET-DAMPING) as long as it fits in the herd room below the party size, where
             // vanilla charges no speed for it; that band keeps small party changes from selling
             // and rebuying horses. Buying still fills up to the foot-soldier count.
-            int herdRoom = Math.Max(0, p.MemberCount - p.PackAnimals - p.Livestock);
+            // Pack animals bought in this run take part of that room, so they are counted too.
+            int buyPack = PackAnimalsToBuy(in p);
+            int herdRoom = Math.Max(0, p.MemberCount - p.PackAnimals - buyPack - p.Livestock);
             int keepSpare = Math.Min(TradeBuffer.Band(target, _bufferPercent), herdRoom);
             int surplus = Math.Max(0, ridable - target - keepSpare);
             int keptSpare = Math.Min(keepSpare, Math.Max(0, ridable - target));
@@ -143,15 +145,14 @@ namespace AutoTrader.SpeedTrading
                 sellPack = Math.Max(0, Math.Min(Math.Min(herdExcess, p.PackAnimals), sellableWithoutOverburden));
             }
 
-            int buyPack = PackAnimalsToBuy(in p);
-
             // Livestock is bought only to below the party size by the buffer, so the sell side
-            // (herd above the party size) never undoes the purchase. Kept spare mounts count as herd.
+            // (herd above the party size) never undoes the purchase. Kept spare mounts and the pack
+            // animals bought in this run count as herd.
             int buyLivestock = 0;
             if (_buyLivestock)
             {
                 int herdTarget = p.MemberCount - TradeBuffer.Band(p.MemberCount, _bufferPercent);
-                buyLivestock = Math.Max(0, herdTarget - p.PackAnimals - p.Livestock - keptSpare);
+                buyLivestock = Math.Max(0, herdTarget - p.PackAnimals - buyPack - p.Livestock - keptSpare);
             }
 
             string reason;

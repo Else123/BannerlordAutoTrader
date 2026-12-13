@@ -29,6 +29,7 @@ namespace AutoTraderSpeed.Scenarios
         private const int BufferPercent = 10;
         private const int FixedThresholdsIndex = 1;
         private const int ManageHerdIndex = 1;
+        private const int MountManagementOffIndex = 0;
 
         // Highest buy threshold of the MCM range (0..200) and lowest sell threshold: the price gates stay open.
         private const int BuyThreshold = 200;
@@ -87,9 +88,20 @@ namespace AutoTraderSpeed.Scenarios
             bool originalBuyLivestock = settings.BuyLivestock;
             int originalPolicy = settings.LivestockPolicy.SelectedIndex;
             int originalBuffer = settings.TradeBufferPercent;
+            int originalWages = settings.KeepWages;
+            int originalMountMode = settings.MountManagement.SelectedIndex;
+            bool originalReserve = settings.ReserveUpgradeMounts;
+            bool originalBuyPack = settings.BuyPackAnimals;
             bool originalDebug = settings.DebugMode;
             try
             {
+                // No wage reserve, so the gold the pass sees is the gold the scenario set. Mount management
+                // off, no upgrade reserve and no pack-animal buying keep mounts and the herd out of the
+                // plan, so the livestock cap below is exactly members - band - pack animals.
+                settings.KeepWages = 0;
+                settings.MountManagement.SelectedIndex = MountManagementOffIndex;
+                settings.ReserveUpgradeMounts = false;
+                settings.BuyPackAnimals = false;
                 settings.PricingMode.SelectedIndex = FixedThresholdsIndex;
                 settings.BuyThreshold = BuyThreshold;
                 settings.SellThreshold = SellThreshold;
@@ -163,6 +175,10 @@ namespace AutoTraderSpeed.Scenarios
                 settings.BuyLivestock = originalBuyLivestock;
                 settings.LivestockPolicy.SelectedIndex = originalPolicy;
                 settings.TradeBufferPercent = originalBuffer;
+                settings.KeepWages = originalWages;
+                settings.MountManagement.SelectedIndex = originalMountMode;
+                settings.ReserveUpgradeMounts = originalReserve;
+                settings.BuyPackAnimals = originalBuyPack;
                 settings.DebugMode = originalDebug;
                 AutoTraderMcmSettings.Apply();
 
@@ -172,7 +188,8 @@ namespace AutoTraderSpeed.Scenarios
             }
         }
 
-        // Removes all livestock and pack animals from the party, then adds PackAnimalCount pack animals.
+        // Removes all livestock, pack animals and riding mounts (they would count as kept spares or
+        // upgrade reserve), then adds PackAnimalCount pack animals. The backup restores them.
         private static void SetAnimals(ItemObject packAnimal)
         {
             ItemRoster roster = MobileParty.MainParty.ItemRoster;
@@ -180,7 +197,7 @@ namespace AutoTraderSpeed.Scenarios
             foreach (ItemRosterElement element in roster)
             {
                 ItemObject item = element.EquipmentElement.Item;
-                if (item != null && (item.IsAnimal || (item.HorseComponent != null && item.HorseComponent.IsPackAnimal)))
+                if (item != null && item.HorseComponent != null)
                 {
                     remove.Add(element);
                 }

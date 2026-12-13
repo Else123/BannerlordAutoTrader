@@ -219,13 +219,21 @@ namespace AutoTrader
                 + " pack=" + snapshot.PackAnimals + " livestock=" + snapshot.Livestock
                 + " reserves w/n=" + warReserve + "/" + nobleReserve);
 
+            // "Sell all (junk)" sells every livestock animal in the same run's sell pass (SellGate), so
+            // buying any would only pay the spread twice.
+            bool buyLivestock = AutoTraderConfig.BuyLivestockValue && !AutoTraderConfig.JunkCattleValue;
+            if (AutoTraderConfig.BuyLivestockValue && AutoTraderConfig.JunkCattleValue)
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - [livestock] not buying: livestock policy is 'Sell all (junk)'");
+            }
+
             PartySpeedAdvisor advisor = new PartySpeedAdvisor(
                 AutoTraderConfig.SellNobleMountsValue,
                 AutoTraderConfig.ManagePackAnimalHerdValue && !AutoTraderConfig.ProtectPackAnimalsValue,
                 AutoTraderConfig.ManageLivestockHerdValue,
                 AutoTraderConfig.KeepLivestockReserveValue,
                 AutoTraderConfig.UseInventorySpaceValue,
-                AutoTraderConfig.BuyLivestockValue,
+                buyLivestock,
                 AutoTraderConfig.TradeBufferPercentValue);
             MountRecommendation recommendation = advisor.Recommend(snapshot)
                 .ForMountMode(AutoTraderConfig.SpeedAwareMountsValue);
