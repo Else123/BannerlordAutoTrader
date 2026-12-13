@@ -4,6 +4,7 @@ using System.Linq;
 using AutoTrader;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.ObjectSystem;
@@ -15,8 +16,8 @@ namespace AutoTraderSpeed.Scenarios
     /// <summary>
     /// autotrader.buy-ranking: the buy pass lists its candidates by purpose tier, then by profit per
     /// share of the remaining gold and cargo space, and logs the score and the scarcer resource of each
-    /// (the "[rank]" lines of the mod log). Phase A has little gold and an empty cargo, so the resale
-    /// candidates must be gold-bound; phase B has plenty of gold and a cargo filled to just under the
+    /// (the "[rank]" lines of the mod log). Phase A has little gold and no cargo goods (the animals stay,
+    /// they provide the carrying capacity), so the resale candidates must be gold-bound; phase B has plenty of gold and a cargo filled to just under the
     /// quota, so they must be capacity-bound. In both, the resale candidates must be listed by
     /// descending score. Runs the trade through TradeBehavior directly (the menu wiring is covered by
     /// autotrader.town-trade). MCM values, gold, party items and the town's gold, market and stash are
@@ -78,6 +79,7 @@ namespace AutoTraderSpeed.Scenarios
             int originalBuy = settings.BuyThreshold;
             int originalWages = settings.KeepWages;
             bool originalDebug = settings.DebugMode;
+            bool originalNoLoss = settings.NoLossSales;
             try
             {
                 // A high buy threshold lets nearly every good pass the price gate, so the town's own
@@ -87,6 +89,8 @@ namespace AutoTraderSpeed.Scenarios
                 settings.BuyThreshold = BuyThreshold;
                 settings.KeepWages = 0;
                 settings.DebugMode = true;
+                // The pass may sell between its buy rounds; keep the loss floor out of the way.
+                settings.NoLossSales = false;
                 AutoTraderMcmSettings.Apply();
 
                 foreach (ScenarioStep step in TownFixture.EnterTown(town))
@@ -94,16 +98,19 @@ namespace AutoTraderSpeed.Scenarios
                     yield return step;
                 }
 
-                // Phase A: little gold, empty cargo.
-                MobileParty.MainParty.ItemRoster.Clear();
+                // Phase A: little gold, no cargo goods. Gold is the scarce resource by construction: the
+                // pack animals stay, so the capacity is the party's normal one, and gold is set well below it.
+                ClearCargoGoods(MobileParty.MainParty.ItemRoster);
                 Hero.MainHero.ChangeHeroGold(GoldBoundGold - Hero.MainHero.Gold);
+                ctx.Log("phase A gold " + Hero.MainHero.Gold + ", capacity " + MobileParty.MainParty.InventoryCapacity
+                    + ", weight " + MobileParty.MainParty.TotalWeightCarried + " (animals kept)");
                 foreach (ScenarioStep step in RunPhase(ctx, trade, "A", ScarceResourceName.Gold))
                 {
                     yield return step;
                 }
 
                 // Phase B: plenty of gold, cargo filled to just under the quota.
-                MobileParty.MainParty.ItemRoster.Clear();
+                ClearCargoGoods(MobileParty.MainParty.ItemRoster);
                 Hero.MainHero.ChangeHeroGold(CapacityBoundGold - Hero.MainHero.Gold);
                 float room = MobileParty.MainParty.InventoryCapacity * (AutoTraderConfig.UseInventorySpaceValue / 100f)
                     - MobileParty.MainParty.TotalWeightCarried - QuotaMargin;
@@ -127,12 +134,32 @@ namespace AutoTraderSpeed.Scenarios
                 settings.BuyThreshold = originalBuy;
                 settings.KeepWages = originalWages;
                 settings.DebugMode = originalDebug;
+                settings.NoLossSales = originalNoLoss;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup. The restore
                 // also takes the ballast out of the party.
                 TownFixture.LeaveTownNow();
                 ctx.Log(backup.Restore());
+            }
+        }
+
+        // Removes every stack except animals: they carry the cargo quota, so without them the
+        // capacity would drop and the phase could end up capacity-bound instead of gold-bound.
+        private static void ClearCargoGoods(ItemRoster roster)
+        {
+            var goods = new List<KeyValuePair<EquipmentElement, int>>();
+            for (int i = 0; i < roster.Count; i++)
+            {
+                ItemRosterElement element = roster.GetElementCopyAtIndex(i);
+                if (element.EquipmentElement.Item != null && !element.EquipmentElement.Item.IsAnimal)
+                {
+                    goods.Add(new KeyValuePair<EquipmentElement, int>(element.EquipmentElement, element.Amount));
+                }
+            }
+            foreach (KeyValuePair<EquipmentElement, int> good in goods)
+            {
+                roster.AddToCounts(good.Key, -good.Value);
             }
         }
 

@@ -68,14 +68,6 @@ namespace AutoTrader
             return result;
         }
 
-        public int GetProjectedProfit(int buyoutPrice)
-        {
-            IPlayerTradeBehavior campaignBehavior = Campaign.Current.GetCampaignBehavior<IPlayerTradeBehavior>();
-            var result = campaignBehavior.GetProjectedProfit(_currentItemRosterElement, buyoutPrice);
-            AutoTraderHelpers.PrintDebugMessage(" - ProjectedProfit: " + result.ToString());
-            return result;
-        }
-
         public int GetAveragePurchasePrice()
         {
             // GetProjectedProfit(element, 0) is -round(average paid); 0 without a record and for

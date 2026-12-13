@@ -88,7 +88,6 @@ namespace AutoTrader
         /// it refused (e.g. a quest item), in which case nothing changed.
         /// </summary>
         bool TransferItem();
-        int GetProjectedProfit(int buyoutPrice);
         /// <summary>
         /// Average price the player paid for the current item (vanilla trade record), rounded; 0 when
         /// there is no record (loot, production, quest rewards) or the stack carries an item modifier.

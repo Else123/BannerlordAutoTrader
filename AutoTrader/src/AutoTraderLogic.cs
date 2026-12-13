@@ -272,19 +272,27 @@ namespace AutoTrader
                 // TODO: Change on simple AI
                 float averagePrice = GetAveragePrice();
 
-                // Loss floor: what was paid for this stack, and - only for a stack with a record
-                // and only when the option is on - what the other towns pay. One scan per stack.
+                // Loss floor: what was paid for this stack, and - read only when the veto is first
+                // asked for it - what the other towns pay. At most one scan per stack.
                 int averagePurchase = _logicConnector.GetAveragePurchasePrice();
-                IReadOnlyList<MarketOffer> offers = averagePurchase > 0 && AutoTraderConfig.NoLossSalesValue
-                    ? _logicConnector.GetNearbySellOffers()
-                    : null;
+                IReadOnlyList<MarketOffer> offers = null;
+                bool offersRead = false;
+                Func<IReadOnlyList<MarketOffer>> getOffers = () =>
+                {
+                    if (!offersRead)
+                    {
+                        offers = _logicConnector.GetNearbySellOffers();
+                        offersRead = true;
+                    }
+                    return offers;
+                };
 
                 // Sell items one by one
                 bool canSell = false;
                 do
                 {
                     int buyout_price = 0;
-                    canSell = CanSell(averagePrice, amount, averagePurchase, offers, out buyout_price);
+                    canSell = CanSell(averagePrice, amount, averagePurchase, getOffers, out buyout_price);
                     if (canSell)
                     {
                         // Update members
@@ -306,7 +314,8 @@ namespace AutoTrader
 
             _logicConnector.IsBuying = true;
             var candidates = new List<BuyCandidate>();
-            var averagePrices = new Dictionary<string, float>();
+            int hardwoodCount = _logicConnector.GetHardwoodCount();
+            int hardwoodTarget = AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector);
 
             // Loop through all items of merchant
             for (int itemId = 0; itemId < _logicConnector.GetMerchantItemRosterSize(); itemId++)
@@ -329,27 +338,17 @@ namespace AutoTrader
                 // resale profit, so the score is meaningless for them. They form tiers ahead of the
                 // resale goods - their own gates in CanBuy still decide whether anything is bought.
                 bool isHorse = _logicConnector.IsHorse();
-                BuyPurpose purpose = BuyPurpose.None;
-                if (isHorse)
-                {
-                    purpose = _logicConnector.IsPackAnimal() ? BuyPurpose.PackAnimal : BuyPurpose.RidingMount;
-                }
-                else if (AutoTraderConfig.BuySmeltablesForHardwoodValue && _logicConnector.IsWeapon())
-                {
-                    purpose = BuyPurpose.SmeltFodder;
-                }
-                else if (AutoTraderConfig.ResupplyHardwoodValue && _logicConnector.IsItemHardwood()
-                    && _logicConnector.GetHardwoodCount() < AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector))
-                {
-                    purpose = BuyPurpose.Hardwood;
-                }
+                // Smelt fodder and hardwood count only while the hardwood stock is below target.
+                BuyPurpose purpose = BuyRanking.PurposeFor(isHorse, isHorse && _logicConnector.IsPackAnimal(),
+                    !isHorse && _logicConnector.IsWeapon(), !isHorse && _logicConnector.IsItemHardwood(),
+                    AutoTraderConfig.BuySmeltablesForHardwoodValue, AutoTraderConfig.ResupplyHardwoodValue,
+                    hardwoodCount, hardwoodTarget);
 
                 // Animals do not count against the cargo quota (see CheckBasicBuyRequirements).
                 float weight = isHorse || _logicConnector.IsLivestock() ? 0f : _logicConnector.GetItemWeight();
 
                 AutoTraderHelpers.PrintDebugMessage(" --> adding to buy list!");
                 string currentKey = _logicConnector.GetCurrentStackKey();
-                averagePrices[currentKey] = averagePrice;
                 candidates.Add(new BuyCandidate(currentKey, buyoutPrice, weight, averagePrice, purpose));
             }
 
@@ -373,7 +372,7 @@ namespace AutoTrader
                 AutoTraderHelpers.PrintDebugMessage("-------------------------------------------------------------------");
 
                 string stackKey = candidate.StackKey;
-                float averagePrice = averagePrices[stackKey];
+                float averagePrice = candidate.ExpectedSellPrice;
                 int boughtUnits = 0;
 
                 // A stack bought out earlier in this loop has left the merchant's roster.
@@ -533,6 +532,14 @@ namespace AutoTrader
             }
             _storedUnits += amount;
             stored.Add($"{amount}x {itemName}");
+
+            // Stored goods are no longer held for a better market; the warehouse line names them.
+            int held = _heldStacks.IndexOf(stackKey);
+            if (held >= 0)
+            {
+                _heldStacks.RemoveAt(held);
+                _heldGoods.RemoveAt(held);
+            }
         }
 
         // Shows a concise on-screen summary of what the trade run did.
@@ -874,7 +881,7 @@ namespace AutoTrader
         }
 
         private bool CanSell(float averagePrice, int amount, int averagePurchase,
-            IReadOnlyList<MarketOffer> offers, out int buyoutPrice)
+            Func<IReadOnlyList<MarketOffer>> getOffers, out int buyoutPrice)
         {
             AutoTraderHelpers.PrintDebugMessage("### Can sell check ###");
             _pendingSellBudget = SellBudget.None;
@@ -897,8 +904,9 @@ namespace AutoTrader
             {
                 // Only gear the trader may have bought is vetoed; budgeted animal sales and food
                 // above the cap serve speed and anti-hoarding, not profit.
-                if (decision.Budget == SellBudget.None && (itemView.IsArmor || itemView.IsWeapon)
-                    && HoldForBetterMarket(buyoutPrice, averagePurchase, offers))
+                if (SellRules.LossVetoApplies(decision.Verdict, decision.Budget, itemView.IsArmor, itemView.IsWeapon,
+                        averagePurchase > 0, AutoTraderConfig.NoLossSalesValue)
+                    && HoldForBetterMarket(buyoutPrice, averagePurchase, getOffers()))
                 {
                     return false;
                 }
@@ -915,11 +923,10 @@ namespace AutoTrader
             {
                 // Profit taking: a good bought for less sells once it fetches 25 % over the purchase
                 // price. Everything else, bought or not, needs a price well above the market average.
-                bool profitTaking = averagePurchase > 0 && buyoutPrice >= averagePurchase * 1.25f;
                 float priceFactor = (float)buyoutPrice / averagePrice;
                 AutoTraderHelpers.PrintDebugMessage(" - averagePurchase: " + averagePurchase.ToString()
-                    + " profitTaking: " + profitTaking.ToString() + " priceFactor: " + priceFactor.ToString());
-                if (!profitTaking && priceFactor <= 1.2f)
+                    + " priceFactor: " + priceFactor.ToString());
+                if (!SellRules.PriceAllowsSale(true, buyoutPrice, averagePrice, averagePurchase, 0))
                 {
                     AutoTraderHelpers.PrintDebugMessage("- do not sell because price factor is too low: " + priceFactor.ToString());
                     NotePriceBlocked();
@@ -931,7 +938,7 @@ namespace AutoTrader
             {
                 // Check threshold
                 float priceFactor = (float)buyoutPrice / averagePrice;
-                if (priceFactor < (float)AutoTraderConfig.SellThresholdValue / 100.0f)
+                if (!SellRules.PriceAllowsSale(false, buyoutPrice, averagePrice, averagePurchase, AutoTraderConfig.SellThresholdValue))
                 {
                     AutoTraderHelpers.PrintDebugMessage("- do not sell because price factor is less than sell threshold: " + priceFactor.ToString());
                     NotePriceBlocked();
@@ -940,7 +947,9 @@ namespace AutoTrader
 
             }
 
-            if (HoldForBetterMarket(buyoutPrice, averagePurchase, offers))
+            if (SellRules.LossVetoApplies(decision.Verdict, decision.Budget, itemView.IsArmor, itemView.IsWeapon,
+                    averagePurchase > 0, AutoTraderConfig.NoLossSalesValue)
+                && HoldForBetterMarket(buyoutPrice, averagePurchase, getOffers()))
             {
                 return false;
             }

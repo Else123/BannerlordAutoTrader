@@ -89,12 +89,15 @@ namespace AutoTraderSpeed.Scenarios
             int originalBuy = settings.BuyThreshold;
             int originalSell = settings.SellThreshold;
             bool originalDebug = settings.DebugMode;
+            bool originalNoLoss = settings.NoLossSales;
             try
             {
                 settings.PricingMode.SelectedIndex = FixedThresholdsIndex;
                 settings.BuyThreshold = BuyThreshold;
                 settings.SellThreshold = SellThreshold;
                 settings.DebugMode = true;
+                // The scenario expects sales at the threshold price; the loss floor would hold some back.
+                settings.NoLossSales = false;
                 AutoTraderMcmSettings.Apply();
                 ctx.Log("sell threshold " + SellThreshold + " (was " + originalSell + ")");
                 ctx.Check("setup.sell-threshold", AutoTraderConfig.SellThresholdValue == SellThreshold && !AutoTraderConfig.SimpleTradingAI,
@@ -197,6 +200,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.BuyThreshold = originalBuy;
                 settings.SellThreshold = originalSell;
                 settings.DebugMode = originalDebug;
+                settings.NoLossSales = originalNoLoss;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.

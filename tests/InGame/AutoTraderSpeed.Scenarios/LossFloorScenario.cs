@@ -289,12 +289,12 @@ namespace AutoTraderSpeed.Scenarios
                     continue;
                 }
 
-                int net = 0;
+                double net = 0.0;
                 string netTown = null;
                 foreach (KeyValuePair<Town, float> entry in distances)
                 {
                     double factor = 1.0 - Transport / 100.0 * entry.Value / 100.0;
-                    int candidate = (int)(entry.Key.MarketData.GetPrice(item, MobileParty.MainParty, true) * (factor > 0.0 ? factor : 0.0));
+                    double candidate = entry.Key.MarketData.GetPrice(item, MobileParty.MainParty, true) * (factor > 0.0 ? factor : 0.0);
                     if (candidate > net)
                     {
                         net = candidate;
@@ -302,13 +302,14 @@ namespace AutoTraderSpeed.Scenarios
                     }
                 }
 
-                float gapRatio = (net - here) / (float)here;
+                float gapRatio = (float)((net - here) / here);
                 if (gapRatio >= MinGapRatio && gapRatio > pickRatio)
                 {
                     pick = item;
                     pickRatio = gapRatio;
                     local = here;
-                    bestNet = net;
+                    // The town choice used the exact net like LossFloor.NetPrice; only the average math below is integer.
+                    bestNet = (int)net;
                     bestTown = netTown;
                 }
             }

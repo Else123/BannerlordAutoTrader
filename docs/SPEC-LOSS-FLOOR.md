@@ -332,3 +332,8 @@ improvement A ("no sale below purchase price while a known market pays more").
     effect is wanted; keeping the old blocking would mean re-creating a defect on purpose.
   - The vanilla record is per `ItemObject`, averaged over all purchases since the last sell-out, not
     per stack or per trade run.
+  - Trigger property (unit test `SellRulesTests.Trigger_IsMonotonicInPrice_SoBetterMarketAlsoSells`): if the
+    trigger says "sell" at price `p` here and another town pays `q >= p`, it says "sell" there too at the
+    same market average, in both pricing modes. This is why a stack held for a better market is sold when
+    the party arrives. Limit: the average depends on the location (search radius), so in border cases the
+    target town can miss the trigger narrowly. Behaviour deliberately not changed.

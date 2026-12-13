@@ -141,6 +141,7 @@ namespace AutoTraderSpeed.Scenarios
             bool originalBuyGoods = settings.BuyGoods;
             bool originalSellGoods = settings.SellGoods;
             bool originalProtect = settings.ProtectQuestGoods;
+            bool originalNoLoss = settings.NoLossSales;
 
             ScenarioDeliveryQuest quest = null;
             VanillaNames.VillageNeedsToolsIssueQuest exchangeQuest = null;
@@ -154,6 +155,8 @@ namespace AutoTraderSpeed.Scenarios
                 settings.SellGoods = true;
                 // No trade-good purchases: X and K are trade goods, so buying could change their counts.
                 settings.BuyGoods = false;
+                // The scenario expects sales at the threshold price; the loss floor would hold some back.
+                settings.NoLossSales = false;
                 SetProtection(settings, true);
                 ctx.Check("setup.config", AutoTraderConfig.SellThresholdValue == SellThreshold && !AutoTraderConfig.SimpleTradingAI
                         && AutoTraderConfig.DebugMode && AutoTraderConfig.SellGoodsValue && !AutoTraderConfig.BuyGoodsValue
@@ -390,6 +393,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.BuyGoods = originalBuyGoods;
                 settings.SellGoods = originalSellGoods;
                 settings.ProtectQuestGoods = originalProtect;
+                settings.NoLossSales = originalNoLoss;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.

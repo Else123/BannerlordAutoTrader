@@ -199,6 +199,7 @@
     <Compile Include="Trading\QuestDemands.cs" />
     <Compile Include="Trading\StackKey.cs" />
     <Compile Include="Trading\LossFloor.cs" />
+    <Compile Include="Trading\SellRules.cs" />
     <Compile Include="Warehouse\ConsignmentPlanner.cs" />
     <Compile Include="Warehouse\WarehouseBehavior.cs" />
     <Compile Include="SpeedTrading\PartySnapshot.cs" />

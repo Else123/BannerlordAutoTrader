@@ -152,5 +152,26 @@ namespace SpeedTradingTests
             Assert.Equal(ScarceResource.Capacity, BuyRanking.Dominant(heavy, 1000f, 100f));
             Assert.Equal(ScarceResource.Gold, BuyRanking.Dominant(dear, 1000f, 100f));
         }
+
+        [Theory]
+        [InlineData(0, BuyPurpose.SmeltFodder)]
+        [InlineData(5, BuyPurpose.SmeltFodder)]
+        [InlineData(10, BuyPurpose.None)]
+        [InlineData(11, BuyPurpose.None)]
+        public void SmeltFodder_OnlyWhileHardwoodBelowTarget(int hardwood, BuyPurpose expected)
+        {
+            Assert.Equal(expected, BuyRanking.PurposeFor(false, false, true, false, true, true, hardwood, 10));
+        }
+
+        [Fact]
+        public void Hardwood_OnlyWhileBelowTarget_AndMountsComeFirst()
+        {
+            Assert.Equal(BuyPurpose.Hardwood, BuyRanking.PurposeFor(false, false, false, true, true, true, 3, 10));
+            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, false, true, true, true, 10, 10));
+            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, false, true, true, false, 3, 10));
+            Assert.Equal(BuyPurpose.PackAnimal, BuyRanking.PurposeFor(true, true, true, false, true, true, 0, 10));
+            Assert.Equal(BuyPurpose.RidingMount, BuyRanking.PurposeFor(true, false, false, false, true, true, 0, 10));
+            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, true, false, false, true, 0, 10));
+        }
     }
 }

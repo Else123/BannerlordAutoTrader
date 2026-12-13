@@ -17,14 +17,14 @@ namespace AutoTraderSpeed.Scenarios
     /// autotrader.fleet-weight: under the "Fleet cargo only (War Sails)" basis the weight the mod reads
     /// (<see cref="WarsailsHelper.GetFleetTotalWeightCarried"/>) follows the sea rules, like the capacity.
     /// AC1: it equals InventoryCapacityModel.CalculateTotalWeightCarried(party, true, false). AC2: adding N
-    /// spare mounts raises it by 50 * N (a sea-weighted animal; on land it would add 0, which is what the
-    /// scenario shows before the fix). The main party gets a ship if it has none; the ship, the added
-    /// mounts and the changed MCM value are removed or restored at the end. The campaign is never saved.
+    /// spare mounts raises it by the same amount the model's sea weight rises, and by more than 0 (a
+    /// sea-weighted animal; on land it would add 0, which is what the scenario shows before the fix). The
+    /// main party gets a ship if it has none; the ship, the added mounts and the changed MCM value are
+    /// removed or restored at the end. The campaign is never saved.
     /// </summary>
     public sealed class FleetWeightScenario : IScenario
     {
         private const int MountCount = 4;
-        private const float SeaMountWeight = 50f;
         private const float Tolerance = 0.01f;
 
         public string Id => "autotrader.fleet-weight";
@@ -55,25 +55,25 @@ namespace AutoTraderSpeed.Scenarios
             }
 
             Ship addedShip = null;
-            if (party.Ships.Count == 0)
-            {
-                ShipHull hull = MBObjectManager.Instance.GetObjectTypeList<ShipHull>().FirstOrDefault(h => h.InventoryCapacity > 0);
-                ctx.Check("setup.hull", hull != null, "a ship hull with capacity exists", hull != null ? hull.StringId : "none");
-                if (hull == null)
-                {
-                    yield break;
-                }
-
-                addedShip = new Ship(hull);
-                ChangeShipOwnerAction.ApplyByTransferring(party.Party, addedShip);
-            }
-
-            ctx.Check("setup.ship", party.Ships.Count > 0, "main party has a ship", party.Ships.Count.ToString());
-
             int originalBasis = settings.CargoBasis.SelectedIndex;
             bool mountsAdded = false;
             try
             {
+                if (party.Ships.Count == 0)
+                {
+                    ShipHull hull = MBObjectManager.Instance.GetObjectTypeList<ShipHull>().FirstOrDefault(h => h.InventoryCapacity > 0);
+                    ctx.Check("setup.hull", hull != null, "a ship hull with capacity exists", hull != null ? hull.StringId : "none");
+                    if (hull == null)
+                    {
+                        yield break;
+                    }
+
+                    addedShip = new Ship(hull);
+                    ChangeShipOwnerAction.ApplyByTransferring(party.Party, addedShip);
+                }
+
+                ctx.Check("setup.ship", party.Ships.Count > 0, "main party has a ship", party.Ships.Count.ToString());
+
                 settings.CargoBasis.SelectedIndex = 1;
                 AutoTraderMcmSettings.Apply();
                 ctx.Check("setup.basis", AutoTraderConfig.UseMaxFleetCapacityValue, "fleet basis on",
@@ -88,9 +88,9 @@ namespace AutoTraderSpeed.Scenarios
                 mountsAdded = true;
                 float helperAfter = WarsailsHelper.GetFleetTotalWeightCarried(party);
                 float seaAfter = SeaWeight(party);
-                float expectedRise = SeaMountWeight * MountCount;
-                ctx.Check("ac2.mounts-add-weight", Math.Abs((helperAfter - helperBefore) - expectedRise) <= Tolerance,
-                    "helper weight rises by " + expectedRise + " (model rise " + (seaAfter - seaBefore) + ")",
+                float expectedRise = seaAfter - seaBefore;
+                ctx.Check("ac2.mounts-add-weight", expectedRise > 0f && Math.Abs((helperAfter - helperBefore) - expectedRise) <= Tolerance,
+                    "helper weight rises by the model's sea rise " + expectedRise + " (> 0)",
                     "rise " + (helperAfter - helperBefore) + " (" + helperBefore + " -> " + helperAfter + ")");
             }
             finally

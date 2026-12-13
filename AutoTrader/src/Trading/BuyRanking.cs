@@ -55,6 +55,31 @@ namespace AutoTrader.Trading
     public static class BuyRanking
     {
         /// <summary>
+        /// The purpose tier of a merchant stack. Smelt fodder and direct hardwood both only count
+        /// while the hardwood stock is below the effective target; at the target the BuyGate
+        /// declines the weapons as fodder, so they must not jump ahead of resale goods either.
+        /// </summary>
+        public static BuyPurpose PurposeFor(bool isHorse, bool isPackAnimal, bool isWeapon, bool isHardwood,
+            bool buySmeltables, bool resupplyHardwood, int hardwoodCount, int hardwoodTarget)
+        {
+            if (isHorse)
+            {
+                return isPackAnimal ? BuyPurpose.PackAnimal : BuyPurpose.RidingMount;
+            }
+
+            bool belowTarget = hardwoodCount < hardwoodTarget;
+            if (buySmeltables && isWeapon && belowTarget)
+            {
+                return BuyPurpose.SmeltFodder;
+            }
+            if (resupplyHardwood && isHardwood && belowTarget)
+            {
+                return BuyPurpose.Hardwood;
+            }
+            return BuyPurpose.None;
+        }
+
+        /// <summary>
         /// Profit per unit divided by the share of the remaining gold and cargo space that unit
         /// uses. 0 when a budget is not positive (nothing is affordable then).
         /// </summary>
