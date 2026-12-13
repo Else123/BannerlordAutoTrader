@@ -19,8 +19,11 @@ namespace AutoTraderSpeed.Scenarios
     /// whose market lists livestock. The party starts with no livestock and 10 pack animals, buying
     /// livestock is on with the "manage herd" policy and a 10 % buy-back buffer. Run 1 may buy livestock only
     /// up to members - band - pack animals; run 2, with the same party, must not sell any of it (the old
-    /// rules bought up to the party size and sold the excess again). MCM values, gold, party items and the
-    /// town's gold, market and stash are restored at the end; the campaign is never saved.
+    /// rules bought up to the party size and sold the excess again). The party gets <see cref="FixedTroops"/>
+    /// first: the savegame's lone hero (1 member, band 1) leaves no room for livestock next to 10 pack
+    /// animals. Food restocking is off: a large party has no food days left, and the restock pass would
+    /// spend gold before the livestock is bought. MCM values, gold, party items, troops and the town's gold,
+    /// market and stash are restored at the end; the campaign is never saved.
     /// </summary>
     public sealed class BudgetDampingScenario : IScenario
     {
@@ -93,8 +96,14 @@ namespace AutoTraderSpeed.Scenarios
             bool originalReserve = settings.ReserveUpgradeMounts;
             bool originalBuyPack = settings.BuyPackAnimals;
             bool originalDebug = settings.DebugMode;
+            bool originalResupply = settings.Resupply;
+            FixedTroops troops = null;
             try
             {
+                // The party size is the base of every figure below; do not depend on the savegame's.
+                troops = FixedTroops.Add(FixedTroops.DefaultCount);
+                ctx.Log("added " + troops.Added + " x " + troops.TroopId);
+
                 // No wage reserve, so the gold the pass sees is the gold the scenario set. Mount management
                 // off, no upgrade reserve and no pack-animal buying keep mounts and the herd out of the
                 // plan, so the livestock cap below is exactly members - band - pack animals.
@@ -109,6 +118,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.LivestockPolicy.SelectedIndex = ManageHerdIndex;
                 settings.TradeBufferPercent = BufferPercent;
                 settings.DebugMode = true;
+                settings.Resupply = false;
                 AutoTraderMcmSettings.Apply();
 
                 Hero.MainHero.ChangeHeroGold(PlayerGold - Hero.MainHero.Gold);
@@ -117,6 +127,10 @@ namespace AutoTraderSpeed.Scenarios
                 int members = MobileParty.MainParty.Party.NumberOfAllMembers;
                 int band = TradeBuffer.Band(members, BufferPercent);
                 int pack = CountPackAnimals();
+                // Hand calculation: 50 troops and the hero are 51 members, the band is ceil(51 * 10 / 100) = 6
+                // and there are 10 pack animals, so the cap is 51 - 6 - 10 = 35. The town lists 37 livestock
+                // (36 sheep, 1 hog in the 20261213 run), run 1 buys up to the 35 of the budget, run 2 finds
+                // herd 10 + 35 = 45 <= 51 members: nothing to sell and 51 - 6 - 10 - 35 = 0 left to buy.
                 int cap = members - band - pack;
                 ctx.Log("members " + members + ", band " + band + ", pack animals " + pack + " -> livestock cap " + cap);
                 ctx.Check("setup.room-for-livestock", cap >= 1, "members - band - pack >= 1", "cap " + cap);
@@ -180,11 +194,16 @@ namespace AutoTraderSpeed.Scenarios
                 settings.ReserveUpgradeMounts = originalReserve;
                 settings.BuyPackAnimals = originalBuyPack;
                 settings.DebugMode = originalDebug;
+                settings.Resupply = originalResupply;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
                 TownFixture.LeaveTownNow();
                 ctx.Log(backup.Restore());
+                if (troops != null)
+                {
+                    ctx.Log(troops.Remove());
+                }
             }
         }
 

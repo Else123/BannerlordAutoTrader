@@ -29,8 +29,12 @@ namespace AutoTraderSpeed.Scenarios
     /// run prints one "Held for a better market:" line naming X and the best town (AC1, AC11).
     /// Phase B (average paid above B): X is sold, the log has "[floor] NoBetterMarket" (AC2).
     /// Phase C (average as in A, cargo quota set to 0 %): X is sold, the log has "[floor] Overloaded" (AC3).
-    /// The finally block restores the purchase record, the MCM values, hero gold, party items and the town's
-    /// gold, market and stash; the campaign is never saved.
+    /// The party gets <see cref="FixedTroops"/> first: the savegame's lone hero has a cargo capacity of 30,
+    /// which the 10 units of X alone overload, and an overloaded party is not vetoed (phase A would sell the
+    /// units above the quota and hold only the rest). Food restocking is off, so the run's own purchases
+    /// do not change the cargo the quota check below is made for. The finally block restores the purchase
+    /// record, the MCM values, hero gold, party items, troops and the town's gold, market and stash; the
+    /// campaign is never saved.
     /// </summary>
     public sealed class LossFloorScenario : IScenario
     {
@@ -96,11 +100,18 @@ namespace AutoTraderSpeed.Scenarios
             bool originalNoLoss = settings.NoLossSales;
             int originalMargin = settings.LossFloorMarginPercent;
             int originalTransport = settings.TransportPercentPer100Distance;
+            bool originalResupply = settings.Resupply;
 
             ItemObject x = null;
+            FixedTroops troops = null;
             ItemRoster party = MobileParty.MainParty.ItemRoster;
             try
             {
+                // The party size decides capacity and with it the cargo quota; do not depend on the savegame's.
+                troops = FixedTroops.Add(FixedTroops.DefaultCount);
+                ctx.Log("added " + troops.Added + " x " + troops.TroopId + ", members " + MobileParty.MainParty.Party.NumberOfAllMembers
+                    + ", capacity " + MobileParty.MainParty.InventoryCapacity);
+
                 settings.PricingMode.SelectedIndex = FixedThresholdsIndex;
                 settings.ScanMode.SelectedIndex = NearbyTownsIndex;
                 settings.SellThreshold = SellThreshold;
@@ -112,6 +123,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.NoLossSales = true;
                 settings.LossFloorMarginPercent = 0;
                 settings.TransportPercentPer100Distance = Transport;
+                settings.Resupply = false;
                 AutoTraderMcmSettings.Apply();
                 ctx.Check("setup.config", AutoTraderConfig.SellThresholdValue == SellThreshold && !AutoTraderConfig.SimpleTradingAI
                         && AutoTraderConfig.DebugMode && AutoTraderConfig.NoLossSalesValue && AutoTraderConfig.LossFloorMarginPercentValue == 0
@@ -155,6 +167,23 @@ namespace AutoTraderSpeed.Scenarios
                 record.Seed(x, averageBetween, XCount);
                 party.AddToCounts(x, XCount - Count(party, x));
                 int before = Count(party, x);
+
+                // The veto does not apply while the party is over its cargo quota (the mod's check is
+                // capacity * quota % - weight < 0), so the cargo must be within it for the whole run.
+                // Hand calculation, party of 51 healthy members and no perks: capacity 10 + 51 * 20 = 1030,
+                // quota 90 % = 927; weight = 10 X of weight 10 (100) plus the party's few other goods
+                // (about 10) = 110, so the room is about 817 at the start. Buying is off for goods; the only
+                // purchases left (mounts, pack animals) weigh nothing, and the mod does not buy a good
+                // heavier than the room it has left, so the room cannot turn negative.
+                float quota = MobileParty.MainParty.InventoryCapacity * (AutoTraderConfig.UseInventorySpaceValue / 100f);
+                float weight = MobileParty.MainParty.TotalWeightCarried;
+                ctx.Check("setup.quota-room", weight <= quota, "cargo weight with " + XCount + " " + x.StringId + " within the quota",
+                    weight + " of " + quota);
+                if (weight > quota)
+                {
+                    yield break;
+                }
+
                 var round = new TradeRound();
                 foreach (ScenarioStep step in RunTrade(ctx, trade, "a", round))
                 {
@@ -176,6 +205,7 @@ namespace AutoTraderSpeed.Scenarios
 
                 // Phase B: average paid above every net offer - nothing to wait for, X goes.
                 record.Seed(x, averageAbove, XCount);
+                party.AddToCounts(x, XCount - Count(party, x));
                 before = Count(party, x);
                 round = new TradeRound();
                 foreach (ScenarioStep step in RunTrade(ctx, trade, "b", round))
@@ -240,11 +270,16 @@ namespace AutoTraderSpeed.Scenarios
                 settings.NoLossSales = originalNoLoss;
                 settings.LossFloorMarginPercent = originalMargin;
                 settings.TransportPercentPer100Distance = originalTransport;
+                settings.Resupply = originalResupply;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
                 TownFixture.LeaveTownNow();
                 ctx.Log(backup.Restore());
+                if (troops != null)
+                {
+                    ctx.Log(troops.Remove());
+                }
             }
         }
 

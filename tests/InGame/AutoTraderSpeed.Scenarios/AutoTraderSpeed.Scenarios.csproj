@@ -87,6 +87,7 @@
     <Compile Include="ModLogFile.cs" />
     <Compile Include="DeltaText.cs" />
     <Compile Include="TradeStateBackup.cs" />
+    <Compile Include="FixedTroops.cs" />
     <Compile Include="WarehouseConsignScenario.cs" />
     <Compile Include="TownTradeScenario.cs" />
     <Compile Include="QuestGoodsScenario.cs" />

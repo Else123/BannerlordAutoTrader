@@ -16,17 +16,26 @@ namespace AutoTraderSpeed.Scenarios
     /// <summary>
     /// autotrader.buy-ranking: the buy pass lists its candidates by purpose tier, then by profit per
     /// share of the remaining gold and cargo space, and logs the score and the scarcer resource of each
-    /// (the "[rank]" lines of the mod log). Phase A has little gold and no cargo goods (the animals stay,
-    /// they provide the carrying capacity), so the resale candidates must be gold-bound; phase B has plenty of gold and a cargo filled to just under the
-    /// quota, so they must be capacity-bound. In both, the resale candidates must be listed by
-    /// descending score. Runs the trade through TradeBehavior directly (the menu wiring is covered by
-    /// autotrader.town-trade). MCM values, gold, party items and the town's gold, market and stash are
-    /// restored at the end; the campaign is never saved.
+    /// (the "[rank]" lines of the mod log). Phase A has little gold (a fraction of the cargo room) and no
+    /// cargo goods, so the resale candidates must be gold-bound; phase B has plenty of gold and a cargo
+    /// filled to just under the quota, so they must be capacity-bound. In both, the resale candidates must
+    /// be listed by descending score. The party gets <see cref="FixedTroops"/> first: the savegame's lone
+    /// hero has a cargo capacity of 30, where every trade good (weight 10) is capacity-bound whatever the
+    /// gold. Food restocking is off: with a large party the food days drop below the reserve, and the
+    /// restock pass would spend the phase's gold and cargo room before the pass under test. Runs the trade
+    /// through TradeBehavior directly (the menu wiring is covered by autotrader.town-trade). MCM values,
+    /// gold, party items, troops and the town's gold, market and stash are restored at the end; the
+    /// campaign is never saved.
     /// </summary>
     public sealed class BuyRankingScenario : IScenario
     {
         private const string BallastItemId = "iron";
-        private const int GoldBoundGold = 2000;
+        // Phase A gold as a fraction of the cargo room: a candidate is gold-bound when
+        // price / gold > weight / room, which with gold = room / 4 means price > weight / 4.
+        private const int GoldBoundRoomDivisor = 4;
+
+        // Smallest cargo room phase A means anything at: several goods of weight 10 must fit.
+        private const float MinCargoRoom = 100f;
         private const int CapacityBoundGold = 50000;
         private const int FixedThresholdsIndex = 1;
         private const int BuyThreshold = 150;
@@ -80,8 +89,15 @@ namespace AutoTraderSpeed.Scenarios
             int originalWages = settings.KeepWages;
             bool originalDebug = settings.DebugMode;
             bool originalNoLoss = settings.NoLossSales;
+            bool originalResupply = settings.Resupply;
+            FixedTroops troops = null;
             try
             {
+                // The party size decides capacity, members and food days; do not depend on the savegame's.
+                troops = FixedTroops.Add(FixedTroops.DefaultCount);
+                ctx.Log("added " + troops.Added + " x " + troops.TroopId + ", members " + MobileParty.MainParty.Party.NumberOfAllMembers
+                    + ", capacity " + MobileParty.MainParty.InventoryCapacity);
+
                 // A high buy threshold lets nearly every good pass the price gate, so the town's own
                 // price level does not decide how many candidates there are. No wage reserve, so the
                 // gold the pass sees is the gold the scenario set.
@@ -91,6 +107,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.DebugMode = true;
                 // The pass may sell between its buy rounds; keep the loss floor out of the way.
                 settings.NoLossSales = false;
+                settings.Resupply = false;
                 AutoTraderMcmSettings.Apply();
 
                 foreach (ScenarioStep step in TownFixture.EnterTown(town))
@@ -99,21 +116,37 @@ namespace AutoTraderSpeed.Scenarios
                 }
 
                 // Phase A: little gold, no cargo goods. Gold is the scarce resource by construction: the
-                // pack animals stay, so the capacity is the party's normal one, and gold is set well below it.
+                // gold is a fraction of the cargo room, both read from the party as it is.
+                // Hand calculation, party of 51 healthy members and no perks: capacity 10 + 51 * 20 = 1030,
+                // quota 90 % -> room 927 with an empty cargo, gold 927 / 4 = 231. The mod weighs
+                // price / 231 against weight / 927: jewelry (448, weight 10) 1.94 vs 0.011, the cheapest
+                // listed good (grain, 14, weight 10) 0.061 vs 0.011. Gold-bound means price > weight / 4 = 2.5,
+                // so every resale candidate is. Perks only raise the capacity and with it the gold.
                 ClearCargoGoods(MobileParty.MainParty.ItemRoster);
-                Hero.MainHero.ChangeHeroGold(GoldBoundGold - Hero.MainHero.Gold);
+                float roomA = QuotaRoom();
+                ctx.Check("setup.cargo-room", roomA >= MinCargoRoom, "cargo room of at least " + MinCargoRoom,
+                    roomA.ToString());
+                if (roomA < MinCargoRoom)
+                {
+                    yield break;
+                }
+
+                int goldA = Math.Max(1, (int)(roomA / GoldBoundRoomDivisor));
+                Hero.MainHero.ChangeHeroGold(goldA - Hero.MainHero.Gold);
                 ctx.Log("phase A gold " + Hero.MainHero.Gold + ", capacity " + MobileParty.MainParty.InventoryCapacity
-                    + ", weight " + MobileParty.MainParty.TotalWeightCarried + " (animals kept)");
+                    + ", weight " + MobileParty.MainParty.TotalWeightCarried + ", room " + roomA);
                 foreach (ScenarioStep step in RunPhase(ctx, trade, "A", ScarceResourceName.Gold))
                 {
                     yield return step;
                 }
 
                 // Phase B: plenty of gold, cargo filled to just under the quota.
+                // Hand calculation as in phase A: room 927, minus the margin 5 -> 92 iron (weight 920), 7 left
+                // (5 to 15 whatever the capacity). Capacity-bound means price / 50000 < weight / left, i.e.
+                // price < 50000 * 10 / 7: every good. The room left stays positive, so the ranking is not skipped.
                 ClearCargoGoods(MobileParty.MainParty.ItemRoster);
                 Hero.MainHero.ChangeHeroGold(CapacityBoundGold - Hero.MainHero.Gold);
-                float room = MobileParty.MainParty.InventoryCapacity * (AutoTraderConfig.UseInventorySpaceValue / 100f)
-                    - MobileParty.MainParty.TotalWeightCarried - QuotaMargin;
+                float room = QuotaRoom() - QuotaMargin;
                 int ballastCount = Math.Max(0, (int)(room / ballast.Weight));
                 MobileParty.MainParty.ItemRoster.AddToCounts(ballast, ballastCount);
                 ctx.Log("phase B ballast " + ballastCount + " x " + BallastItemId + ", weight "
@@ -135,13 +168,26 @@ namespace AutoTraderSpeed.Scenarios
                 settings.KeepWages = originalWages;
                 settings.DebugMode = originalDebug;
                 settings.NoLossSales = originalNoLoss;
+                settings.Resupply = originalResupply;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup. The restore
                 // also takes the ballast out of the party.
                 TownFixture.LeaveTownNow();
                 ctx.Log(backup.Restore());
+                if (troops != null)
+                {
+                    ctx.Log(troops.Remove());
+                }
             }
+        }
+
+        // The cargo room the mod's buy pass starts with (AutoTraderLogic.UpdateAvailableInventoryCapacity):
+        // the share of the capacity it may fill, minus the weight carried.
+        private static float QuotaRoom()
+        {
+            return MobileParty.MainParty.InventoryCapacity * (AutoTraderConfig.UseInventorySpaceValue / 100f)
+                - MobileParty.MainParty.TotalWeightCarried;
         }
 
         // Removes every stack except animals: they carry the cargo quota, so without them the
