@@ -48,6 +48,10 @@ namespace AutoTrader
         // hauled on; they are goods we already decided to part with, so consigning them at home is safe.
         private List<string> _priceBlockedStacks;
 
+        // Goods the loss-floor veto held back this run (one entry per stack), for the on-screen note.
+        private List<HeldGood> _heldGoods;
+        private List<string> _heldStacks;
+
         // Post-trade summary counters (units transacted this run).
         private int _unitsBought;
         private int _unitsSold;
@@ -81,6 +85,8 @@ namespace AutoTrader
             _boughtItems = new List<string>();
             _goldBlockedStacks = new List<string>();
             _priceBlockedStacks = new List<string>();
+            _heldGoods = new List<HeldGood>();
+            _heldStacks = new List<string>();
             _unitsBought = 0;
             _unitsSold = 0;
             _mountsBought = 0;
@@ -111,6 +117,11 @@ namespace AutoTrader
                 DepositUnsoldGoods();
                 _logicConnector.BeginInventoryDisplayRefresh();
                 PrintTradeSummary(_availablePlayerGold - startAvailableGold);
+                string heldNote = LossFloor.DescribeHeld(_heldGoods);
+                if (heldNote != null)
+                {
+                    AutoTraderHelpers.PrintMessage(heldNote);
+                }
                 string questNote = _logicConnector.GetQuestKeptNote();
                 if (questNote != null)
                 {
@@ -261,12 +272,19 @@ namespace AutoTrader
                 // TODO: Change on simple AI
                 float averagePrice = GetAveragePrice();
 
+                // Loss floor: what was paid for this stack, and - only for a stack with a record
+                // and only when the option is on - what the other towns pay. One scan per stack.
+                int averagePurchase = _logicConnector.GetAveragePurchasePrice();
+                IReadOnlyList<MarketOffer> offers = averagePurchase > 0 && AutoTraderConfig.NoLossSalesValue
+                    ? _logicConnector.GetNearbySellOffers()
+                    : null;
+
                 // Sell items one by one
                 bool canSell = false;
                 do
                 {
                     int buyout_price = 0;
-                    canSell = CanSell(averagePrice, amount, out buyout_price);
+                    canSell = CanSell(averagePrice, amount, averagePurchase, offers, out buyout_price);
                     if (canSell)
                     {
                         // Update members
@@ -855,7 +873,8 @@ namespace AutoTrader
             }
         }
 
-        private bool CanSell(float averagePrice, int amount, out int buyoutPrice)
+        private bool CanSell(float averagePrice, int amount, int averagePurchase,
+            IReadOnlyList<MarketOffer> offers, out int buyoutPrice)
         {
             AutoTraderHelpers.PrintDebugMessage("### Can sell check ###");
             _pendingSellBudget = SellBudget.None;
@@ -865,7 +884,8 @@ namespace AutoTrader
             // Everything that protects an item from being sold, or releases it, is decided in the
             // engine-free Trading.SellGate so it can be unit tested. Only the price logic below
             // stays here, because it needs the live market.
-            SellDecision decision = SellGate.Evaluate(BuildItemView(buyoutPrice, amount), BuildSellSettings(),
+            ItemView itemView = BuildItemView(buyoutPrice, amount);
+            SellDecision decision = SellGate.Evaluate(itemView, BuildSellSettings(),
                 new SellBudgets(_sellRegularBudget, _sellWarBudget, _sellNobleBudget, _sellPackBudget, _sellLivestockBudget));
             AutoTraderHelpers.PrintDebugMessage(" - [sell] " + decision.Verdict + ": " + decision.Reason);
 
@@ -875,6 +895,13 @@ namespace AutoTrader
             }
             if (decision.Verdict == SellVerdict.Sell)
             {
+                // Only gear the trader may have bought is vetoed; budgeted animal sales and food
+                // above the cap serve speed and anti-hoarding, not profit.
+                if (decision.Budget == SellBudget.None && (itemView.IsArmor || itemView.IsWeapon)
+                    && HoldForBetterMarket(buyoutPrice, averagePurchase, offers))
+                {
+                    return false;
+                }
                 if (!CheckBasicSellRequirements(amount, buyoutPrice))
                 {
                     return false;
@@ -886,24 +913,15 @@ namespace AutoTrader
 
             if (AutoTraderConfig.SimpleTradingAI)
             {
-                int weighted_profit = buyoutPrice - _logicConnector.GetProjectedProfit(buyoutPrice);
-                AutoTraderHelpers.PrintDebugMessage(" - weighted_profit: " + weighted_profit.ToString());
-                // Check case of no trade rumours
-                if (weighted_profit == 0)
+                // Profit taking: a good bought for less sells once it fetches 25 % over the purchase
+                // price. Everything else, bought or not, needs a price well above the market average.
+                bool profitTaking = averagePurchase > 0 && buyoutPrice >= averagePurchase * 1.25f;
+                float priceFactor = (float)buyoutPrice / averagePrice;
+                AutoTraderHelpers.PrintDebugMessage(" - averagePurchase: " + averagePurchase.ToString()
+                    + " profitTaking: " + profitTaking.ToString() + " priceFactor: " + priceFactor.ToString());
+                if (!profitTaking && priceFactor <= 1.2f)
                 {
-                    AutoTraderHelpers.PrintDebugMessage(" - no trade rumours!");
-                    float priceFactor = (float)buyoutPrice / averagePrice;
-                    if (priceFactor <= 1.2f)
-                    {
-                        AutoTraderHelpers.PrintDebugMessage("- do not sell because price factor is too low: " + priceFactor.ToString());
-                        NotePriceBlocked();
-                        return false;
-                    }
-
-                }
-                else if (weighted_profit > buyoutPrice * 0.8f)
-                {
-                    AutoTraderHelpers.PrintDebugMessage("- do not sell because weighted profit (" + weighted_profit.ToString() + ") is higher than " + (buyoutPrice * 0.8f).ToString());
+                    AutoTraderHelpers.PrintDebugMessage("- do not sell because price factor is too low: " + priceFactor.ToString());
                     NotePriceBlocked();
                     return false;
                 }
@@ -921,8 +939,46 @@ namespace AutoTrader
                 }
 
             }
-            
+
+            if (HoldForBetterMarket(buyoutPrice, averagePurchase, offers))
+            {
+                return false;
+            }
+
             return CheckBasicSellRequirements(amount, buyoutPrice);
+        }
+
+        // The loss-floor veto (Trading.LossFloor): true when the sale must not happen because a
+        // known nearby town pays at least the purchase price. Records the stack as price-blocked
+        // and for the on-screen note.
+        private bool HoldForBetterMarket(int priceHere, int averagePurchase, IReadOnlyList<MarketOffer> offers)
+        {
+            MarketOffer best;
+            LossFloorVerdict verdict = LossFloor.Evaluate(priceHere, averagePurchase, offers,
+                _availableInventoryCapacity < 0f,
+                new LossFloorSettings(AutoTraderConfig.NoLossSalesValue, AutoTraderConfig.LossFloorMarginPercentValue,
+                    AutoTraderConfig.TransportPercentPer100DistanceValue),
+                out best);
+            if (verdict == LossFloorVerdict.Disabled || verdict == LossFloorVerdict.NoBasis)
+            {
+                return false;
+            }
+
+            AutoTraderHelpers.PrintDebugMessage(" - [floor] " + verdict + " here=" + priceHere + " paid=" + averagePurchase
+                + " best=" + best.SellPrice + "@" + best.Distance);
+            if (verdict != LossFloorVerdict.Hold)
+            {
+                return false;
+            }
+
+            NotePriceBlocked();
+            string stackKey = _logicConnector.GetCurrentStackKey();
+            if (!_heldStacks.Contains(stackKey))
+            {
+                _heldStacks.Add(stackKey);
+                _heldGoods.Add(new HeldGood(_logicConnector.GetItemName(), best.TownName));
+            }
+            return true;
         }
 
         private bool CheckBasicBuyRequirements(int amount, int price)

@@ -91,6 +91,21 @@ namespace AutoTrader
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int SearchRadius { get; set; } = 300;
 
+        [SettingPropertyBool("Never sell below purchase price", Order = 5, RequireRestart = false,
+            HintText = "Hold a good that was bought for more than it fetches here while a town within the search radius pays at least the purchase price after transport costs. Goods with no such town are sold as usual.")]
+        [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
+        public bool NoLossSales { get; set; } = true;
+
+        [SettingPropertyInteger("Margin over purchase price (%)", 0, 100, "0", Order = 6, RequireRestart = false,
+            HintText = "Only used with 'Never sell below purchase price': the price a good must fetch, as percent over what was paid, before it is sold here without looking at other towns.")]
+        [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
+        public int LossFloorMarginPercent { get; set; } = 0;
+
+        [SettingPropertyInteger("Transport cost (% per 100 distance)", 0, 50, "0", Order = 7, RequireRestart = false,
+            HintText = "Only used with 'Never sell below purchase price': how much of a faraway town's price is discounted per 100 map distance when deciding whether it is worth waiting for.")]
+        [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
+        public int TransportPercentPer100Distance { get; set; } = 5;
+
         // --- 2. Budget & Capacity -------------------------------------------
 
         [SettingPropertyInteger("Keep wages (days)", 0, 30, "0", Order = 0, RequireRestart = false,
@@ -319,6 +334,9 @@ namespace AutoTrader
             AutoTraderConfig.SellThresholdValue = s.SellThreshold;
             AutoTraderConfig.UseWeightedValue = s.ScanMode.SelectedIndex == 1;
             AutoTraderConfig.SearchRadiusValue = s.SearchRadius;
+            AutoTraderConfig.NoLossSalesValue = s.NoLossSales;
+            AutoTraderConfig.LossFloorMarginPercentValue = s.LossFloorMarginPercent;
+            AutoTraderConfig.TransportPercentPer100DistanceValue = s.TransportPercentPer100Distance;
 
             // Budget and capacity.
             AutoTraderConfig.KeepWagesValue = s.KeepWages;

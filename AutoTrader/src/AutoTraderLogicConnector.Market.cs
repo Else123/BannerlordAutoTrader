@@ -76,6 +76,46 @@ namespace AutoTrader
             return result;
         }
 
+        public int GetAveragePurchasePrice()
+        {
+            // GetProjectedProfit(element, 0) is -round(average paid); 0 without a record and for
+            // stacks with an item modifier, which vanilla does not track.
+            IPlayerTradeBehavior campaignBehavior = Campaign.Current.GetCampaignBehavior<IPlayerTradeBehavior>();
+            int result = -campaignBehavior.GetProjectedProfit(_currentItemRosterElement, 0);
+            AutoTraderHelpers.PrintDebugMessage(" - AveragePurchasePrice: " + result.ToString());
+            return result > 0 ? result : 0;
+        }
+
+        public IReadOnlyList<MarketOffer> GetNearbySellOffers()
+        {
+            var offers = new List<MarketOffer>();
+            bool unlimitedRadius = AutoTraderConfig.UseWeightedValue || AutoTraderConfig.SearchRadiusValue > 999;
+            int count = GetTownListSize();
+            for (int id = 0; id < count; id++)
+            {
+                if (IsCurrentTown(id))
+                {
+                    continue;
+                }
+
+                float distance;
+                if (!IsTownInRange(id, out distance) && !unlimitedRadius)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    offers.Add(new MarketOffer((int)GetTownItemPrice(id, true), distance, GetTownById(id).Name.ToString()));
+                }
+                catch (Exception e)
+                {
+                    AutoTraderHelpers.PrintDebugMessage("ERROR: Could not retrieve sell offer for town: " + e.ToString());
+                }
+            }
+            return offers;
+        }
+
         public int GetItemPrice()
         {
             var result = _inventoryLogic.GetItemPrice(_currentItemRosterElement.EquipmentElement, _isBuying);

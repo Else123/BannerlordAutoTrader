@@ -214,7 +214,7 @@ MCM and csproj changes are one- or two-line touches.
 - [ ] AC8 Armor and weapons released by the tier rule are vetoed under AC1's conditions; budgeted
       animal sales and food above the per-stack cap never are.
 - [ ] AC9 With "Never sell below purchase price" off, no veto is applied anywhere.
-- [ ] AC10 No Harmony patch, no savegame data written by the mod, at most one town scan per stack
+- [x] AC10 No Harmony patch, no savegame data written by the mod, at most one town scan per stack
       with a record, all existing unit tests stay green.
 - [ ] AC11 When the veto held at least one stack, the run prints one on-screen line after the trade
       summary that names each held good and the town of its best net offer, at most four entries
@@ -308,12 +308,21 @@ improvement A ("no sale below purchase price while a known market pays more").
   AC11 added the same day from the user's remark that the player often does not know where a good
   sells better: the mod already knows the best offer, so it says it.
 - Mode: normal
-- Welle 1: [ ] #1 [ ] #2 [ ] #3
-- Welle 2: [ ] #4
-- Welle 3: [ ] #5
+- Welle 1: [x] #1 [x] #2 [x] #3
+- Welle 2: [x] #4
+- Welle 3: [x] #5 (scenario compiled, not yet run in game)
 - Welle 4: [ ] #6
-- AC: see above
+- AC: AC10 ticked (review + build + unit tests). AC1-AC9 and AC11 are covered by unit tests on
+  `LossFloor` / `DescribeHeld` and the code path, but stay open until the in-game scenario ran.
 - Notes:
+  - Closed `[OPEN]` before #5 (ilspy, v1.5.7): `TradeSkillCampaignBehavior` has the private field
+    `Dictionary<ItemObject, ItemTradeData> ItemsTradeData`; `ItemTradeData` is an internal struct with the
+    constructor `(float averagePrice, int numItemsPurchased)`. The scenario seeds it by reflection.
+  - Closed `[OPEN]` before #4: the veto is evaluated per unit with the live price of the current unit
+    (`CanSell` is called once per unit), the offers are read once per stack. A falling price can start the
+    veto mid-stack; the first unit's result does not depend on the answer.
+  - Scenario deviation: phase C sets "Max total capacity used" to 0 % instead of adding ballast, because
+    ballast the run itself may sell would end the over-quota state.
   - Found during the analysis (not in scope): in rumours mode a stack with an `ItemModifier`
     (for example a lame horse in manual mount mode) on the CheckPrice path is never sold.
     `GetProjectedProfit` returns 0 for it, so `weighted_profit` equals the price and the check at

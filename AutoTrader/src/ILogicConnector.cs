@@ -89,6 +89,16 @@ namespace AutoTrader
         /// </summary>
         bool TransferItem();
         int GetProjectedProfit(int buyoutPrice);
+        /// <summary>
+        /// Average price the player paid for the current item (vanilla trade record), rounded; 0 when
+        /// there is no record (loot, production, quest rewards) or the stack carries an item modifier.
+        /// </summary>
+        int GetAveragePurchasePrice();
+        /// <summary>
+        /// What every other town within the search radius pays the player for the current item
+        /// (same radius convention as the average-price scan).
+        /// </summary>
+        IReadOnlyList<Trading.MarketOffer> GetNearbySellOffers();
         int GetItemPrice();
         float GetAveragePriceFallback();
         int GetCostOfRosterElement();

@@ -30,6 +30,11 @@
         public static bool UseMaxFleetCapacityValue { get; set; } = false;
         public static int KeepWagesValue { get; set; } = 3;
         public static int SearchRadiusValue { get; set; } = 300;
+        // Loss floor: do not sell below the purchase price while a nearby town pays at least that
+        // after the transport discount (see Trading.LossFloor).
+        public static bool NoLossSalesValue { get; set; } = true;
+        public static int LossFloorMarginPercentValue { get; set; } = 0;
+        public static int TransportPercentPer100DistanceValue { get; set; } = 5;
         public static int WeaponsArmorTierValue { get; set; } = 2;
         // Derive the equipment tier limit from what the heroes wear instead of the fixed number,
         // so it keeps up with the campaign on its own.
