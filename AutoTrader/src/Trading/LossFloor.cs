@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace AutoTrader.Trading
@@ -138,6 +139,16 @@ namespace AutoTrader.Trading
         /// </summary>
         public static string DescribeHeld(IReadOnlyList<HeldGood> held)
         {
+            return DescribeHeld(held, what => "Held for a better market: " + what, count => "and " + count + " more");
+        }
+
+        /// <summary>
+        /// Same line with the wording supplied by the caller (the connector passes localized texts, this
+        /// class stays free of the game's localization): <paramref name="headline"/> wraps the list,
+        /// <paramref name="andMore"/> makes the "and N more" tail.
+        /// </summary>
+        public static string DescribeHeld(IReadOnlyList<HeldGood> held, Func<string, string> headline, Func<int, string> andMore)
+        {
             if (held == null || held.Count == 0)
             {
                 return null;
@@ -152,9 +163,9 @@ namespace AutoTrader.Trading
             string what = string.Join(", ", parts.ToArray());
             if (held.Count > MaxListed)
             {
-                what += " and " + (held.Count - MaxListed) + " more";
+                what += " " + andMore(held.Count - MaxListed);
             }
-            return "Held for a better market: " + what;
+            return headline(what);
         }
     }
 }

@@ -5,8 +5,8 @@ Legend for vanilla/MCM claims: `[V-SRC]` read in the decompiled v1.5.7 / MCM v5 
 
 ## Problem
 
-Every player-facing text of the mod is hard-coded English: the whole MCM page (116 texts) and the
-on-screen messages and menu options (16 more). German players cannot read the hints that explain what
+Every player-facing text of the mod is hard-coded English: the whole MCM page (124 texts) and the
+on-screen messages and menu options (17 more). German players cannot read the hints that explain what
 each option does, and the trade messages are English. The existing `ModuleData/Languages/module_strings.xml`
 looks like a translation base but is never loaded by the game, so nothing can be translated today. The
 mod needs a key scheme, a German language file, a loader-correct file layout, and a test that stops keys
@@ -14,17 +14,17 @@ and translations from drifting apart.
 
 ## Kontext
 
-Counts, at the state of this spec (re-count before step 1, the trading core is edited in parallel):
+Counts, re-counted at `9cd3ed4` (the first draft said 116 + 16 = 132; the trading-core work added options and messages):
 
 | Group | Where | Count |
 |---|---|---|
-| MCM option names | `AutoTrader/src/AutoTraderMcmSettings.cs` (44 `[SettingPropertyBool/Integer/Dropdown]`) | 44 |
-| MCM hints | same file (37 `HintText`) | 37 |
-| MCM group names | `:43-49` | 7 |
-| MCM dropdown values | `:52-60` (9 arrays) | 24 |
-| MCM preset names | `:399`, `:412`, `:424`, `:435` | 4 |
-| On-screen messages and menu texts | table below | 16 |
-| Total | | 132 |
+| MCM option names | `AutoTrader/src/AutoTraderMcmSettings.cs` (48 `[SettingPropertyBool/Integer/Dropdown]`) | 48 |
+| MCM hints | same file (41 `HintText`) | 41 |
+| MCM group names | the seven `*Group` constants | 7 |
+| MCM dropdown values | the nine arrays | 24 |
+| MCM preset names | the four `AutoTraderPreset` entries | 4 |
+| On-screen messages and menu texts | table below (15 messages + 2 menu texts) | 17 |
+| Total | | 141 |
 
 `DisplayName` (`:37`, "AutoTrader Speed") is a proper name and is not localized by MCM (see below).
 
@@ -32,9 +32,11 @@ Messages and menu texts (current literals; keys and variables are fixed in the d
 
 - `AutoTraderSubModule.cs:26` welcome; `:36-40` version mismatch built from three fragments
   (`ATVersionMismatch01-03`); `:45` debug-mode warning.
+  (Line numbers in this list are from the first draft and have moved.)
 - `AutoTraderLogic.cs:115` run failed (prefix, exception text appended); `:135-143` `ATNoFleet` (key
   exists); `:466` warehouse stored; `:484-501` `PrintTradeSummary` (summary, mounts part, stored part);
-  `:111` prints the quest note.
+  `:111` prints the quest note and the "Held for a better market" note
+  (`LossFloor.DescribeHeld`, engine-free under `Trading/`).
 - `AutoTraderLogicConnector.Quests.cs:54` quest read failure; `:122-135` `GetQuestKeptNote`
   ("Kept for quests: ...", " and N more").
 - `Warehouse/WarehouseBehavior.cs:151` loaded, `:215` consigned.
@@ -95,6 +97,7 @@ neutrally):
 | `Msg_VersionMismatch` | You are using AutoTrader for {MOD_VERSION} with Bannerlord {GAME_VERSION}. If you encounter issues please check the mod page for a fitting version. |
 | `Msg_DebugActive` | WARNING: AutoTrader debug mode is active. This will make autotrading drastically slower. |
 | `Msg_NoFleet` | (existing `ATNoFleet` text, unchanged) |
+| `Msg_HeldForMarket` | Held for a better market: {WHAT} (the list inside {WHAT} is built engine-free by `LossFloor.DescribeHeld`) |
 | `Msg_RunFailed` | My Lord! Something terrible happened to our autotraders! The last we heard of them is: (exception text appended outside the TextObject) |
 | `Msg_TradeSummary` | AutoTrader: sold {SOLD}, bought {BOUGHT} items, net {NET} gold. |
 | `Msg_TradeSummaryMounts` | Mounts +{BOUGHT}/-{SOLD}. |
@@ -110,17 +113,22 @@ neutrally):
 
 Files and code shape:
 
-- New `AutoTrader/ModuleData/Languages/DE/language_data.xml` (`id="Deutsch" name="Deutsch"
-  subtitle_extension="de" supported_iso="de,deu,ger,de-de,de-at,de-li,de-lu,de-ch"`, one
-  `<LanguageFile xml_path="DE/std_autotrader_strings_de.xml" />`) and
-  `AutoTrader/ModuleData/Languages/DE/std_autotrader_strings_de.xml` (`<tag language="Deutsch" />`, 132
-  `<string id= text=>` entries, UTF-8). Another language later = another folder, no code change.
+- New `AutoTrader/ModuleData/Languages/DE/language_data.xml` (`<LanguageData id="Deutsch">` and one
+  `<LanguageFile xml_path="DE/std_autotrader_strings_de.xml" />` - the minimal shape of the vanilla CustomBattle
+  module `Modules/CustomBattle/ModuleData/Languages/DE/language_data.xml`; the extra attributes of the Native
+  file such as `text_processor` stay with Native) and
+  `AutoTrader/ModuleData/Languages/DE/std_autotrader_strings_de.xml` (`<tag language="Deutsch" />`, 141
+  `<string id= text=>` entries, UTF-8, same shape as the CustomBattle string file). Another language later = another folder, no code change.
 - `AutoTraderMcmSettings.cs`: every attribute string, the seven group constants, the nine arrays and the
   four preset names get the `{=key}` prefix. All are compile-time constants (concatenated `HintText`
   literals stay constant expressions; the id sits in the first fragment). The group constant is the group's
   identity in MCM, so the same constant is used everywhere, as today.
 - Messages: `new TextObject("{=key}English {VAR}").SetTextVariable("VAR", value).ToString()` passed to
-  `AutoTraderHelpers.PrintMessage`; a message that carries variables is one single literal.
+  `AutoTraderHelpers.PrintMessage`; a message that carries variables is one single literal. Numbers are passed
+  as `x.ToString()` strings, so the English text stays character-identical to the old interpolation.
+- Engine-free text builders take the wording as parameters: `LossFloor.DescribeHeld(held, headline, andMore)`
+  gets the localized headline and "and N more" from the connector side; the one-argument overload keeps the
+  English text for the unit tests. `QuestDemands.Describe` is debug-only and stays English.
 - Delete `ModuleData/Languages/module_strings.xml` and its `None Include` in `AutoTrader.csproj:209-212`;
   update the `Languages` lines of the `CONTRIBUTING.md` deploy tree. The old `AT*` ids disappear with the
   file; nothing ever read them from XML.
@@ -172,7 +180,7 @@ Rejected alternatives:
 
 In:
 
-- Keys and fallbacks for the 132 texts, the DE language files, deletion of `module_strings.xml` and its
+- Keys and fallbacks for the 141 texts, the DE language files, deletion of `module_strings.xml` and its
   project entry, the `CONTRIBUTING.md` deploy-tree lines, the key test.
 - A manual check list for the German UI (Verification).
 
@@ -189,24 +197,24 @@ because eight of them are small touches of existing strings; D1 (b) removes five
 
 ## Akzeptanzkriterien
 
-- [ ] AC1 All 116 MCM texts (44 names, 37 hints, 7 groups, 24 dropdown values, 4 presets) carry a
+- [x] AC1 All 124 MCM texts (48 names, 41 hints, 7 groups, 24 dropdown values, 4 presets) carry a
       `{=AutoTrader_...}` key; `DisplayName` stays literal.
-- [ ] AC2 All 16 message and menu texts are keyed and built through `TextObject` with variables, no `$"..."`
+- [x] AC2 All 17 message and menu texts are keyed and built through `TextObject` with variables, no `$"..."`
       interpolation of keyed text (D1 a).
-- [ ] AC3 `DE/language_data.xml` and `DE/std_autotrader_strings_de.xml` exist; the XML holds exactly one
+- [x] AC3 `DE/language_data.xml` and `DE/std_autotrader_strings_de.xml` exist; the XML holds exactly one
       entry per key used in the code.
-- [ ] AC4 `LocalizationKeysTests` rules 1-8 pass; adding a key in code without an XML entry (or the reverse)
+- [x] AC4 `LocalizationKeysTests` rules 1-8 pass; adding a key in code without an XML entry (or the reverse)
       turns the test red (shown once during development).
-- [ ] AC5 `module_strings.xml`, its `csproj` entry and its `CONTRIBUTING.md` line are gone; no `ATxxx` id
+- [x] AC5 `module_strings.xml`, its `csproj` entry and its `CONTRIBUTING.md` line are gone; no `ATxxx` id
       is referenced in the code.
 - [ ] AC6 With the game language set to Deutsch, the MCM page shows German option names, hints, group
-      names, dropdown values and preset names, and each of the 16 messages/menu texts appears in German
+      names, dropdown values and preset names, and each of the 17 messages/menu texts appears in German
       (manual check list below).
 - [ ] AC7 With the game language English, every text reads exactly as before (diff review: the English
       literals changed only by the added `{=key}` prefix).
-- [ ] AC8 Debug log and diagnostic output are unchanged and English.
-- [ ] AC9 Saved settings are unaffected by the label change (same `Id`, same indices); all 125 existing unit
-      tests stay green.
+- [x] AC8 Debug log and diagnostic output are unchanged and English.
+- [x] AC9 Saved settings are unaffected by the label change (same `Id`, same indices); all 219 existing unit
+      tests stay green (228 with the 9 new ones).
 
 ## Umsetzungs-Schritte (TODOs)
 
@@ -275,10 +283,10 @@ file is never loaded, and a German translation needs a key scheme and a test.
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
-- Welle 1: [ ] #1
-- Welle 2: [ ] #2 [ ] #3 [ ] #4 [ ] #5 [ ] #6
-- Welle 3: [ ] #7
-- AC: see above
+- Welle 1: [x] #1
+- Welle 2: [x] #2 [x] #3 [x] #4 [x] #5 [x] #6
+- Welle 3: [~] #7 (test green, stage build green; manual German check open)
+- AC: AC1-5, AC8, AC9 done; AC6 (German UI) and AC7 (English unchanged in game) need the game, see Verification
 - Notes:
   - Runs after `SPEC-MOUNT-LOGIC-DOCS.md` (shared `AutoTraderMcmSettings.cs`, new label).
   - Step 5 touches `AutoTraderLogic.cs`, which is edited in parallel for the trading core: schedule it after

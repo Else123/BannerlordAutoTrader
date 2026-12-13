@@ -75,7 +75,7 @@ namespace AutoTrader
             {
                 // Caravan
                 campaignGameStarter.AddPlayerLine("caravan_buy_products", "caravan_talk",
-                    "close_window", "{=ATCaravan}I'd like to inspect your wares. (Autotrade)", 
+                    "close_window", "{=AutoTrader_Menu_CaravanOption}I'd like to inspect your wares. (Autotrade)", 
                     new ConversationSentence.OnConditionDelegate(this.AutoTradeGoodsCaravanCondition),
                     new ConversationSentence.OnConsequenceDelegate(this.AutoTradeGoodsCaravanConsequence), 100, null, null);
             }
@@ -111,7 +111,7 @@ namespace AutoTrader
             // If the anchor is missing the option goes in front of the menu's leave option (an index of -1
             // would append behind it), or at the end if that is missing too.
             int index = MenuPlacement.IndexAfter(menu.MenuOptions.Select(option => option.IdString), anchor.AnchorOptionId, anchor.FallbackBeforeOptionId);
-            campaignGameStarter.AddGameMenuOption(anchor.MenuId, anchor.OptionId, new TextObject("{=ATTrade}Automatically trade wares", null).ToString(),
+            campaignGameStarter.AddGameMenuOption(anchor.MenuId, anchor.OptionId, new TextObject("{=AutoTrader_Menu_TradeOption}Automatically trade wares", null).ToString(),
                 condition, new GameMenuOption.OnConsequenceDelegate(this.AutoTradeGoodsConsequence), false, index, false);
         }
 

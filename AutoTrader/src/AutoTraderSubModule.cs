@@ -23,7 +23,7 @@ namespace AutoTrader
 			// run already reflect what the player configured rather than the bare defaults.
 			AutoTraderMcmSettings.Apply();
 
-			AutoTraderHelpers.PrintMessage("Thanks for using AutoTrader! Configure it in Options -> Mod Options (MCM).");
+			AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_Welcome}Thanks for using AutoTrader! Configure it in Options -> Mod Options (MCM).").ToString());
 
 			string fullVersion = ApplicationVersion.FromParametersFile(null).ToString();
 			string[] versionParts = fullVersion.Split('.');
@@ -33,16 +33,14 @@ namespace AutoTrader
 
 			if (!version.Equals(AutoTraderConfig.AutoTraderGameVersion))
 			{
-				AutoTraderHelpers.PrintMessage(new TextObject("{=ATVersionMismatch01}You are using AutoTrader for ", null).ToString()
-					+ AutoTraderConfig.AutoTraderGameVersion
-					+ new TextObject("{=ATVersionMismatch02} with Bannerlord ", null).ToString()
-					+ version
-					+ new TextObject("{=ATVersionMismatch03}. If you encounter issues please check the mod page for a fitting version.", null).ToString());
+				AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_VersionMismatch}You are using AutoTrader for {MOD_VERSION} with Bannerlord {GAME_VERSION}. If you encounter issues please check the mod page for a fitting version.")
+					.SetTextVariable("MOD_VERSION", AutoTraderConfig.AutoTraderGameVersion)
+					.SetTextVariable("GAME_VERSION", version).ToString());
 			}
 
 			if (AutoTraderConfig.DebugMode)
 			{
-				AutoTraderHelpers.PrintMessage("WARNING: AutoTrader debug mode is active. This will make autotrading drastically slower.");
+				AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_DebugActive}WARNING: AutoTrader debug mode is active. This will make autotrading drastically slower.").ToString());
 			}
 		}
 

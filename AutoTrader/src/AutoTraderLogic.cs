@@ -118,7 +118,10 @@ namespace AutoTrader
                 DepositUnsoldGoods();
                 _logicConnector.BeginInventoryDisplayRefresh();
                 PrintTradeSummary(_availablePlayerGold - startAvailableGold);
-                string heldNote = LossFloor.DescribeHeld(_heldGoods);
+                string heldNote = LossFloor.DescribeHeld(_heldGoods,
+                    what => new TextObject("{=AutoTrader_Msg_HeldForMarket}Held for a better market: {WHAT}")
+                        .SetTextVariable("WHAT", what).ToString(),
+                    AutoTraderHelpers.AndMore);
                 if (heldNote != null)
                 {
                     AutoTraderHelpers.PrintMessage(heldNote);
@@ -130,7 +133,8 @@ namespace AutoTrader
                 }
             } catch ( Exception e)
             {
-                AutoTraderHelpers.PrintMessage("My Lord! Something terrible happened to our autotraders! The last we heard of them is:\n" + e.ToString());
+                AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_RunFailed}My Lord! Something terrible happened to our autotraders! The last we heard of them is:").ToString()
+                    + "\n" + e.ToString());
             } finally
             {
                 // Unset trading state
@@ -151,7 +155,7 @@ namespace AutoTrader
             if (AutoTraderConfig.UseMaxFleetCapacityValue && MobileParty.MainParty.Ships.Count <= 0)
             {
                 AutoTraderHelpers.PrintMessage(new TextObject(
-                    "{=ATNoFleet}My Lord! Your traders are at a loss, you specifically asked them to load the wares on our ships but we have no fleet! " +
+                    "{=AutoTrader_Msg_NoFleet}My Lord! Your traders are at a loss, you specifically asked them to load the wares on our ships but we have no fleet! " +
                     "I instructed to load them on our carts but you may want to rethink your orders.").ToString()
                 );
             }
@@ -529,10 +533,12 @@ namespace AutoTrader
             string what = string.Join(", ", stored.GetRange(0, Math.Min(4, stored.Count)).ToArray());
             if (stored.Count > 4)
             {
-                what += $" and {stored.Count - 4} more";
+                what += " " + AutoTraderHelpers.AndMore(stored.Count - 4);
             }
-            AutoTraderHelpers.PrintMessage($"Warehouse: stored {what}. It now holds "
-                + $"{_logicConnector.GetStashItemCount()} items - see them under Keep, Open stash.");
+            AutoTraderHelpers.PrintMessage(
+                new TextObject("{=AutoTrader_Msg_WarehouseStored}Warehouse: stored {WHAT}. It now holds {COUNT} items - see them under Keep, Open stash.")
+                    .SetTextVariable("WHAT", what)
+                    .SetTextVariable("COUNT", _logicConnector.GetStashItemCount().ToString()).ToString());
         }
 
         // The stack is addressed by its key; the on-screen list names the good.
@@ -565,14 +571,20 @@ namespace AutoTrader
             }
 
             string goldText = (netGold >= 0 ? "+" : "") + netGold.ToString();
-            string summary = $"AutoTrader: sold {_unitsSold}, bought {_unitsBought} items, net {goldText} gold.";
+            string summary = new TextObject("{=AutoTrader_Msg_TradeSummary}AutoTrader: sold {SOLD}, bought {BOUGHT} items, net {NET} gold.")
+                .SetTextVariable("SOLD", _unitsSold.ToString())
+                .SetTextVariable("BOUGHT", _unitsBought.ToString())
+                .SetTextVariable("NET", goldText).ToString();
             if (_mountsBought > 0 || _mountsSold > 0)
             {
-                summary += $" Mounts +{_mountsBought}/-{_mountsSold}.";
+                summary += " " + new TextObject("{=AutoTrader_Msg_TradeSummaryMounts}Mounts +{BOUGHT}/-{SOLD}.")
+                    .SetTextVariable("BOUGHT", _mountsBought.ToString())
+                    .SetTextVariable("SOLD", _mountsSold.ToString()).ToString();
             }
             if (_storedUnits > 0)
             {
-                summary += $" Stored {_storedUnits} in the warehouse (merchant out of gold).";
+                summary += " " + new TextObject("{=AutoTrader_Msg_TradeSummaryStored}Stored {COUNT} in the warehouse (merchant out of gold).")
+                    .SetTextVariable("COUNT", _storedUnits.ToString()).ToString();
             }
             AutoTraderHelpers.PrintMessage(summary);
         }

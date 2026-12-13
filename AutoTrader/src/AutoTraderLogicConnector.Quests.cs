@@ -5,6 +5,7 @@ using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.Core;
+using TaleWorlds.Localization;
 
 namespace AutoTrader
 {
@@ -51,7 +52,9 @@ namespace AutoTrader
             catch (Exception ex)
             {
                 _questDemands = QuestDemands.None;
-                AutoTraderHelpers.PrintMessage("Quest goods are not protected this run, the quests could not be read: " + ex.Message);
+                AutoTraderHelpers.PrintMessage(
+                    new TextObject("{=AutoTrader_Msg_QuestReadFailed}Quest goods are not protected this run, the quests could not be read: {REASON}")
+                        .SetTextVariable("REASON", ex.Message).ToString());
             }
         }
 
@@ -136,9 +139,10 @@ namespace AutoTrader
             string what = string.Join(", ", _questKept.GetRange(0, Math.Min(4, _questKept.Count)).ToArray());
             if (_questKept.Count > 4)
             {
-                what += $" and {_questKept.Count - 4} more";
+                what += " " + AutoTraderHelpers.AndMore(_questKept.Count - 4);
             }
-            return "Kept for quests: " + what;
+            return new TextObject("{=AutoTrader_Msg_QuestKept}Kept for quests: {WHAT}")
+                .SetTextVariable("WHAT", what).ToString();
         }
     }
 }

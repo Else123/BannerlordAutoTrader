@@ -40,24 +40,30 @@ namespace AutoTrader
 
         public override string FormatType => "json2";
 
-        private const string PricingGroup = "1. Pricing";
-        private const string BudgetGroup = "2. Budget & Capacity";
-        private const string GoodsGroup = "3. Goods & Equipment";
-        private const string SuppliesGroup = "4. Supplies";
-        private const string AnimalsGroup = "5. Animals";
-        private const string WarehouseGroup = "6. Warehouse";
-        private const string DiagnosticsGroup = "7. Diagnostics";
+        // Localization: every text on this page is "{=AutoTrader_...}English text". English in the code is
+        // the fallback, the German text lives in ModuleData/Languages/DE (LocalizationKeysTests keeps both in step).
+        //  - A new text needs a new key here and an entry in std_autotrader_strings_de.xml.
+        //  - "/" in a group name is MCM's sub-group delimiter; no "{", "}" or "\" inside a text except the "{=key}"
+        //    prefix; the group constants are the groups' identity, so each is used unchanged everywhere.
+        //  - The language switch applies after a restart. DisplayName above stays a plain literal (MCM does not localize it).
+        private const string PricingGroup = "{=AutoTrader_Mcm_Group_Pricing}1. Pricing";
+        private const string BudgetGroup = "{=AutoTrader_Mcm_Group_Budget}2. Budget & Capacity";
+        private const string GoodsGroup = "{=AutoTrader_Mcm_Group_Goods}3. Goods & Equipment";
+        private const string SuppliesGroup = "{=AutoTrader_Mcm_Group_Supplies}4. Supplies";
+        private const string AnimalsGroup = "{=AutoTrader_Mcm_Group_Animals}5. Animals";
+        private const string WarehouseGroup = "{=AutoTrader_Mcm_Group_Warehouse}6. Warehouse";
+        private const string DiagnosticsGroup = "{=AutoTrader_Mcm_Group_Diagnostics}7. Diagnostics";
 
         // Mode option lists. Mapping uses SelectedIndex, so the labels can be reworded freely.
-        private static readonly string[] PricingModes = { "Trade rumours (smart)", "Fixed thresholds" };
-        private static readonly string[] ScanModes = { "Nearby towns only", "All towns (weighted)" };
-        private static readonly string[] CargoBases = { "Party inventory", "Fleet cargo only (War Sails)" };
-        private static readonly string[] MountModes = { "Off (manual toggles)", "Mount infantry (land only)" };
-        private static readonly string[] PackPolicies = { "Keep all", "Sell surplus" };
-        private static readonly string[] LivestockPolicies = { "Keep", "Sell surplus", "Sell all (junk)" };
-        private static readonly string[] HardwoodSupplies = { "Off", "Buy hardwood", "Buy smeltable weapons", "Both" };
-        private static readonly string[] WeaponSellPolicies = { "Never", "Looted only (keep crafted)", "All (including crafted)" };
-        private static readonly string[] WarehouseModes = { "Off", "Store what the merchant cannot afford", "Store and sell locally each day", "Store, sell locally and let caravans haul it away" };
+        private static readonly string[] PricingModes = { "{=AutoTrader_Mcm_PricingMode_Opt0}Trade rumours (smart)", "{=AutoTrader_Mcm_PricingMode_Opt1}Fixed thresholds" };
+        private static readonly string[] ScanModes = { "{=AutoTrader_Mcm_ScanMode_Opt0}Nearby towns only", "{=AutoTrader_Mcm_ScanMode_Opt1}All towns (weighted)" };
+        private static readonly string[] CargoBases = { "{=AutoTrader_Mcm_CargoBasis_Opt0}Party inventory", "{=AutoTrader_Mcm_CargoBasis_Opt1}Fleet cargo only (War Sails)" };
+        private static readonly string[] MountModes = { "{=AutoTrader_Mcm_MountManagement_Opt0}Off (manual toggles)", "{=AutoTrader_Mcm_MountManagement_Opt1}Mount infantry (land only)" };
+        private static readonly string[] PackPolicies = { "{=AutoTrader_Mcm_PackAnimalPolicy_Opt0}Keep all", "{=AutoTrader_Mcm_PackAnimalPolicy_Opt1}Sell surplus" };
+        private static readonly string[] LivestockPolicies = { "{=AutoTrader_Mcm_LivestockPolicy_Opt0}Keep", "{=AutoTrader_Mcm_LivestockPolicy_Opt1}Sell surplus", "{=AutoTrader_Mcm_LivestockPolicy_Opt2}Sell all (junk)" };
+        private static readonly string[] HardwoodSupplies = { "{=AutoTrader_Mcm_HardwoodSupply_Opt0}Off", "{=AutoTrader_Mcm_HardwoodSupply_Opt1}Buy hardwood", "{=AutoTrader_Mcm_HardwoodSupply_Opt2}Buy smeltable weapons", "{=AutoTrader_Mcm_HardwoodSupply_Opt3}Both" };
+        private static readonly string[] WeaponSellPolicies = { "{=AutoTrader_Mcm_WeaponSellPolicy_Opt0}Never", "{=AutoTrader_Mcm_WeaponSellPolicy_Opt1}Looted only (keep crafted)", "{=AutoTrader_Mcm_WeaponSellPolicy_Opt2}All (including crafted)" };
+        private static readonly string[] WarehouseModes = { "{=AutoTrader_Mcm_WarehouseMode_Opt0}Off", "{=AutoTrader_Mcm_WarehouseMode_Opt1}Store what the merchant cannot afford", "{=AutoTrader_Mcm_WarehouseMode_Opt2}Store and sell locally each day", "{=AutoTrader_Mcm_WarehouseMode_Opt3}Store, sell locally and let caravans haul it away" };
 
         private static Dropdown<string> Choice(string[] values, int index)
         {
@@ -66,258 +72,258 @@ namespace AutoTrader
 
         // --- 1. Pricing ------------------------------------------------------
 
-        [SettingPropertyDropdown("Pricing mode", Order = 0, RequireRestart = false,
-            HintText = "Trade rumours: judge prices from what your party knows. Fixed thresholds: use the two sliders below.")]
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_PricingMode_Name}Pricing mode", Order = 0, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_PricingMode_Hint}Trade rumours: judge prices from what your party knows. Fixed thresholds: use the two sliders below.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public Dropdown<string> PricingMode { get; set; } = Choice(PricingModes, 0);
 
-        [SettingPropertyInteger("Buy threshold (%)", 0, 200, "0", Order = 1, RequireRestart = false,
-            HintText = "Only used in 'Fixed thresholds' mode: buy at or below this percent of the average price.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_BuyThreshold_Name}Buy threshold (%)", 0, 200, "0", Order = 1, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_BuyThreshold_Hint}Only used in 'Fixed thresholds' mode: buy at or below this percent of the average price.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int BuyThreshold { get; set; } = 90;
 
-        [SettingPropertyInteger("Sell threshold (%)", 0, 300, "0", Order = 2, RequireRestart = false,
-            HintText = "Only used in 'Fixed thresholds' mode: sell at or above this percent of the average price.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_SellThreshold_Name}Sell threshold (%)", 0, 300, "0", Order = 2, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_SellThreshold_Hint}Only used in 'Fixed thresholds' mode: sell at or above this percent of the average price.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int SellThreshold { get; set; } = 100;
 
-        [SettingPropertyDropdown("Price scan", Order = 3, RequireRestart = false,
-            HintText = "Which settlements are compared for prices. 'All towns' ignores the radius below.")]
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_ScanMode_Name}Price scan", Order = 3, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_ScanMode_Hint}Which settlements are compared for prices. 'All towns' ignores the radius below.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public Dropdown<string> ScanMode { get; set; } = Choice(ScanModes, 0);
 
-        [SettingPropertyInteger("Search radius", 0, 999, "0", Order = 4, RequireRestart = false,
-            HintText = "Only used in 'Nearby towns only' mode.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_SearchRadius_Name}Search radius", 0, 999, "0", Order = 4, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_SearchRadius_Hint}Only used in 'Nearby towns only' mode.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int SearchRadius { get; set; } = 300;
 
-        [SettingPropertyBool("Never sell below purchase price", Order = 5, RequireRestart = false,
-            HintText = "Hold a good that was bought for more than it fetches here while a town within the search radius pays at least the purchase price after transport costs. Goods with no such town are sold as usual.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_NoLossSales_Name}Never sell below purchase price", Order = 5, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_NoLossSales_Hint}Hold a good that was bought for more than it fetches here while a town within the search radius pays at least the purchase price after transport costs. Goods with no such town are sold as usual.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public bool NoLossSales { get; set; } = true;
 
-        [SettingPropertyInteger("Margin over purchase price (%)", 0, 100, "0", Order = 6, RequireRestart = false,
-            HintText = "Only used with 'Never sell below purchase price': the price a good must fetch, as percent over what was paid, before it is sold here without looking at other towns.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_LossFloorMarginPercent_Name}Margin over purchase price (%)", 0, 100, "0", Order = 6, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_LossFloorMarginPercent_Hint}Only used with 'Never sell below purchase price': the price a good must fetch, as percent over what was paid, before it is sold here without looking at other towns.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int LossFloorMarginPercent { get; set; } = 0;
 
-        [SettingPropertyInteger("Transport cost (% per 100 distance)", 0, 50, "0", Order = 7, RequireRestart = false,
-            HintText = "Only used with 'Never sell below purchase price': how much of a faraway town's price is discounted per 100 map distance when deciding whether it is worth waiting for.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_TransportPercentPer100Distance_Name}Transport cost (% per 100 distance)", 0, 50, "0", Order = 7, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_TransportPercentPer100Distance_Hint}Only used with 'Never sell below purchase price': how much of a faraway town's price is discounted per 100 map distance when deciding whether it is worth waiting for.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int TransportPercentPer100Distance { get; set; } = 5;
 
         // --- 2. Budget & Capacity -------------------------------------------
 
-        [SettingPropertyInteger("Keep wages (days)", 0, 30, "0", Order = 0, RequireRestart = false,
-            HintText = "Reserve enough gold to pay this many days of troop wages.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepWages_Name}Keep wages (days)", 0, 30, "0", Order = 0, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepWages_Hint}Reserve enough gold to pay this many days of troop wages.")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public int KeepWages { get; set; } = 3;
 
-        [SettingPropertyInteger("Max total capacity used (%)", 0, 100, "0", Order = 1, RequireRestart = false,
-            HintText = "How much of the cargo capacity the trader may fill in total.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_MaxTotalCapacity_Name}Max total capacity used (%)", 0, 100, "0", Order = 1, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_MaxTotalCapacity_Hint}How much of the cargo capacity the trader may fill in total.")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public int MaxTotalCapacity { get; set; } = 90;
 
-        [SettingPropertyInteger("Max share per good (%)", 0, 100, "0", Order = 2, RequireRestart = false,
-            HintText = "Stop buying a single good once it occupies this share of the capacity.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_MaxSharePerGood_Name}Max share per good (%)", 0, 100, "0", Order = 2, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_MaxSharePerGood_Hint}Stop buying a single good once it occupies this share of the capacity.")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public int MaxSharePerGood { get; set; } = 15;
 
-        [SettingPropertyDropdown("Cargo basis", Order = 3, RequireRestart = false,
-            HintText = "Which capacity counts for weight limits. Fleet mode requires ships (War Sails).")]
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_CargoBasis_Name}Cargo basis", Order = 3, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_CargoBasis_Hint}Which capacity counts for weight limits. Fleet mode requires ships (War Sails).")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public Dropdown<string> CargoBasis { get; set; } = Choice(CargoBases, 0);
 
-        [SettingPropertyInteger("Buy-back buffer (%)", 0, 50, "0", Order = 4, RequireRestart = false,
-            HintText = "Stops buying a good back right after selling it. Keeps this share of slack for livestock, " +
+        [SettingPropertyInteger("{=AutoTrader_Mcm_TradeBufferPercent_Name}Buy-back buffer (%)", 0, 50, "0", Order = 4, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_TradeBufferPercent_Hint}Stops buying a good back right after selling it. Keeps this share of slack for livestock, " +
                 "spare riding mounts and hardwood, so small party changes do not trade the same goods back and forth. 0 = off.")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public int TradeBufferPercent { get; set; } = 10;
 
         // --- 3. Goods & Equipment -------------------------------------------
 
-        [SettingPropertyBool("Buy trade goods", Order = 0, RequireRestart = false)]
+        [SettingPropertyBool("{=AutoTrader_Mcm_BuyGoods_Name}Buy trade goods", Order = 0, RequireRestart = false)]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public bool BuyGoods { get; set; } = true;
 
-        [SettingPropertyBool("Sell trade goods", Order = 1, RequireRestart = false)]
+        [SettingPropertyBool("{=AutoTrader_Mcm_SellGoods_Name}Sell trade goods", Order = 1, RequireRestart = false)]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public bool SellGoods { get; set; } = true;
 
-        [SettingPropertyBool("Buy weapons", Order = 2, RequireRestart = false,
-            HintText = "Buy weapons for resale. Buying smelt fodder is configured under Supplies.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_BuyWeapons_Name}Buy weapons", Order = 2, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_BuyWeapons_Hint}Buy weapons for resale. Buying smelt fodder is configured under Supplies.")]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public bool BuyWeapons { get; set; } = false;
 
-        [SettingPropertyDropdown("Sell weapons", Order = 3, RequireRestart = false,
-            HintText = "Owns the whole weapon-selling decision. 'Looted only' protects your crafted weapons; " +
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_WeaponSellPolicy_Name}Sell weapons", Order = 3, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_WeaponSellPolicy_Hint}Owns the whole weapon-selling decision. 'Looted only' protects your crafted weapons; " +
                 "'All' is for crafting to sell. Cheap smelt fodder is kept separately while below the hardwood target.")]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public Dropdown<string> WeaponSellPolicy { get; set; } = Choice(WeaponSellPolicies, 1);
 
-        [SettingPropertyBool("Buy armor", Order = 4, RequireRestart = false)]
+        [SettingPropertyBool("{=AutoTrader_Mcm_BuyArmor_Name}Buy armor", Order = 4, RequireRestart = false)]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public bool BuyArmor { get; set; } = false;
 
-        [SettingPropertyBool("Sell armor", Order = 5, RequireRestart = false)]
+        [SettingPropertyBool("{=AutoTrader_Mcm_SellArmor_Name}Sell armor", Order = 5, RequireRestart = false)]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public bool SellArmor { get; set; } = true;
 
-        [SettingPropertyBool("Match equipment to what we wear", Order = 6, RequireRestart = false,
-            HintText = "Sell gear worse than the best your heroes carry, and keep anything that could still be an " +
+        [SettingPropertyBool("{=AutoTrader_Mcm_MatchEquipmentToHeroes_Name}Match equipment to what we wear", Order = 6, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_MatchEquipmentToHeroes_Hint}Sell gear worse than the best your heroes carry, and keep anything that could still be an " +
                 "upgrade. Keeps up with the campaign on its own, so the tier below is not needed.")]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public bool MatchEquipmentToHeroes { get; set; } = true;
 
-        [SettingPropertyInteger("Sell equipment up to tier", 1, 6, "0", Order = 7, RequireRestart = false,
-            HintText = "Only used when the setting above is off: weapons and armor above this tier are kept.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_SellUpToTier_Name}Sell equipment up to tier", 1, 6, "0", Order = 7, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_SellUpToTier_Hint}Only used when the setting above is off: weapons and armor above this tier are kept.")]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public int SellUpToTier { get; set; } = 2;
 
-        [SettingPropertyBool("Protect quest goods", Order = 8, RequireRestart = false,
-            HintText = "Goods and items that a running quest asks for are never sold or stored. " +
+        [SettingPropertyBool("{=AutoTrader_Mcm_ProtectQuestGoods_Name}Protect quest goods", Order = 8, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_ProtectQuestGoods_Hint}Goods and items that a running quest asks for are never sold or stored. " +
                 "Turn off only if it holds back the wrong goods.")]
         [SettingPropertyGroup(GoodsGroup, GroupOrder = 2)]
         public bool ProtectQuestGoods { get; set; } = true;
 
         // --- 4. Supplies -----------------------------------------------------
 
-        [SettingPropertyBool("Buy food", Order = 0, RequireRestart = false)]
+        [SettingPropertyBool("{=AutoTrader_Mcm_BuyConsumables_Name}Buy food", Order = 0, RequireRestart = false)]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public bool BuyConsumables { get; set; } = true;
 
-        [SettingPropertyBool("Sell surplus food", Order = 1, RequireRestart = false,
-            HintText = "Sell food above the maximum amounts below.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_SellConsumables_Name}Sell surplus food", Order = 1, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_SellConsumables_Hint}Sell food above the maximum amounts below.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public bool SellConsumables { get; set; } = true;
 
-        [SettingPropertyBool("Restock food automatically", Order = 2, RequireRestart = false,
-            HintText = "Rebuy food up to the minimum amounts below.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_Resupply_Name}Restock food automatically", Order = 2, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_Resupply_Hint}Rebuy food up to the minimum amounts below.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public bool Resupply { get; set; } = true;
 
-        [SettingPropertyInteger("Keep food for (days)", 0, 60, "0", Order = 3, RequireRestart = false,
-            HintText = "The food floor: never sell food below this many days of marching, and restock up to it. " +
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepFoodDays_Name}Keep food for (days)", 0, 60, "0", Order = 3, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepFoodDays_Hint}The food floor: never sell food below this many days of marching, and restock up to it. " +
                 "Scales with the party, unlike a fixed item count.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepFoodDays { get; set; } = 14;
 
-        [SettingPropertyInteger("Max grain per stack", 0, 500, "0", Order = 4, RequireRestart = false,
-            HintText = "Anti-hoarding cap for grain, applied only above the food reserve.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepGrainsMax_Name}Max grain per stack", 0, 500, "0", Order = 4, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepGrainsMax_Hint}Anti-hoarding cap for grain, applied only above the food reserve.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepGrainsMax { get; set; } = 100;
 
-        [SettingPropertyInteger("Max other food per stack", 0, 200, "0", Order = 5, RequireRestart = false,
-            HintText = "Anti-hoarding cap per other food item, applied only above the food reserve.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepConsumablesMax_Name}Max other food per stack", 0, 200, "0", Order = 5, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepConsumablesMax_Hint}Anti-hoarding cap per other food item, applied only above the food reserve.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepConsumablesMax { get; set; } = 20;
 
-        [SettingPropertyDropdown("Hardwood supply", Order = 7, RequireRestart = false,
-            HintText = "How to keep hardwood stocked for smithing: buy it directly, buy cheap weapons that smelt into it, or both.")]
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_HardwoodSupply_Name}Hardwood supply", Order = 7, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_HardwoodSupply_Hint}How to keep hardwood stocked for smithing: buy it directly, buy cheap weapons that smelt into it, or both.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public Dropdown<string> HardwoodSupply { get; set; } = Choice(HardwoodSupplies, 3);
 
-        [SettingPropertyInteger("Hardwood target (minimum)", 0, 2000, "0", Order = 8, RequireRestart = false,
-            HintText = "The floor for the hardwood stock. The actual target rises with the ore and ingots you carry.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_HardwoodTarget_Name}Hardwood target (minimum)", 0, 2000, "0", Order = 8, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_HardwoodTarget_Hint}The floor for the hardwood stock. The actual target rises with the ore and ingots you carry.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int HardwoodTarget { get; set; } = 100;
 
-        [SettingPropertyInteger("Hardwood per 100 ore/ingots", 0, 200, "0", Order = 9, RequireRestart = false,
-            HintText = "Scales the target with your smithing stock, because refining and smelting burn charcoal. " +
+        [SettingPropertyInteger("{=AutoTrader_Mcm_HardwoodPerMaterial_Name}Hardwood per 100 ore/ingots", 0, 200, "0", Order = 9, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_HardwoodPerMaterial_Hint}Scales the target with your smithing stock, because refining and smelting burn charcoal. " +
                 "At 50, holding 20000 iron aims for 10000 hardwood. Set to 0 to use the fixed minimum only.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int HardwoodPerMaterial { get; set; } = 50;
 
-        [SettingPropertyInteger("Hardwood target (maximum)", 0, 20000, "0", Order = 10, RequireRestart = false,
-            HintText = "Ceiling for the scaled target, so a huge stockpile does not ask for more wood than you can carry. 0 removes it.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_HardwoodTargetMax_Name}Hardwood target (maximum)", 0, 20000, "0", Order = 10, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_HardwoodTargetMax_Hint}Ceiling for the scaled target, so a huge stockpile does not ask for more wood than you can carry. 0 removes it.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int HardwoodTargetMax { get; set; } = 2000;
 
-        [SettingPropertyBool("Sell smithing materials", Order = 9, RequireRestart = false,
-            HintText = "Off keeps ore, ingots, charcoal and hardwood for the forge.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_SellSmithing_Name}Sell smithing materials", Order = 9, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_SellSmithing_Hint}Off keeps ore, ingots, charcoal and hardwood for the forge.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public bool SellSmithing { get; set; } = false;
 
         // --- 5. Animals (single owner of every animal decision) --------------
 
-        [SettingPropertyDropdown("Mount management", Order = 0, RequireRestart = false,
-            HintText = "Keeps one spare riding mount per foot soldier (the vanilla mounted-footmen speed bonus on land) and " +
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_MountManagement_Name}Mount management", Order = 0, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_MountManagement_Hint}Keeps one spare riding mount per foot soldier (the vanilla mounted-footmen speed bonus on land) and " +
                 "sells the rest. At sea mounts are only cargo weight; this setting does not look at ships. Off stops trading " +
                 "riding mounts for speed (selling them then follows the manual toggle); pack animals and livestock keep " +
                 "their own settings below.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> MountManagement { get; set; } = Choice(MountModes, 1);
 
-        [SettingPropertyBool("Reserve mounts for troop upgrades", Order = 1, RequireRestart = false,
-            HintText = "Keep war/noble mounts that pending troop upgrades need.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_ReserveUpgradeMounts_Name}Reserve mounts for troop upgrades", Order = 1, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_ReserveUpgradeMounts_Hint}Keep war/noble mounts that pending troop upgrades need.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public bool ReserveUpgradeMounts { get; set; } = true;
 
-        [SettingPropertyInteger("Keep mounts worth at least", 0, 20000, "0", Order = 2, RequireRestart = false,
-            HintText = "Never sell a mount at or above this price - protects unique and named mounts. 0 disables.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepMountsAboveValue_Name}Keep mounts worth at least", 0, 20000, "0", Order = 2, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepMountsAboveValue_Hint}Never sell a mount at or above this price - protects unique and named mounts. 0 disables.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public int KeepMountsAboveValue { get; set; } = 2000;
 
-        [SettingPropertyBool("Sell surplus noble mounts", Order = 3, RequireRestart = false,
-            HintText = "Noble mounts are the rarest upgrade material; off by default.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_SellNobleMounts_Name}Sell surplus noble mounts", Order = 3, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_SellNobleMounts_Hint}Noble mounts are the rarest upgrade material; off by default.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public bool SellNobleMounts { get; set; } = false;
 
-        [SettingPropertyBool("Sell horses (manual mode)", Order = 4, RequireRestart = false,
-            HintText = "Only used when Mount management is Off.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_SellHorses_Name}Sell horses (manual mode)", Order = 4, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_SellHorses_Hint}Only used when Mount management is Off.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public bool SellHorses { get; set; } = false;
 
-        [SettingPropertyBool("Buy pack animals", Order = 5, RequireRestart = false,
-            HintText = "Buy mules/sumpters for cargo capacity.")]
+        [SettingPropertyBool("{=AutoTrader_Mcm_BuyPackAnimals_Name}Buy pack animals", Order = 5, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_BuyPackAnimals_Hint}Buy mules/sumpters for cargo capacity.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public bool BuyPackAnimals { get; set; } = true;
 
-        [SettingPropertyDropdown("Pack animals", Order = 6, RequireRestart = false,
-            HintText = "Surplus pack animals slow the party down, but each one also carries a lot of cargo - sales stop before the party would be overburdened.")]
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_PackAnimalPolicy_Name}Pack animals", Order = 6, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_PackAnimalPolicy_Hint}Surplus pack animals slow the party down, but each one also carries a lot of cargo - sales stop before the party would be overburdened.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> PackAnimalPolicy { get; set; } = Choice(PackPolicies, 1);
 
-        [SettingPropertyBool("Buy livestock", Order = 7, RequireRestart = false)]
+        [SettingPropertyBool("{=AutoTrader_Mcm_BuyLivestock_Name}Buy livestock", Order = 7, RequireRestart = false)]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public bool BuyLivestock { get; set; } = false;
 
-        [SettingPropertyDropdown("Livestock", Order = 8, RequireRestart = false,
-            HintText = "Cattle/sheep add to the herd penalty and carry nothing. 'Sell surplus' keeps the food reserve below.")]
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_LivestockPolicy_Name}Livestock", Order = 8, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_LivestockPolicy_Hint}Cattle/sheep add to the herd penalty and carry nothing. 'Sell surplus' keeps the food reserve below.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> LivestockPolicy { get; set; } = Choice(LivestockPolicies, 1);
 
-        [SettingPropertyInteger("Keep livestock (food reserve)", 0, 200, "0", Order = 9, RequireRestart = false)]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepLivestockReserve_Name}Keep livestock (food reserve)", 0, 200, "0", Order = 9, RequireRestart = false)]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public int KeepLivestockReserve { get; set; } = 5;
 
         // --- 6. Warehouse ----------------------------------------------------
 
-        [SettingPropertyDropdown("Warehouse", Order = 0, RequireRestart = false,
-            HintText = "In towns your clan owns, store goods the merchant ran out of gold for in the town stash, " +
+        [SettingPropertyDropdown("{=AutoTrader_Mcm_WarehouseMode_Name}Warehouse", Order = 0, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_WarehouseMode_Hint}In towns your clan owns, store goods the merchant ran out of gold for in the town stash, " +
                 "instead of hauling them on. Consignment then sells a slice into that market every day.")]
         [SettingPropertyGroup(WarehouseGroup, GroupOrder = 5)]
         public Dropdown<string> WarehouseMode { get; set; } = Choice(WarehouseModes, 3);
 
-        [SettingPropertyInteger("Daily share of town gold (%)", 0, 100, "0", Order = 1, RequireRestart = false,
-            HintText = "How much of the town's gold may go into warehouse sales per day. Lower means slower but gentler on prices.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_ConsignmentShare_Name}Daily share of town gold (%)", 0, 100, "0", Order = 1, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_ConsignmentShare_Hint}How much of the town's gold may go into warehouse sales per day. Lower means slower but gentler on prices.")]
         [SettingPropertyGroup(WarehouseGroup, GroupOrder = 5)]
         public int ConsignmentShare { get; set; } = 25;
 
-        [SettingPropertyInteger("Minimum price to consign", 0, 1000, "0", Order = 2, RequireRestart = false,
-            HintText = "Items worth less than this per unit stay in the warehouse.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_ConsignmentMinPrice_Name}Minimum price to consign", 0, 1000, "0", Order = 2, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_ConsignmentMinPrice_Hint}Items worth less than this per unit stay in the warehouse.")]
         [SettingPropertyGroup(WarehouseGroup, GroupOrder = 5)]
         public int ConsignmentMinPrice { get; set; } = 0;
 
-        [SettingPropertyInteger("Caravan commission (%)", 0, 50, "0", Order = 3, RequireRestart = false,
-            HintText = "The cut your own caravans take for buying warehouse goods and hauling them to other towns.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_CaravanCommission_Name}Caravan commission (%)", 0, 50, "0", Order = 3, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_CaravanCommission_Hint}The cut your own caravans take for buying warehouse goods and hauling them to other towns.")]
         [SettingPropertyGroup(WarehouseGroup, GroupOrder = 5)]
         public int CaravanCommission { get; set; } = 15;
 
         // --- 7. Diagnostics --------------------------------------------------
 
-        [SettingPropertyBool("Debug logging", Order = 0, RequireRestart = false,
-            HintText = "Off by default. Writes every decision to AutoTrader.log " +
+        [SettingPropertyBool("{=AutoTrader_Mcm_DebugMode_Name}Debug logging", Order = 0, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_DebugMode_Hint}Off by default. Writes every decision to AutoTrader.log " +
                 "(Configs folder); the previous session is kept as AutoTrader.previous.log. Slows trading down.")]
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 6)]
         public bool DebugMode { get; set; } = false;
@@ -423,7 +429,7 @@ namespace AutoTrader
 
             // Merchant: maximize margin - buy clearly below and sell clearly above average, and
             // scan far for price differences. Needs the fixed-threshold mode to use the numbers.
-            yield return new AutoTraderPreset(Id, "merchant", "Merchant (max margin)", () => new AutoTraderMcmSettings
+            yield return new AutoTraderPreset(Id, "merchant", "{=AutoTrader_Mcm_Preset_merchant}Merchant (max margin)", () => new AutoTraderMcmSettings
             {
                 PricingMode = Choice(PricingModes, 1),
                 BuyThreshold = 80,
@@ -436,7 +442,7 @@ namespace AutoTrader
             });
 
             // Warlord: keep the army fed, funded and fast; do not haul trade goods around.
-            yield return new AutoTraderPreset(Id, "warlord", "Warlord (army first)", () => new AutoTraderMcmSettings
+            yield return new AutoTraderPreset(Id, "warlord", "{=AutoTrader_Mcm_Preset_warlord}Warlord (army first)", () => new AutoTraderMcmSettings
             {
                 KeepWages = 7,
                 MaxTotalCapacity = 60,
@@ -448,7 +454,7 @@ namespace AutoTrader
             });
 
             // Blacksmith: feed the forge and sell the crafted output (that is where the profit is).
-            yield return new AutoTraderPreset(Id, "blacksmith", "Blacksmith (craft & sell)", () => new AutoTraderMcmSettings
+            yield return new AutoTraderPreset(Id, "blacksmith", "{=AutoTrader_Mcm_Preset_blacksmith}Blacksmith (craft & sell)", () => new AutoTraderMcmSettings
             {
                 HardwoodSupply = Choice(HardwoodSupplies, 3),
                 HardwoodTarget = 150,
@@ -459,7 +465,7 @@ namespace AutoTrader
             });
 
             // Minimalist: only sell battle loot, never buy for resale or restock.
-            yield return new AutoTraderPreset(Id, "minimalist", "Minimalist (sell loot only)", () => new AutoTraderMcmSettings
+            yield return new AutoTraderPreset(Id, "minimalist", "{=AutoTrader_Mcm_Preset_minimalist}Minimalist (sell loot only)", () => new AutoTraderMcmSettings
             {
                 BuyGoods = false,
                 BuyConsumables = false,

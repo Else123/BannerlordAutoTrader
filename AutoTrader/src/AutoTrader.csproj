@@ -210,12 +210,6 @@
     <Compile Include="Warsails\WarsailsHelper.cs" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\ModuleData\Languages\module_strings.xml">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>ModuleData\Languages\module_strings.xml</Link>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
     <Folder Include="Properties\" />
   </ItemGroup>
   <ItemGroup>

@@ -8,6 +8,7 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
 using TaleWorlds.Engine;
 using TaleWorlds.Library;
+using TaleWorlds.Localization;
 
 namespace AutoTrader
 {
@@ -41,6 +42,13 @@ namespace AutoTrader
         {
             InformationManager.DisplayMessage(new InformationMessage(message, Color.FromUint(16753958U)));
             FileHelper.AppendLineToFileString(debugLogFilePath, message);
+        }
+
+        // The "and N more" tail shared by every list that is cut off after a few entries.
+        public static string AndMore(int count)
+        {
+            return new TextObject("{=AutoTrader_Msg_AndMore}and {COUNT} more")
+                .SetTextVariable("COUNT", count.ToString()).ToString();
         }
 
         public static void PrintDebugMessage(string message)

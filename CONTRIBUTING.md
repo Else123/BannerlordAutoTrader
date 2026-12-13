@@ -69,9 +69,9 @@ GUI\
         AutoTraderConfigScreen.xml
 ModuleData\
     Languages\
-        module_strings.xml
-        CNs\
-            module_strings.xml
+        DE\
+            language_data.xml
+            std_autotrader_strings_de.xml
 ```
 
 This matches the exact structure required by Bannerlord.

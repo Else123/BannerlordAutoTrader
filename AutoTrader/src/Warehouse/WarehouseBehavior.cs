@@ -5,6 +5,7 @@ using TaleWorlds.CampaignSystem.Party.PartyComponents;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
+using TaleWorlds.Localization;
 
 namespace AutoTrader.Warehouse
 {
@@ -149,8 +150,12 @@ namespace AutoTrader.Warehouse
             if (loadedUnits > 0)
             {
                 AutoTraderHelpers.PrintMessage(
-                    $"Warehouse ({settlement.Name}): {party.Name} loaded {loadedUnits} items for {paid} gold, "
-                    + $"{CountStash(settlement)} left.");
+                    new TextObject("{=AutoTrader_Msg_WarehouseLoaded}Warehouse ({TOWN}): {PARTY} loaded {COUNT} items for {GOLD} gold, {LEFT} left.")
+                        .SetTextVariable("TOWN", settlement.Name.ToString())
+                        .SetTextVariable("PARTY", party.Name.ToString())
+                        .SetTextVariable("COUNT", loadedUnits.ToString())
+                        .SetTextVariable("GOLD", paid.ToString())
+                        .SetTextVariable("LEFT", CountStash(settlement).ToString()).ToString());
             }
         }
 
@@ -212,8 +217,12 @@ namespace AutoTrader.Warehouse
 
             if (soldUnits > 0)
             {
-                AutoTraderHelpers.PrintMessage($"Warehouse ({settlement.Name}): consigned {soldUnits} items for {earned} gold, "
-                    + $"{CountStash(settlement)} left.");
+                AutoTraderHelpers.PrintMessage(
+                    new TextObject("{=AutoTrader_Msg_WarehouseConsigned}Warehouse ({TOWN}): consigned {COUNT} items for {GOLD} gold, {LEFT} left.")
+                        .SetTextVariable("TOWN", settlement.Name.ToString())
+                        .SetTextVariable("COUNT", soldUnits.ToString())
+                        .SetTextVariable("GOLD", earned.ToString())
+                        .SetTextVariable("LEFT", CountStash(settlement).ToString()).ToString());
             }
         }
     }

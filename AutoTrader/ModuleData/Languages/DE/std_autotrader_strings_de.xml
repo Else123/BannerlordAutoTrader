@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" type="string">
+  <tags>
+    <tag language="Deutsch" />
+  </tags>
+  <strings>
+    <string id="AutoTrader_Menu_CaravanOption" text="Ich würde gern Eure Waren ansehen. (Autohandel)" />
+    <string id="AutoTrader_Menu_TradeOption" text="Waren automatisch handeln" />
+    <string id="AutoTrader_Msg_AndMore" text="und {COUNT} weitere" />
+    <string id="AutoTrader_Msg_HeldForMarket" text="Für einen besseren Markt zurückgehalten: {WHAT}" />
+    <string id="AutoTrader_Msg_RunFailed" text="Mylord! Unseren Händlern ist etwas Schreckliches zugestoßen! Das Letzte, was wir von ihnen hörten:" />
+    <string id="AutoTrader_Msg_NoFleet" text="Mylord! Eure Händler sind ratlos: Ihr habt verlangt, die Waren auf unsere Schiffe zu laden, aber wir haben keine Flotte! Ich habe angewiesen, sie auf unsere Karren zu laden, doch vielleicht solltet Ihr Eure Anweisungen überdenken." />
+    <string id="AutoTrader_Msg_WarehouseStored" text="Lager: {WHAT} eingelagert. Es enthält jetzt {COUNT} Waren - siehe Festung, Offenes Versteck." />
+    <string id="AutoTrader_Msg_TradeSummary" text="AutoTrader: {SOLD} verkauft, {BOUGHT} gekauft, Saldo {NET} Gold." />
+    <string id="AutoTrader_Msg_TradeSummaryMounts" text="Reittiere +{BOUGHT}/-{SOLD}." />
+    <string id="AutoTrader_Msg_TradeSummaryStored" text="{COUNT} im Lager eingelagert (Händler hat kein Gold mehr)." />
+    <string id="AutoTrader_Msg_QuestReadFailed" text="Questwaren sind in diesem Durchlauf nicht geschützt, die Quests konnten nicht gelesen werden: {REASON}" />
+    <string id="AutoTrader_Msg_QuestKept" text="Für Quests behalten: {WHAT}" />
+    <string id="AutoTrader_Mcm_Group_Pricing" text="1. Preise" />
+    <string id="AutoTrader_Mcm_Group_Budget" text="2. Budget &amp; Kapazität" />
+    <string id="AutoTrader_Mcm_Group_Goods" text="3. Waren &amp; Ausrüstung" />
+    <string id="AutoTrader_Mcm_Group_Supplies" text="4. Vorräte" />
+    <string id="AutoTrader_Mcm_Group_Animals" text="5. Tiere" />
+    <string id="AutoTrader_Mcm_Group_Warehouse" text="6. Lager" />
+    <string id="AutoTrader_Mcm_Group_Diagnostics" text="7. Diagnose" />
+    <string id="AutoTrader_Mcm_PricingMode_Opt0" text="Handelsgerüchte (clever)" />
+    <string id="AutoTrader_Mcm_PricingMode_Opt1" text="Feste Schwellen" />
+    <string id="AutoTrader_Mcm_ScanMode_Opt0" text="Nur Städte in der Nähe" />
+    <string id="AutoTrader_Mcm_ScanMode_Opt1" text="Alle Städte (gewichtet)" />
+    <string id="AutoTrader_Mcm_CargoBasis_Opt0" text="Inventar der Gruppe" />
+    <string id="AutoTrader_Mcm_CargoBasis_Opt1" text="Nur Flottenladung (War Sails)" />
+    <string id="AutoTrader_Mcm_MountManagement_Opt0" text="Aus (manuelle Schalter)" />
+    <string id="AutoTrader_Mcm_MountManagement_Opt1" text="Fußsoldaten beritten machen (nur an Land)" />
+    <string id="AutoTrader_Mcm_PackAnimalPolicy_Opt0" text="Alle behalten" />
+    <string id="AutoTrader_Mcm_PackAnimalPolicy_Opt1" text="Überschuss verkaufen" />
+    <string id="AutoTrader_Mcm_LivestockPolicy_Opt0" text="Behalten" />
+    <string id="AutoTrader_Mcm_LivestockPolicy_Opt1" text="Überschuss verkaufen" />
+    <string id="AutoTrader_Mcm_LivestockPolicy_Opt2" text="Alles verkaufen (Ballast)" />
+    <string id="AutoTrader_Mcm_HardwoodSupply_Opt0" text="Aus" />
+    <string id="AutoTrader_Mcm_HardwoodSupply_Opt1" text="Hartholz kaufen" />
+    <string id="AutoTrader_Mcm_HardwoodSupply_Opt2" text="Einschmelzbare Waffen kaufen" />
+    <string id="AutoTrader_Mcm_HardwoodSupply_Opt3" text="Beides" />
+    <string id="AutoTrader_Mcm_WeaponSellPolicy_Opt0" text="Nie" />
+    <string id="AutoTrader_Mcm_WeaponSellPolicy_Opt1" text="Nur erbeutete (selbst geschmiedete behalten)" />
+    <string id="AutoTrader_Mcm_WeaponSellPolicy_Opt2" text="Alle (auch selbst geschmiedete)" />
+    <string id="AutoTrader_Mcm_WarehouseMode_Opt0" text="Aus" />
+    <string id="AutoTrader_Mcm_WarehouseMode_Opt1" text="Einlagern, was der Händler nicht bezahlen kann" />
+    <string id="AutoTrader_Mcm_WarehouseMode_Opt2" text="Einlagern und täglich vor Ort verkaufen" />
+    <string id="AutoTrader_Mcm_WarehouseMode_Opt3" text="Einlagern, vor Ort verkaufen und von Karawanen abtransportieren lassen" />
+    <string id="AutoTrader_Mcm_PricingMode_Name" text="Preismodus" />
+    <string id="AutoTrader_Mcm_PricingMode_Hint" text="Handelsgerüchte: Preise nach dem beurteilen, was Eure Gruppe weiß. Feste Schwellen: die beiden Regler darunter verwenden." />
+    <string id="AutoTrader_Mcm_BuyThreshold_Name" text="Kaufschwelle (%)" />
+    <string id="AutoTrader_Mcm_BuyThreshold_Hint" text="Nur im Modus „Feste Schwellen“: kaufen, wenn der Preis höchstens so viel Prozent des Durchschnittspreises beträgt." />
+    <string id="AutoTrader_Mcm_SellThreshold_Name" text="Verkaufsschwelle (%)" />
+    <string id="AutoTrader_Mcm_SellThreshold_Hint" text="Nur im Modus „Feste Schwellen“: verkaufen, wenn der Preis mindestens so viel Prozent des Durchschnittspreises beträgt." />
+    <string id="AutoTrader_Mcm_ScanMode_Name" text="Preisvergleich" />
+    <string id="AutoTrader_Mcm_ScanMode_Hint" text="Welche Siedlungen für den Preisvergleich herangezogen werden. „Alle Städte“ ignoriert den Suchradius darunter." />
+    <string id="AutoTrader_Mcm_SearchRadius_Name" text="Suchradius" />
+    <string id="AutoTrader_Mcm_SearchRadius_Hint" text="Nur im Modus „Nur Städte in der Nähe“ relevant." />
+    <string id="AutoTrader_Mcm_NoLossSales_Name" text="Nie unter Einkaufspreis verkaufen" />
+    <string id="AutoTrader_Mcm_NoLossSales_Hint" text="Eine Ware, die teurer gekauft wurde, als sie hier einbringt, wird zurückgehalten, solange eine Stadt im Suchradius nach Abzug der Transportkosten mindestens den Einkaufspreis zahlt. Waren ohne eine solche Stadt werden wie gewohnt verkauft." />
+    <string id="AutoTrader_Mcm_LossFloorMarginPercent_Name" text="Aufschlag auf den Einkaufspreis (%)" />
+    <string id="AutoTrader_Mcm_LossFloorMarginPercent_Hint" text="Nur mit „Nie unter Einkaufspreis verkaufen“: Der Preis, den eine Ware einbringen muss (in Prozent über dem Einkaufspreis), damit sie hier verkauft wird, ohne andere Städte zu prüfen." />
+    <string id="AutoTrader_Mcm_TransportPercentPer100Distance_Name" text="Transportkosten (% pro 100 Entfernung)" />
+    <string id="AutoTrader_Mcm_TransportPercentPer100Distance_Hint" text="Nur mit „Nie unter Einkaufspreis verkaufen“: Um wie viel der Preis einer fernen Stadt pro 100 Kartenentfernung gekürzt wird, wenn entschieden wird, ob sich das Warten lohnt." />
+    <string id="AutoTrader_Mcm_KeepWages_Name" text="Sold zurücklegen (Tage)" />
+    <string id="AutoTrader_Mcm_KeepWages_Hint" text="Genug Gold für so viele Tage Truppensold zurücklegen." />
+    <string id="AutoTrader_Mcm_MaxTotalCapacity_Name" text="Max. genutzte Gesamtkapazität (%)" />
+    <string id="AutoTrader_Mcm_MaxTotalCapacity_Hint" text="Wie viel der Ladekapazität der Händler insgesamt füllen darf." />
+    <string id="AutoTrader_Mcm_MaxSharePerGood_Name" text="Max. Anteil je Ware (%)" />
+    <string id="AutoTrader_Mcm_MaxSharePerGood_Hint" text="Den Kauf einer einzelnen Ware stoppen, sobald sie diesen Anteil der Kapazität belegt." />
+    <string id="AutoTrader_Mcm_CargoBasis_Name" text="Ladebasis" />
+    <string id="AutoTrader_Mcm_CargoBasis_Hint" text="Welche Kapazität für die Gewichtsgrenzen zählt. Der Flottenmodus benötigt Schiffe (War Sails)." />
+    <string id="AutoTrader_Mcm_TradeBufferPercent_Name" text="Rückkaufpuffer (%)" />
+    <string id="AutoTrader_Mcm_TradeBufferPercent_Hint" text="Verhindert, dass eine Ware direkt nach dem Verkauf wieder gekauft wird. Hält diesen Anteil Spielraum für Vieh, überzählige Reittiere und Hartholz frei, damit kleine Änderungen an der Gruppe nicht zu ständigem Hin- und Herhandeln führen. 0 = aus." />
+    <string id="AutoTrader_Mcm_BuyGoods_Name" text="Handelswaren kaufen" />
+    <string id="AutoTrader_Mcm_SellGoods_Name" text="Handelswaren verkaufen" />
+    <string id="AutoTrader_Mcm_BuyWeapons_Name" text="Waffen kaufen" />
+    <string id="AutoTrader_Mcm_BuyWeapons_Hint" text="Waffen zum Weiterverkauf kaufen. Das Kaufen von Schmelzmaterial wird unter „Vorräte“ eingestellt." />
+    <string id="AutoTrader_Mcm_WeaponSellPolicy_Name" text="Waffen verkaufen" />
+    <string id="AutoTrader_Mcm_WeaponSellPolicy_Hint" text="Bestimmt allein, ob Waffen verkauft werden. „Nur erbeutete“ schützt Eure selbst geschmiedeten Waffen; „Alle“ ist zum Schmieden für den Verkauf gedacht. Billiges Schmelzmaterial wird getrennt behalten, solange das Hartholzziel nicht erreicht ist." />
+    <string id="AutoTrader_Mcm_BuyArmor_Name" text="Rüstungen kaufen" />
+    <string id="AutoTrader_Mcm_SellArmor_Name" text="Rüstungen verkaufen" />
+    <string id="AutoTrader_Mcm_MatchEquipmentToHeroes_Name" text="Ausrüstung an die Helden anpassen" />
+    <string id="AutoTrader_Mcm_MatchEquipmentToHeroes_Hint" text="Ausrüstung verkaufen, die schlechter ist als die beste, die Eure Helden tragen, und alles behalten, was noch eine Verbesserung sein könnte. Passt sich dem Fortschritt selbst an, die Stufe darunter wird dann nicht gebraucht." />
+    <string id="AutoTrader_Mcm_SellUpToTier_Name" text="Ausrüstung verkaufen bis Stufe" />
+    <string id="AutoTrader_Mcm_SellUpToTier_Hint" text="Nur wenn die Einstellung darüber aus ist: Waffen und Rüstungen über dieser Stufe werden behalten." />
+    <string id="AutoTrader_Mcm_ProtectQuestGoods_Name" text="Questwaren schützen" />
+    <string id="AutoTrader_Mcm_ProtectQuestGoods_Hint" text="Waren und Gegenstände, die eine laufende Quest verlangt, werden nie verkauft oder eingelagert. Nur ausschalten, wenn dadurch die falschen Waren zurückgehalten werden." />
+    <string id="AutoTrader_Mcm_BuyConsumables_Name" text="Nahrung kaufen" />
+    <string id="AutoTrader_Mcm_SellConsumables_Name" text="Überschüssige Nahrung verkaufen" />
+    <string id="AutoTrader_Mcm_SellConsumables_Hint" text="Nahrung oberhalb der unten genannten Höchstmengen verkaufen." />
+    <string id="AutoTrader_Mcm_Resupply_Name" text="Nahrung automatisch auffüllen" />
+    <string id="AutoTrader_Mcm_Resupply_Hint" text="Nahrung bis zu den unten genannten Mindestmengen nachkaufen." />
+    <string id="AutoTrader_Mcm_KeepFoodDays_Name" text="Nahrung behalten für (Tage)" />
+    <string id="AutoTrader_Mcm_KeepFoodDays_Hint" text="Der Nahrungsvorrat: Nahrung wird nie unter so viele Marschtage verkauft und bis dorthin aufgefüllt. Wächst mit der Gruppe, anders als eine feste Stückzahl." />
+    <string id="AutoTrader_Mcm_KeepGrainsMax_Name" text="Max. Getreide je Stapel" />
+    <string id="AutoTrader_Mcm_KeepGrainsMax_Hint" text="Obergrenze gegen Hamstern für Getreide, gilt nur oberhalb des Nahrungsvorrats." />
+    <string id="AutoTrader_Mcm_KeepConsumablesMax_Name" text="Max. andere Nahrung je Stapel" />
+    <string id="AutoTrader_Mcm_KeepConsumablesMax_Hint" text="Obergrenze gegen Hamstern je anderer Nahrungsware, gilt nur oberhalb des Nahrungsvorrats." />
+    <string id="AutoTrader_Mcm_HardwoodSupply_Name" text="Hartholzversorgung" />
+    <string id="AutoTrader_Mcm_HardwoodSupply_Hint" text="Wie der Hartholzvorrat für die Schmiede gehalten wird: direkt kaufen, billige Waffen kaufen, die sich darin einschmelzen lassen, oder beides." />
+    <string id="AutoTrader_Mcm_HardwoodTarget_Name" text="Hartholzziel (Minimum)" />
+    <string id="AutoTrader_Mcm_HardwoodTarget_Hint" text="Die Untergrenze für den Hartholzvorrat. Das tatsächliche Ziel steigt mit dem Erz und den Barren, die Ihr tragt." />
+    <string id="AutoTrader_Mcm_HardwoodPerMaterial_Name" text="Hartholz pro 100 Erz/Barren" />
+    <string id="AutoTrader_Mcm_HardwoodPerMaterial_Hint" text="Passt das Ziel an Euren Schmiedevorrat an, weil Raffinieren und Einschmelzen Holzkohle verbrennen. Bei 50 führen 20000 Eisen zu einem Ziel von 10000 Hartholz. Mit 0 gilt nur das feste Minimum." />
+    <string id="AutoTrader_Mcm_HardwoodTargetMax_Name" text="Hartholzziel (Maximum)" />
+    <string id="AutoTrader_Mcm_HardwoodTargetMax_Hint" text="Obergrenze für das angepasste Ziel, damit ein riesiger Vorrat nicht mehr Holz verlangt, als Ihr tragen könnt. 0 hebt sie auf." />
+    <string id="AutoTrader_Mcm_SellSmithing_Name" text="Schmiedematerial verkaufen" />
+    <string id="AutoTrader_Mcm_SellSmithing_Hint" text="Aus behält Erz, Barren, Holzkohle und Hartholz für die Schmiede." />
+    <string id="AutoTrader_Mcm_MountManagement_Name" text="Reittierverwaltung" />
+    <string id="AutoTrader_Mcm_MountManagement_Hint" text="Behält ein Ersatz-Reittier pro Fußsoldat (der Geschwindigkeitsbonus für berittene Fußtruppen an Land) und verkauft den Rest. Auf See sind Reittiere nur Ladegewicht; diese Einstellung beachtet keine Schiffe. Aus beendet den Handel mit Reittieren für die Geschwindigkeit (der Verkauf folgt dann dem manuellen Schalter); Packtiere und Vieh behalten ihre eigenen Einstellungen weiter unten." />
+    <string id="AutoTrader_Mcm_ReserveUpgradeMounts_Name" text="Reittiere für Truppenaufstiege reservieren" />
+    <string id="AutoTrader_Mcm_ReserveUpgradeMounts_Hint" text="Schlacht- und Edelrösser behalten, die anstehende Truppenaufstiege benötigen." />
+    <string id="AutoTrader_Mcm_KeepMountsAboveValue_Name" text="Reittiere behalten ab Wert" />
+    <string id="AutoTrader_Mcm_KeepMountsAboveValue_Hint" text="Reittiere ab diesem Preis werden nie verkauft - schützt einzigartige und benannte Tiere. 0 schaltet es aus." />
+    <string id="AutoTrader_Mcm_SellNobleMounts_Name" text="Überzählige Edelrösser verkaufen" />
+    <string id="AutoTrader_Mcm_SellNobleMounts_Hint" text="Edelrösser sind das seltenste Aufstiegsmaterial; standardmäßig aus." />
+    <string id="AutoTrader_Mcm_SellHorses_Name" text="Pferde verkaufen (manueller Modus)" />
+    <string id="AutoTrader_Mcm_SellHorses_Hint" text="Nur relevant, wenn die Reittierverwaltung auf Aus steht." />
+    <string id="AutoTrader_Mcm_BuyPackAnimals_Name" text="Packtiere kaufen" />
+    <string id="AutoTrader_Mcm_BuyPackAnimals_Hint" text="Maultiere und Lasttiere für mehr Ladekapazität kaufen." />
+    <string id="AutoTrader_Mcm_PackAnimalPolicy_Name" text="Packtiere" />
+    <string id="AutoTrader_Mcm_PackAnimalPolicy_Hint" text="Überzählige Packtiere bremsen die Gruppe, tragen aber auch viel Ladung - der Verkauf stoppt, bevor die Gruppe überladen wäre." />
+    <string id="AutoTrader_Mcm_BuyLivestock_Name" text="Vieh kaufen" />
+    <string id="AutoTrader_Mcm_LivestockPolicy_Name" text="Vieh" />
+    <string id="AutoTrader_Mcm_LivestockPolicy_Hint" text="Rinder und Schafe erhöhen den Herdenabzug und tragen nichts. „Überschuss verkaufen“ behält den Nahrungsvorrat weiter unten." />
+    <string id="AutoTrader_Mcm_KeepLivestockReserve_Name" text="Vieh behalten (Nahrungsvorrat)" />
+    <string id="AutoTrader_Mcm_WarehouseMode_Name" text="Lager" />
+    <string id="AutoTrader_Mcm_WarehouseMode_Hint" text="In Städten Eures Clans Waren, für die der Händler kein Gold mehr hatte, im Lager der Stadt einlagern, statt sie weiterzuschleppen. Die Kommission verkauft dann täglich einen Teil davon in diesen Markt." />
+    <string id="AutoTrader_Mcm_ConsignmentShare_Name" text="Täglicher Anteil am Stadtgold (%)" />
+    <string id="AutoTrader_Mcm_ConsignmentShare_Hint" text="Wie viel vom Gold der Stadt täglich in Lagerverkäufe fließen darf. Niedriger heißt langsamer, aber schonender für die Preise." />
+    <string id="AutoTrader_Mcm_ConsignmentMinPrice_Name" text="Mindestpreis für Kommissionsverkauf" />
+    <string id="AutoTrader_Mcm_ConsignmentMinPrice_Hint" text="Waren, die pro Stück weniger wert sind, bleiben im Lager." />
+    <string id="AutoTrader_Mcm_CaravanCommission_Name" text="Karawanenprovision (%)" />
+    <string id="AutoTrader_Mcm_CaravanCommission_Hint" text="Der Anteil, den Eure eigenen Karawanen dafür nehmen, Lagerwaren zu kaufen und in andere Städte zu bringen." />
+    <string id="AutoTrader_Mcm_DebugMode_Name" text="Debug-Protokoll" />
+    <string id="AutoTrader_Mcm_DebugMode_Hint" text="Standardmäßig aus. Schreibt jede Entscheidung in AutoTrader.log (Ordner „Configs“); die vorherige Sitzung bleibt als AutoTrader.previous.log erhalten. Bremst den Handel." />
+    <string id="AutoTrader_Mcm_Preset_merchant" text="Kaufmann (maximale Marge)" />
+    <string id="AutoTrader_Mcm_Preset_warlord" text="Kriegsherr (Armee zuerst)" />
+    <string id="AutoTrader_Mcm_Preset_blacksmith" text="Schmied (herstellen &amp; verkaufen)" />
+    <string id="AutoTrader_Mcm_Preset_minimalist" text="Minimalist (nur Beute verkaufen)" />
+    <string id="AutoTrader_Msg_Welcome" text="Danke, dass Ihr AutoTrader nutzt! Einstellungen unter Optionen -&gt; Mod-Optionen (MCM)." />
+    <string id="AutoTrader_Msg_VersionMismatch" text="Ihr nutzt AutoTrader für {MOD_VERSION} mit Bannerlord {GAME_VERSION}. Bei Problemen prüft bitte auf der Mod-Seite, ob es eine passende Version gibt." />
+    <string id="AutoTrader_Msg_DebugActive" text="WARNUNG: Der AutoTrader-Debug-Modus ist aktiv. Das macht den Autohandel deutlich langsamer." />
+    <string id="AutoTrader_Msg_WarehouseLoaded" text="Lager ({TOWN}): {PARTY} hat {COUNT} Waren für {GOLD} Gold geladen, {LEFT} übrig." />
+    <string id="AutoTrader_Msg_WarehouseConsigned" text="Lager ({TOWN}): {COUNT} Waren für {GOLD} Gold in Kommission verkauft, {LEFT} übrig." />
+  </strings>
+</base>
