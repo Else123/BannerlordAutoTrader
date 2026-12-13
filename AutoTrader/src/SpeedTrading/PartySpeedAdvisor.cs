@@ -3,16 +3,22 @@ using System;
 namespace AutoTrader.SpeedTrading
 {
     /// <summary>
-    /// Decides how many mounts to buy/sell so party map speed stays optimal while troop
-    /// upgrades are not starved of war/noble mounts.
+    /// Decides how many mounts to buy/sell using the heuristic "ridable spare mounts == foot
+    /// soldiers" (land travel only), while troop upgrades are not starved of war/noble mounts.
+    /// It does not compute a map speed.
     ///
-    /// Calibrated against DefaultPartySpeedCalculatingModel (v1.4.7):
-    ///  - Spare mounts up to the number of foot soldiers are "free": they mount the infantry
-    ///    (a speed bonus) and do NOT count toward the herd penalty.
-    ///  - Every spare mount beyond the foot-soldier count is pure herd penalty with no upside.
+    /// Vanilla rules (DefaultPartySpeedCalculatingModel, v1.5.7):
+    ///  - Spare mounts up to the number of foot soldiers mount the infantry: a speed bonus of
+    ///    0.15 * mounted / men. They do NOT count toward the herd.
+    ///  - The herd is pack animals + livestock + spare mounts beyond the foot-soldier count. The
+    ///    herding penalty is 0 while herd &lt;= men and only starts above the party size.
+    ///  - So a mount beyond the foot-soldier count costs no speed while the herd stays within the
+    ///    party size. The sell side here sheds it anyway (simple rule, one number), which can
+    ///    sell mounts that cost nothing. The buy side is exact.
     ///  - Pack animals and livestock add to the herd independently; selling mounts cannot
     ///    offset that, so they are out of scope here.
-    /// The optimum is therefore exactly: ridable spare mounts == foot soldiers.
+    /// Land only: with War Sails at sea there is no mounted-footmen or herd term, and mounts are
+    /// plain cargo weight (50 each); this class does not look at ships.
     /// </summary>
     public sealed class PartySpeedAdvisor
     {
@@ -63,7 +69,10 @@ namespace AutoTrader.SpeedTrading
             return Math.Min(headroom, needed);
         }
 
-        /// <summary>Ridable spare mounts wanted: one per foot soldier (herd-free and gives the bonus).</summary>
+        /// <summary>
+        /// Ridable spare mounts wanted: one per foot soldier (herd-free and gives the mounted-footmen
+        /// bonus on land). Not a computed speed optimum.
+        /// </summary>
         public int SpeedTarget(in PartySnapshot p)
         {
             return p.FootTroopCount;
@@ -80,14 +89,17 @@ namespace AutoTrader.SpeedTrading
 
             // Pack animals are the party's carriers, so selling them is capacity-guarded below.
             // Ridable mounts beyond the foot-soldier count are not: they add only 20 capacity each
-            // while contributing to a herd penalty that scales far higher, and guarding them would
-            // deadlock an overburdened party into never shedding its herd. Animals themselves weigh
+            // while contributing to a herd penalty that scales far higher once the herd exceeds the
+            // party size, and guarding them would deadlock an overburdened party into never
+            // shedding its herd. Animals themselves weigh
             // nothing (DefaultInventoryCapacityModel returns 0 for anything with a HorseComponent),
             // so buying them can never overburden the party either.
             float spareCapacity = p.InventoryCapacity - p.InventoryWeight;
 
             // Sell mounts beyond the foot-soldier count: regular first, then war above its upgrade
-            // reserve, and noble last and only if explicitly allowed.
+            // reserve, and noble last and only if explicitly allowed. Surplus mounts are sold even
+            // while the herd is within the party size, where vanilla would charge no speed for
+            // them (decision D1 a, SPEC-MOUNT-LOGIC-DOCS: one simple rule, one number).
             int surplus = Math.Max(0, ridable - target);
             int sellRegular = Math.Min(p.RegularMounts, surplus);
             int rest = surplus - sellRegular;

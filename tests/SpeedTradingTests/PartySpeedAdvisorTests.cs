@@ -254,5 +254,33 @@ namespace SpeedTradingTests
             Assert.Equal(5, plan.SellWar);
             Assert.Equal(5, plan.SellNoble);
         }
+
+        [Fact]
+        public void Recommend_SparesWithinHerdLimit_AreStillSold_Documented()
+        {
+            var advisor = new PartySpeedAdvisor();
+            // Characterization of today's behaviour (SPEC-MOUNT-LOGIC-DOCS, decision D1 a).
+            // Vanilla v1.5.7, 100 men, 70 on foot, 10 pack, 10 livestock, 90 spare regular horses:
+            //   mounted = min(70, 90) = 70, bonus = 0.15 * 70 / 100 = +0.105
+            //   herd = 10 + 10 + (90 - 70) = 40 < 100 men -> herding modifier 0
+            // Selling 20 horses therefore gains no speed (and costs 20 x 20 capacity plus the
+            // merchant spread), yet the advisor sells them. This test turns red if the sell side
+            // starts keeping free mounts; update it on purpose then.
+            var plan = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 90, pack: 10, livestock: 10));
+            Assert.Equal(20, plan.SellRegular);
+            Assert.Equal(0, plan.BuyRegular);
+        }
+
+        [Fact]
+        public void Recommend_SparesAboveHerdLimit_AreSold()
+        {
+            var advisor = new PartySpeedAdvisor();
+            // Characterization: here selling is right.
+            // Vanilla v1.5.7, 100 men, 70 on foot, 60 pack, 50 livestock, 90 spare regular horses:
+            //   herd = 60 + 50 + (90 - 70) = 130 -> herding = -0.3 * (130 - 100) / 100 = -0.09
+            //   after selling 20: herd = 110 -> -0.3 * 10 / 100 = -0.03, a gain of +0.06 base speed.
+            var plan = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 90, pack: 60, livestock: 50));
+            Assert.Equal(20, plan.SellRegular);
+        }
     }
 }

@@ -10,16 +10,51 @@ All of it is built, unit tested and confirmed working from a playthrough log
 
 ## The rule it follows
 
-Calibrated against the decompiled `DefaultPartySpeedCalculatingModel` (v1.4.7):
+The mod does **not** compute a map speed. It applies one heuristic, **"spare ridable mounts ==
+foot soldiers"** (`PartyBase.NumberOfMenWithoutHorse`), on **land only**. The MCM option is
+called "Mount infantry (land only)". The heuristic was checked against the decompiled vanilla
+v1.5.7 speed rules:
 
-- Spare mounts **up to the number of foot soldiers** (`PartyBase.NumberOfMenWithoutHorse`)
-  mount the infantry: a speed bonus, and they do **not** count toward the herd.
-- Every ridable mount **beyond** that is pure herd penalty. The optimum is therefore
-  exactly `ridable spare mounts == foot soldiers`.
-- **Pack animals and livestock** cause the herd penalty independently, once
-  `pack + livestock` exceeds the party size. Selling mounts cannot offset that.
-- Capacity matters both ways: a pack animal carries 100, a spare mount 20
-  (`DefaultInventoryCapacityModel` factors times `_itemAverageWeight`).
+| Vanilla member | Rule |
+|----------------|------|
+| `DefaultPartySpeedCalculatingModel.CalculateLandBaseSpeed` | `mounted = min(foot soldiers, spare mounts)`; `herd = pack animals + livestock + max(0, mounts - mounted)` |
+| `GetMountedFootmenRatioModifier` | speed bonus `0.15 * mounted / men` |
+| `GetHerdingModifier` | `0` while `herd <= men`; above that `max(-0.8, -0.3 * (herd - men) / men)` |
+| `GetOverburdenedEffect` | `-0.4 * excess / capacity` when the cargo exceeds the capacity |
+| `DefaultInventoryCapacityModel` | spare mount `+20` capacity, pack animal `+100`; animals themselves weigh `0` |
+
+What follows for the two directions:
+
+- **Buying is exact.** A mount for a foot soldier never counts toward the herd and adds
+  `0.15 / men` of speed, so buying up to the foot-soldier count is right.
+- **Selling is deliberately more aggressive than the speed model.** A mount beyond the foot-soldier
+  count is herd, but herd costs nothing while `pack + livestock + excess mounts <= men`. The advisor
+  sheds those mounts anyway (one rule, one number).
+- **Pack animals and livestock** cause the herd penalty independently, once the herd exceeds the
+  party size. Selling mounts cannot offset that.
+- Capacity matters both ways: a pack animal carries 100, a spare mount 20.
+
+### Worked examples
+
+1. **Selling for no speed gain.** 100 men, 70 on foot, 10 pack animals, 10 livestock, 90 spare
+   regular horses. Vanilla: `mounted = 70`, bonus `0.15 * 70 / 100 = +0.105`, `herd = 20 + (90 - 70)
+   = 40 < 100`, herding `0`. The advisor sells 20 horses: speed unchanged, `-400` capacity
+   (20 x 20), plus the merchant spread.
+2. **Selling is right.** 100 men, 70 on foot, 60 pack animals, 50 livestock, 90 horses.
+   `herd = 110 + 20 = 130`, herding `-0.3 * 30 / 100 = -0.09`. After selling 20: `herd = 110`,
+   `-0.03`. Gain `+0.06` of base speed.
+
+Both are pinned by `PartySpeedAdvisorTests` (`Recommend_SparesWithinHerdLimit_AreStillSold_Documented`,
+`Recommend_SparesAboveHerdLimit_AreSold`).
+
+### War Sails (at sea)
+
+With the War Sails DLC the rule above describes land travel only. At sea
+(`NavalDLCPartySpeedCalculationModel`, `IsCurrentlyAtSea`) the speed comes from ship speeds,
+crew, overburden and fleet size: there is no mounted-footmen and no herd term. Mounts are plain
+cargo weight there (`NavalDLCInventoryCapacityModel`): 50 per mount, 30 per pack animal, 20 per
+livestock animal, and the pack-animal and spare-mount capacity bonuses do not apply. This mod does
+not look at ships; the setting does not change its behaviour at sea.
 
 ## What that means per category
 
@@ -39,9 +74,12 @@ whose category is just `horse`.
 
 ## Deliberate design decisions
 
-- **Ridable surplus is never capacity-guarded.** It adds only 20 capacity but scales the
-  herd penalty, and guarding it deadlocked an overburdened party into never recovering.
-  Pack animals, the actual carriers, are guarded.
+- **Ridable surplus is never capacity-guarded.** It adds only 20 capacity and contributes to
+  the herd (a penalty once the herd exceeds the party size), and guarding it deadlocked an
+  overburdened party into never recovering. Pack animals, the actual carriers, are guarded.
+- **Surplus mounts are sold even below the herd limit** (example 1). Keeping them while the herd
+  stays within the party size would need pack-animal buying to share that headroom; that is a
+  separate change, not done here.
 - **Pack buying is need-based**, not "buy whenever affordable". The inherited rule compared
   the party size against the *livestock* count and so bought hundreds of mules.
 - When the herd is too big but the cargo needs its carriers, the log says exactly that

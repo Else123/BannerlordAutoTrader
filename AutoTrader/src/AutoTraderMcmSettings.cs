@@ -52,7 +52,7 @@ namespace AutoTrader
         private static readonly string[] PricingModes = { "Trade rumours (smart)", "Fixed thresholds" };
         private static readonly string[] ScanModes = { "Nearby towns only", "All towns (weighted)" };
         private static readonly string[] CargoBases = { "Party inventory", "Fleet cargo only (War Sails)" };
-        private static readonly string[] MountModes = { "Off (manual toggles)", "Speed-optimal" };
+        private static readonly string[] MountModes = { "Off (manual toggles)", "Mount infantry (land only)" };
         private static readonly string[] PackPolicies = { "Keep all", "Sell surplus" };
         private static readonly string[] LivestockPolicies = { "Keep", "Sell surplus", "Sell all (junk)" };
         private static readonly string[] HardwoodSupplies = { "Off", "Buy hardwood", "Buy smeltable weapons", "Both" };
@@ -220,8 +220,10 @@ namespace AutoTrader
         // --- 5. Animals (single owner of every animal decision) --------------
 
         [SettingPropertyDropdown("Mount management", Order = 0, RequireRestart = false,
-            HintText = "Speed-optimal keeps one spare mount per foot soldier and sheds the rest. Off stops trading riding " +
-                "mounts for speed (selling them then follows the manual toggle); pack animals and livestock keep their own settings below.")]
+            HintText = "Keeps one spare riding mount per foot soldier (the vanilla mounted-footmen speed bonus on land) and " +
+                "sells the rest. At sea mounts are only cargo weight; this setting does not look at ships. Off stops trading " +
+                "riding mounts for speed (selling them then follows the manual toggle); pack animals and livestock keep " +
+                "their own settings below.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> MountManagement { get; set; } = Choice(MountModes, 1);
 

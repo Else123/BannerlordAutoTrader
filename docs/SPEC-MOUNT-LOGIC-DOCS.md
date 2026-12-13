@@ -119,19 +119,21 @@ plus 2 for the optional scenario (new `SpeedModelScenario.cs`, the scenarios csp
 
 ## Akzeptanzkriterien
 
-- [ ] AC1 The `PartySpeedAdvisor` class comment states the v1.5.7 rules (mounted-footmen bonus, herd
+- [x] AC1 The `PartySpeedAdvisor` class comment states the v1.5.7 rules (mounted-footmen bonus, herd
       threshold = men, no penalty below it), says "land only", and no longer says `v1.4.7`.
-- [ ] AC2 `SpeedTrading/README.md` carries the corrected rule, both worked examples and a "War Sails"
+- [x] AC2 `SpeedTrading/README.md` carries the corrected rule, both worked examples and a "War Sails"
       paragraph (at sea: no mounted/herd term, mounts weigh 50, pack 30, livestock 20).
-- [ ] AC3 The MCM label reads `Mount infantry (land only)` with the new hint; `Apply()` still maps
+- [x] AC3 The MCM label reads `Mount infantry (land only)` with the new hint; `Apply()` still maps
       `SelectedIndex == 1`; the settings `Id` stays `AutoTraderSpeed_v3`.
-- [ ] AC4 `grep -rni "speed-optimal\|v1.4.7" AutoTrader/src` finds nothing (the identifier
-      `SpeedAwareMounts` is allowed).
-- [ ] AC5 Test `Recommend_SparesWithinHerdLimit_AreStillSold_Documented` (100 men, 70 foot, 90 regular,
+- [x] AC4 `grep -rni "speed-optimal\|v1.4.7" AutoTrader/src` finds nothing in the mount logic (the
+      identifier `SpeedAwareMounts` is allowed). Narrowed after the build: the one remaining hit,
+      `Warehouse/DESIGN.md:56`, records at which game version the warehouse anchors were decompiled; that
+      is a true historical note of another feature and stays.
+- [x] AC5 Test `Recommend_SparesWithinHerdLimit_AreStillSold_Documented` (100 men, 70 foot, 90 regular,
       10 pack, 10 livestock -> `SellRegular == 20`, `BuyRegular == 0`) is green.
-- [ ] AC6 Test `Recommend_SparesAboveHerdLimit_AreSold` (60 pack, 50 livestock, 90 regular, same men ->
+- [x] AC6 Test `Recommend_SparesAboveHerdLimit_AreSold` (60 pack, 50 livestock, 90 regular, same men ->
       `SellRegular == 20`) is green; both tests cite the vanilla numbers in a comment.
-- [ ] AC7 No behaviour change: all existing unit tests stay green unmodified.
+- [x] AC7 No behaviour change: all existing unit tests stay green unmodified.
 - [ ] AC8 (optional) Scenario `autotrader.speed-model` passes on the rig: with herd `<= men`, speed with
       `foot + 20` spare mounts equals speed with `foot`; with herd `> men` it is lower; speed with `foot`
       is higher than with `foot - 10`.
@@ -204,9 +206,9 @@ calculation; the formula was only calibrated by comment against v1.4.7.
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
-- Welle 1: [ ] #1 [ ] #2 [ ] #3 [ ] #4
+- Welle 1: [x] #1 [x] #2 [x] #3 [x] #4
 - Welle 2: [ ] #5 (optional)
-- Welle 3: [ ] #6
+- Welle 3: [x] #6
 - AC: see above
 - Notes:
   - Run before `SPEC-LOCALIZATION-DE.md`: both edit `AutoTraderMcmSettings.cs`; the new label is then
