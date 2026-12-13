@@ -161,20 +161,20 @@ Files: 2 production (1 new) plus the csproj, 4 test (2 new).
 
 ## Akzeptanzkriterien
 
-- [ ] AC1 Purpose-driven candidates always come before resale candidates, in the order riding
+- [x] AC1 Purpose-driven candidates always come before resale candidates, in the order riding
       mount, pack animal, hardwood restock, smelt fodder.
-- [ ] AC2 A hardwood stack the direct restock rule would buy (`BuyGate.cs:128`) is in the purpose
+- [x] AC2 A hardwood stack the direct restock rule would buy (`BuyGate.cs:128`) is in the purpose
       tier.
-- [ ] AC3 Profit is `averagePrice - price` for every candidate; a purchase record for the same good
+- [x] AC3 Profit is `averagePrice - price` for every candidate; a purchase record for the same good
       no longer changes its rank.
 - [ ] AC4 With gold far above need, resale candidates are ordered by profit per weight; with cargo
       space far above need, by profit per gold; in between by the combined score.
-- [ ] AC5 Candidates with equal tier and score keep the merchant roster order.
+- [x] AC5 Candidates with equal tier and score keep the merchant roster order.
 - [ ] AC6 Each candidate logs score, dominant resource and purpose; each pass logs gold left,
       capacity left and the number of skipped candidates with positive profit.
-- [ ] AC7 For the same merchant stock and party state, the set of goods that pass `CanBuy` and the
+- [x] AC7 For the same merchant stock and party state, the set of goods that pass `CanBuy` and the
       units each gate allows are unchanged; only the order differs.
-- [ ] AC8 No division by zero for zero weight, zero price or a non-positive budget; no savegame
+- [x] AC8 No division by zero for zero weight, zero price or a non-positive budget; no savegame
       data; all existing unit tests stay green.
 
 ## Umsetzungs-Schritte (TODOs)
@@ -245,9 +245,9 @@ improvement B ("buy order by profit per scarce resource").
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
-- Welle 1: [ ] #1
-- Welle 2: [ ] #2
-- Welle 3: [ ] #3
+- Welle 1: [x] #1
+- Welle 2: [x] #2
+- Welle 3: [x] #3
 - Welle 4: [ ] #4
 - AC: see above
 - Notes:

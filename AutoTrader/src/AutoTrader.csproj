@@ -194,6 +194,7 @@
     <Compile Include="Smithing\HardwoodTarget.cs" />
     <Compile Include="Trading\SellGate.cs" />
     <Compile Include="Trading\BuyGate.cs" />
+    <Compile Include="Trading\BuyRanking.cs" />
     <Compile Include="Trading\ItemFilter.cs" />
     <Compile Include="Trading\QuestDemands.cs" />
     <Compile Include="Trading\StackKey.cs" />

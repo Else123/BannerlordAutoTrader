@@ -287,7 +287,8 @@ namespace AutoTrader
             AutoTraderHelpers.PrintDebugMessage("##### Executing buy process #####");
 
             _logicConnector.IsBuying = true;
-            var itemBuyList = new List<KeyValuePair<string, KeyValuePair<float, float>>>();
+            var candidates = new List<BuyCandidate>();
+            var averagePrices = new Dictionary<string, float>();
 
             // Loop through all items of merchant
             for (int itemId = 0; itemId < _logicConnector.GetMerchantItemRosterSize(); itemId++)
@@ -304,38 +305,58 @@ namespace AutoTrader
 
                 int buyoutPrice = _logicConnector.GetItemPrice();
                 float averagePrice = GetAveragePrice();
-                float profit = _logicConnector.GetProjectedProfit(buyoutPrice);
                 AutoTraderHelpers.PrintDebugMessage(" - average price: " + averagePrice.ToString());
-                AutoTraderHelpers.PrintDebugMessage(" - projected profit: " + profit.ToString());
-                if (profit == buyoutPrice)
-                    profit = averagePrice - (float)buyoutPrice;
-                AutoTraderHelpers.PrintDebugMessage(" - final profit: " + profit.ToString());
 
-                // Purpose-driven buys (mounts for speed, smelt fodder) are not bought for resale
-                // profit, so the profit sort is meaningless for them. Rank them first instead -
-                // their own gates in CanBuy still decide whether anything is actually bought.
-                if (_logicConnector.IsHorse()
-                    || (AutoTraderConfig.BuySmeltablesForHardwoodValue && _logicConnector.IsWeapon()))
+                // Purpose-driven buys (mounts for speed, hardwood, smelt fodder) are not bought for
+                // resale profit, so the score is meaningless for them. They form tiers ahead of the
+                // resale goods - their own gates in CanBuy still decide whether anything is bought.
+                bool isHorse = _logicConnector.IsHorse();
+                BuyPurpose purpose = BuyPurpose.None;
+                if (isHorse)
                 {
-                    profit = float.MaxValue;
-                    AutoTraderHelpers.PrintDebugMessage(" - purpose-driven buy -> prioritized in buy list");
+                    purpose = _logicConnector.IsPackAnimal() ? BuyPurpose.PackAnimal : BuyPurpose.RidingMount;
+                }
+                else if (AutoTraderConfig.BuySmeltablesForHardwoodValue && _logicConnector.IsWeapon())
+                {
+                    purpose = BuyPurpose.SmeltFodder;
+                }
+                else if (AutoTraderConfig.ResupplyHardwoodValue && _logicConnector.IsItemHardwood()
+                    && _logicConnector.GetHardwoodCount() < AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector))
+                {
+                    purpose = BuyPurpose.Hardwood;
                 }
 
+                // Animals do not count against the cargo quota (see CheckBasicBuyRequirements).
+                float weight = isHorse || _logicConnector.IsLivestock() ? 0f : _logicConnector.GetItemWeight();
+
                 AutoTraderHelpers.PrintDebugMessage(" --> adding to buy list!");
-                itemBuyList.Add(new KeyValuePair<string, KeyValuePair<float, float>>(_logicConnector.GetCurrentStackKey(), new KeyValuePair<float, float>(averagePrice, profit)));
+                string currentKey = _logicConnector.GetCurrentStackKey();
+                averagePrices[currentKey] = averagePrice;
+                candidates.Add(new BuyCandidate(currentKey, buyoutPrice, weight, averagePrice, purpose));
             }
 
-            // Sort the list
-            itemBuyList.Sort((pair1, pair2) => pair2.Value.Value.CompareTo(pair1.Value.Value));
+            // Rank by purpose tier, then by profit per share of the remaining gold and cargo space.
+            // The budgets are a snapshot: the order is fixed before the first purchase.
+            float rankGold = _availablePlayerGold;
+            float rankCapacity = _availableInventoryCapacity;
+            List<BuyCandidate> ordered = BuyRanking.Order(candidates, rankGold, rankCapacity);
+            foreach (BuyCandidate c in ordered)
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - [rank] score=" + BuyRanking.Score(in c, rankGold, rankCapacity).ToString()
+                    + " dominant=" + BuyRanking.Dominant(in c, rankGold, rankCapacity).ToString()
+                    + " purpose=" + c.Purpose.ToString() + " key=" + c.StackKey);
+            }
 
-            // Buy items in order of profit
+            // Buy items in ranked order
             AutoTraderHelpers.PrintDebugMessage("### Actual buy loop ###");
-            foreach (var element in itemBuyList)
+            int skippedProfitable = 0;
+            foreach (BuyCandidate candidate in ordered)
             {
                 AutoTraderHelpers.PrintDebugMessage("-------------------------------------------------------------------");
 
-                string stackKey = element.Key;
-                float averagePrice = element.Value.Key;
+                string stackKey = candidate.StackKey;
+                float averagePrice = averagePrices[stackKey];
+                int boughtUnits = 0;
 
                 // A stack bought out earlier in this loop has left the merchant's roster.
                 if (!_logicConnector.SetCurrentElementByKey(stackKey))
@@ -366,10 +387,20 @@ namespace AutoTrader
                         }
                         amount--;
                         ownAmount++;
+                        boughtUnits++;
                     }
 
                 } while (canBuy && amount > 0);
+
+                if (boughtUnits == 0 && candidate.Profit > 0f)
+                {
+                    skippedProfitable++;
+                }
             }
+
+            AutoTraderHelpers.PrintDebugMessage(" - [rank] pass end: gold left=" + _availablePlayerGold.ToString()
+                + " capacity left=" + _availableInventoryCapacity.ToString()
+                + " skipped profitable=" + skippedProfitable.ToString());
         }
 
         private bool RestockFilter()

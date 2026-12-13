@@ -1,0 +1,148 @@
+using System.Collections.Generic;
+
+namespace AutoTrader.Trading
+{
+    /// <summary>Why a stack is bought other than for resale; a higher value is bought first.</summary>
+    public enum BuyPurpose
+    {
+        None = 0,
+        SmeltFodder = 1,
+        Hardwood = 2,
+        PackAnimal = 3,
+        RidingMount = 4
+    }
+
+    /// <summary>Which of the two budgets a purchase uses up the larger share of.</summary>
+    public enum ScarceResource
+    {
+        None,
+        Gold,
+        Capacity
+    }
+
+    /// <summary>One stack on the merchant's shelf, as the buy ranking sees it.</summary>
+    public readonly struct BuyCandidate
+    {
+        public readonly string StackKey;
+        public readonly int Price;
+        public readonly float Weight;
+        public readonly float ExpectedSellPrice;
+        public readonly BuyPurpose Purpose;
+
+        public BuyCandidate(string stackKey, int price, float weight, float expectedSellPrice, BuyPurpose purpose)
+        {
+            StackKey = stackKey;
+            Price = price;
+            Weight = weight;
+            ExpectedSellPrice = expectedSellPrice;
+            Purpose = purpose;
+        }
+
+        public float Profit
+        {
+            get { return ExpectedSellPrice - Price; }
+        }
+    }
+
+    /// <summary>
+    /// The order in which a buy pass works through the merchant's goods.
+    ///
+    /// The first goods in the list get the gold and the cargo space, so the order only matters when
+    /// one of them runs out within a pass. Purpose-driven buys (mounts, hardwood, smelt fodder) come
+    /// first; resale goods follow by profit per share of the remaining budget. The ranking fixes the
+    /// order only - whether and how many units are bought stays with the buy gates.
+    /// </summary>
+    public static class BuyRanking
+    {
+        /// <summary>
+        /// Profit per unit divided by the share of the remaining gold and cargo space that unit
+        /// uses. 0 when a budget is not positive (nothing is affordable then).
+        /// </summary>
+        public static float Score(in BuyCandidate c, float gold, float capacity)
+        {
+            if (gold <= 0f || capacity <= 0f)
+            {
+                return 0f;
+            }
+
+            float profit = c.Profit;
+            float denominator = c.Price / gold + c.Weight / capacity;
+            if (denominator <= 0f)
+            {
+                return profit > 0f ? float.MaxValue / 2f : profit;
+            }
+
+            return profit / denominator;
+        }
+
+        /// <summary>The budget this candidate uses the larger share of; None if it uses neither.</summary>
+        public static ScarceResource Dominant(in BuyCandidate c, float gold, float capacity)
+        {
+            if (gold <= 0f || capacity <= 0f)
+            {
+                return ScarceResource.None;
+            }
+
+            float goldShare = c.Price / gold;
+            float capacityShare = c.Weight / capacity;
+            if (goldShare <= 0f && capacityShare <= 0f)
+            {
+                return ScarceResource.None;
+            }
+
+            return goldShare > capacityShare ? ScarceResource.Gold : ScarceResource.Capacity;
+        }
+
+        /// <summary>
+        /// Purpose tiers first (riding mount, pack animal, hardwood, smelt fodder), then score
+        /// descending. Equal keys keep the input order. Without a positive budget the resale
+        /// goods keep the input order.
+        /// </summary>
+        public static List<BuyCandidate> Order(IEnumerable<BuyCandidate> candidates, float gold, float capacity)
+        {
+            var entries = new List<Entry>();
+            bool budgetsPositive = gold > 0f && capacity > 0f;
+            int index = 0;
+            foreach (BuyCandidate c in candidates)
+            {
+                float score = budgetsPositive ? Score(in c, gold, capacity) : 0f;
+                entries.Add(new Entry(c, score, index++));
+            }
+
+            entries.Sort(CompareEntries);
+
+            var result = new List<BuyCandidate>(entries.Count);
+            foreach (Entry e in entries)
+            {
+                result.Add(e.Candidate);
+            }
+            return result;
+        }
+
+        private static int CompareEntries(Entry a, Entry b)
+        {
+            int byPurpose = ((int)b.Candidate.Purpose).CompareTo((int)a.Candidate.Purpose);
+            if (byPurpose != 0)
+            {
+                return byPurpose;
+            }
+
+            int byScore = b.Score.CompareTo(a.Score);
+            return byScore != 0 ? byScore : a.Index.CompareTo(b.Index);
+        }
+
+        private readonly struct Entry
+        {
+            public readonly BuyCandidate Candidate;
+            public readonly float Score;
+            public readonly int Index;
+
+            public Entry(BuyCandidate candidate, float score, int index)
+            {
+                Candidate = candidate;
+                Score = score;
+                Index = index;
+            }
+        }
+    }
+}

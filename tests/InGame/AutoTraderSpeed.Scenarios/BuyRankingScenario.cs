@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AutoTrader;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.Core;
+using TaleWorlds.ObjectSystem;
+using TestRig.Harness.Fixtures;
+using TestRig.Harness.Logic;
+
+namespace AutoTraderSpeed.Scenarios
+{
+    /// <summary>
+    /// autotrader.buy-ranking: the buy pass lists its candidates by purpose tier, then by profit per
+    /// share of the remaining gold and cargo space, and logs the score and the scarcer resource of each
+    /// (the "[rank]" lines of the mod log). Phase A has little gold and an empty cargo, so the resale
+    /// candidates must be gold-bound; phase B has plenty of gold and a cargo filled to just under the
+    /// quota, so they must be capacity-bound. In both, the resale candidates must be listed by
+    /// descending score. Runs the trade through TradeBehavior directly (the menu wiring is covered by
+    /// autotrader.town-trade). MCM values, gold, party items and the town's gold, market and stash are
+    /// restored at the end; the campaign is never saved.
+    /// </summary>
+    public sealed class BuyRankingScenario : IScenario
+    {
+        private const string BallastItemId = "iron";
+        private const int GoldBoundGold = 2000;
+        private const int CapacityBoundGold = 50000;
+        private const int FixedThresholdsIndex = 1;
+        private const int BuyThreshold = 150;
+        private const int MinResaleCandidates = 3;
+
+        // Weight left below the quota in phase B; small against the capacity, large against one unit.
+        private const float QuotaMargin = 5f;
+
+        // Longer than AutoTrader's 15-tick inventory display refresh: closing earlier breaks Gauntlet.
+        private const int ScreenTicks = 30;
+        private const double OpenTimeoutSeconds = 10;
+
+        private const string CandidateMarker = "[rank] score=";
+        private const string PassEndMarker = "[rank] pass end";
+        private const string CrashLogMarker = "Something terrible happened";
+
+        public string Id => "autotrader.buy-ranking";
+
+        public IEnumerable<ScenarioStep> Run(IScenarioContext ctx)
+        {
+            AutoTraderMcmSettings settings = AutoTraderMcmSettings.Instance;
+            ctx.Check("setup.mcm", settings != null, "AutoTraderMcmSettings.Instance != null", settings != null ? "ok" : "null");
+            if (settings == null)
+            {
+                yield break;
+            }
+
+            TradeBehavior trade = Campaign.Current.GetCampaignBehavior<TradeBehavior>();
+            ctx.Check("setup.trade-behavior", trade != null, "TradeBehavior registered", trade != null ? "ok" : "null");
+            ItemObject ballast = MBObjectManager.Instance.GetObject<ItemObject>(BallastItemId);
+            ctx.Check("setup.ballast", ballast != null && ballast.Weight > 0f, BallastItemId + " exists and weighs something",
+                ballast != null ? ballast.Weight.ToString() : "not found");
+            if (trade == null || ballast == null || ballast.Weight <= 0f)
+            {
+                yield break;
+            }
+
+            Settlement town = TownFixture.FindTown(s => s.OwnerClan != Clan.PlayerClan && TownFixture.IsAtPeaceWithPlayer(s));
+            if (town == null)
+            {
+                throw new InvalidOperationException("no foreign town at peace with the player");
+            }
+
+            ctx.Log("trade town " + town.StringId + " (gold " + town.Town.Gold + ")");
+            ctx.Log("mod log " + ModLogFile.Path);
+
+            TradeStateBackup backup = TradeStateBackup.Capture(town);
+
+            int originalPricing = settings.PricingMode.SelectedIndex;
+            int originalBuy = settings.BuyThreshold;
+            int originalWages = settings.KeepWages;
+            bool originalDebug = settings.DebugMode;
+            try
+            {
+                // A high buy threshold lets nearly every good pass the price gate, so the town's own
+                // price level does not decide how many candidates there are. No wage reserve, so the
+                // gold the pass sees is the gold the scenario set.
+                settings.PricingMode.SelectedIndex = FixedThresholdsIndex;
+                settings.BuyThreshold = BuyThreshold;
+                settings.KeepWages = 0;
+                settings.DebugMode = true;
+                AutoTraderMcmSettings.Apply();
+
+                foreach (ScenarioStep step in TownFixture.EnterTown(town))
+                {
+                    yield return step;
+                }
+
+                // Phase A: little gold, empty cargo.
+                MobileParty.MainParty.ItemRoster.Clear();
+                Hero.MainHero.ChangeHeroGold(GoldBoundGold - Hero.MainHero.Gold);
+                foreach (ScenarioStep step in RunPhase(ctx, trade, "A", ScarceResourceName.Gold))
+                {
+                    yield return step;
+                }
+
+                // Phase B: plenty of gold, cargo filled to just under the quota.
+                MobileParty.MainParty.ItemRoster.Clear();
+                Hero.MainHero.ChangeHeroGold(CapacityBoundGold - Hero.MainHero.Gold);
+                float room = MobileParty.MainParty.InventoryCapacity * (AutoTraderConfig.UseInventorySpaceValue / 100f)
+                    - MobileParty.MainParty.TotalWeightCarried - QuotaMargin;
+                int ballastCount = Math.Max(0, (int)(room / ballast.Weight));
+                MobileParty.MainParty.ItemRoster.AddToCounts(ballast, ballastCount);
+                ctx.Log("phase B ballast " + ballastCount + " x " + BallastItemId + ", weight "
+                    + MobileParty.MainParty.TotalWeightCarried + " of capacity " + MobileParty.MainParty.InventoryCapacity);
+                foreach (ScenarioStep step in RunPhase(ctx, trade, "B", ScarceResourceName.Capacity))
+                {
+                    yield return step;
+                }
+
+                foreach (ScenarioStep step in TownFixture.LeaveTown())
+                {
+                    yield return step;
+                }
+            }
+            finally
+            {
+                settings.PricingMode.SelectedIndex = originalPricing;
+                settings.BuyThreshold = originalBuy;
+                settings.KeepWages = originalWages;
+                settings.DebugMode = originalDebug;
+                AutoTraderMcmSettings.Apply();
+
+                // Cancel an open screen first: Cancel resets the rosters to its own backup. The restore
+                // also takes the ballast out of the party.
+                TownFixture.LeaveTownNow();
+                ctx.Log(backup.Restore());
+            }
+        }
+
+        private static IEnumerable<ScenarioStep> RunPhase(IScenarioContext ctx, TradeBehavior trade, string phase, string expectedDominant)
+        {
+            long logOffset = ModLogFile.Length();
+            trade.AutoTradeGoodsConsequence(null);
+
+            yield return ScenarioStep.Until(() => ScreenFixture.IsInventoryOpen || HasCrashSince(logOffset), OpenTimeoutSeconds,
+                "inventory screen open or '" + CrashLogMarker + "' logged");
+
+            bool crashed = HasCrashSince(logOffset);
+            ctx.Check(phase + ".no-crash", !crashed, "no '" + CrashLogMarker + "'", crashed ? "found" : "none");
+            bool opened = ScreenFixture.IsInventoryOpen;
+            ctx.Check(phase + ".screen-opened", opened, "inventory state active", opened ? "open" : "not open");
+            if (opened)
+            {
+                yield return ScenarioStep.Ticks(ScreenTicks);
+                foreach (ScenarioStep step in ScreenFixture.CloseInventory(true))
+                {
+                    yield return step;
+                }
+            }
+
+            string log = ModLogFile.ReadSince(logOffset);
+            List<RankLine> resale = FindProfitPass(log);
+
+            // The scenario needs a town that offers enough resale goods; say so instead of passing vacuously.
+            ctx.Check(phase + ".resale-candidates", resale.Count >= MinResaleCandidates,
+                "a pass with at least " + MinResaleCandidates + " resale candidates",
+                resale.Count + " in the best pass");
+            if (resale.Count < MinResaleCandidates)
+            {
+                yield break;
+            }
+
+            bool descending = true;
+            for (int i = 1; i < resale.Count; i++)
+            {
+                descending &= resale[i - 1].Score >= resale[i].Score;
+            }
+            ctx.Check(phase + ".descending", descending, "resale candidates by descending score",
+                string.Join(", ", resale.Select(r => r.Score.ToString("0.##"))));
+
+            int matching = resale.Count(r => r.Dominant == expectedDominant);
+            ctx.Check(phase + ".dominant", matching * 2 > resale.Count && resale[0].Dominant == expectedDominant,
+                "most candidates (and the first) " + expectedDominant + "-bound",
+                matching + " of " + resale.Count + " " + expectedDominant + ", first " + resale[0].Dominant);
+
+            ctx.Check(phase + ".pass-end", log.IndexOf(PassEndMarker, StringComparison.Ordinal) >= 0,
+                "'" + PassEndMarker + "' line logged", "see mod log");
+        }
+
+        // The mod writes the ranked candidates of one pass, then the pass-end line. The first pass with
+        // the most resale candidates is the profit pass (the restock pass lists far fewer).
+        private static List<RankLine> FindProfitPass(string log)
+        {
+            var best = new List<RankLine>();
+            var current = new List<RankLine>();
+            foreach (string line in log.Split('\n'))
+            {
+                if (line.IndexOf(CandidateMarker, StringComparison.Ordinal) >= 0)
+                {
+                    RankLine parsed = RankLine.Parse(line);
+                    if (parsed != null && parsed.Purpose == "None")
+                    {
+                        current.Add(parsed);
+                    }
+                }
+                else if (line.IndexOf(PassEndMarker, StringComparison.Ordinal) >= 0)
+                {
+                    if (current.Count > best.Count)
+                    {
+                        best = current;
+                    }
+                    current = new List<RankLine>();
+                }
+            }
+            return best;
+        }
+
+        private static bool HasCrashSince(long logOffset)
+        {
+            return ModLogFile.ReadSince(logOffset).IndexOf(CrashLogMarker, StringComparison.Ordinal) >= 0;
+        }
+
+        private static class ScarceResourceName
+        {
+            public const string Gold = "Gold";
+            public const string Capacity = "Capacity";
+        }
+
+        private sealed class RankLine
+        {
+            public float Score;
+            public string Dominant;
+            public string Purpose;
+
+            // " - [rank] score=<s> dominant=<d> purpose=<p> key=<k>"; the score is written with the
+            // game's current culture, so it is read back with it.
+            public static RankLine Parse(string line)
+            {
+                string tail = line.Substring(line.IndexOf(CandidateMarker, StringComparison.Ordinal) + CandidateMarker.Length);
+                string[] parts = tail.Trim().Split(' ');
+                float score;
+                if (parts.Length < 3 || !float.TryParse(parts[0], out score))
+                {
+                    return null;
+                }
+                return new RankLine
+                {
+                    Score = score,
+                    Dominant = parts[1].Replace("dominant=", string.Empty),
+                    Purpose = parts[2].Replace("purpose=", string.Empty)
+                };
+            }
+        }
+    }
+}
