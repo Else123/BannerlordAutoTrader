@@ -99,10 +99,10 @@ Design decisions:
   another mod's quest produces false hits.
 - **Buying is untouched.** The filter rule applies to selling only.
 
-Known false positives (accepted): `VillageNeedsToolsIssueQuest._exchangeItem` and
-`GangLeaderNeedsToOffloadStolenGoods._stolenTradeGood` are rewards, not demands;
-`LandLordTheArtOfTheTradeIssueQuest` wants its goods sold - with protection on, the player sells
-them by hand (the quest asks for a minimum price the mod does not know).
+Known false positives: superseded by `SPEC-QUEST-EXCLUSIONS.md`. The three non-demand fields
+(`VillageNeedsToolsIssueQuest._exchangeItem`, `GangLeaderNeedsToOffloadStolenGoodsIssueQuest.
+_stolenTradeGood`, `LandLordTheArtOfTheTradeIssueQuest._selectedItemObject`) are excluded by quest type
+and field name. Every other quest good is still protected as a whole stack, not only the demanded amount.
 
 Cut between the layers:
 

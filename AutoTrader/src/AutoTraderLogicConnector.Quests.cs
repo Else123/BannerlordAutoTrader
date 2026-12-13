@@ -74,6 +74,13 @@ namespace AutoTrader
             {
                 foreach (FieldInfo field in type.GetFields(QuestFieldFlags))
                 {
+                    if (QuestDemands.IsNotADemand(type.Name, field.Name))
+                    {
+                        AutoTraderHelpers.PrintDebugMessage(
+                            " - [quest] ignoring " + type.Name + "." + field.Name + " (not a demand)");
+                        continue;
+                    }
+
                     if (field.FieldType == typeof(ItemObject))
                     {
                         var item = field.GetValue(quest) as ItemObject;

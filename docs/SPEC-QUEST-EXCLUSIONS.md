@@ -124,22 +124,22 @@ Files: 6 (`QuestDemands.cs`, `AutoTraderLogicConnector.Quests.cs`, `QuestDemands
 
 ## Akzeptanzkriterien
 
-- [ ] AC1 A quest of type `VillageNeedsToolsIssueQuest` no longer protects `_exchangeItem`; its
+- [x] AC1 A quest of type `VillageNeedsToolsIssueQuest` no longer protects `_exchangeItem`; its
       `_requestedTradeGood` is still protected.
-- [ ] AC2 `GangLeaderNeedsToOffloadStolenGoodsIssueQuest._stolenTradeGood` produces no demand.
-- [ ] AC3 `LandLordTheArtOfTheTradeIssueQuest._selectedItemObject` produces no demand (D1 a).
-- [ ] AC4 The same field name in another quest type, and another field of an excluded type, are still
+- [x] AC2 `GangLeaderNeedsToOffloadStolenGoodsIssueQuest._stolenTradeGood` produces no demand.
+- [x] AC3 `LandLordTheArtOfTheTradeIssueQuest._selectedItemObject` produces no demand (D1 a).
+- [x] AC4 The same field name in another quest type, and another field of an excluded type, are still
       protected (`IsNotADemand` is false for them); `null`/empty arguments return false.
-- [ ] AC5 An exclusion hit writes `[quest] ignoring <Type>.<Field> (not a demand)` to the debug log only;
+- [x] AC5 An exclusion hit writes `[quest] ignoring <Type>.<Field> (not a demand)` to the debug log only;
       nothing extra on screen.
-- [ ] AC6 A renamed or unknown field behaves exactly as before this spec (protected, over-protect).
-- [ ] AC7 With a game install and `BANNERLORD_PATH` set, `GameDriftTests` is green: all `NotADemand`
+- [x] AC6 A renamed or unknown field behaves exactly as before this spec (protected, over-protect).
+- [x] AC7 With a game install and `BANNERLORD_PATH` set, `GameDriftTests` is green: all `NotADemand`
       entries and `ImplicitQuestTypes` exist in `TaleWorlds.CampaignSystem.dll`; without it the tests are
       reported as skipped, not as passed.
-- [ ] AC8 `ImplicitQuestTypes` and `Implicit(...)` agree (unit test: every listed type yields a demand).
+- [x] AC8 `ImplicitQuestTypes` and `Implicit(...)` agree (unit test: every listed type yields a demand).
 - [ ] AC9 Scenario phase D: the good named by `_exchangeItem` is sold, the log contains `ignoring`; phases
       A-C of `autotrader.quest-goods` are unchanged.
-- [ ] AC10 No Harmony patch, no savegame data, all existing unit tests stay green.
+- [x] AC10 No Harmony patch, no savegame data, all existing unit tests stay green.
 
 ## Umsetzungs-Schritte (TODOs)
 
@@ -173,10 +173,12 @@ Pre (close before the step that depends on it):
 - `[V-SRC]` closed 2026-12-13: the field table was read per `*IssueQuest : QuestBase` class; the three
   fields exist with type `ItemObject` (`VillageNeedsToolsIssueQuest` `:330`, `GangLeaderNeedsToOffload...
   IssueQuest` `:311`, `LandLordTheArtOfTheTradeIssueQuest` `:279` in the decompiled listing).
-- `[OPEN]` before step 1: confirm the semantics of `_stolenTradeGood` (goods handed to the player to
-  sell vs goods to deliver). The spec classifies it as "sell"; if it is a delivery, drop the entry.
-- `[OPEN]` before step 3: `System.Reflection.Metadata` available in the test project without a package.
-- `[OPEN]` before step 4: the rig can start a scenario quest class that shares a `Type.Name` with a vanilla
+- Closed 2026-12-13: `_stolenTradeGood` is not a demand `[V-SRC]`: the quest never reads the player's
+  inventory for it; the goods are added to the party roster only when the quest ends
+  (`SucceedQuestByPayingAndKeepingTheGoods`, `FailQuestByKeepingTheGoods`), or given back without any roster
+  change. The entry stays.
+- Closed 2026-12-13: `System.Reflection.Metadata` is in the net10.0 shared framework; no package needed.
+- `[OPEN]` before running phase D (only provable in game): the rig can start a scenario quest class that shares a `Type.Name` with a vanilla
   one (different namespace) without the quest manager complaining.
 
 Post:
@@ -211,10 +213,10 @@ and the question whether to protect only the demanded amount or to buy quest goo
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
-- Welle 1: [ ] #1
-- Welle 2: [ ] #2 [ ] #3
-- Welle 3: [ ] #4 [ ] #5
-- Welle 4: [ ] #6
+- Welle 1: [x] #1
+- Welle 2: [x] #2 [x] #3
+- Welle 3: [x] #4 [x] #5 (phase D written and built, not run in game)
+- Welle 4: [ ] #6 (host tests 139 green, mod and scenario builds green; in-game suite `AT` pending)
 - AC: see above
 - Notes:
   - Step 2 edits `AutoTraderLogicConnector.Quests.cs`; the trading core is edited elsewhere in parallel,

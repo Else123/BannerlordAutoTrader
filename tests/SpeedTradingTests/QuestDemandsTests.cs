@@ -217,6 +217,66 @@ namespace SpeedTradingTests
             Assert.False(Matches(d, "a", false, null, out title));
         }
 
+        // --- NotADemand / IsNotADemand ----------------------------------------
+
+        [Theory]
+        [InlineData("VillageNeedsToolsIssueQuest", "_exchangeItem")]
+        [InlineData("GangLeaderNeedsToOffloadStolenGoodsIssueQuest", "_stolenTradeGood")]
+        [InlineData("LandLordTheArtOfTheTradeIssueQuest", "_selectedItemObject")]
+        public void IsNotADemand_RewardFields_AreExcluded(string quest, string field)
+        {
+            Assert.True(QuestDemands.IsNotADemand(quest, field));
+            Assert.Contains(QuestDemands.NotADemand, r => r.QuestType == quest && r.Field == field);
+        }
+
+        [Fact]
+        public void IsNotADemand_ListHasExactlyTheThreeEntries()
+        {
+            Assert.Equal(3, QuestDemands.NotADemand.Count);
+        }
+
+        [Fact]
+        public void IsNotADemand_DemandField_IsNot()
+        {
+            Assert.False(QuestDemands.IsNotADemand("VillageNeedsToolsIssueQuest", "_requestedTradeGood"));
+        }
+
+        [Fact]
+        public void IsNotADemand_SameFieldOtherType_IsNot()
+        {
+            Assert.False(QuestDemands.IsNotADemand("LordNeedsHorsesIssueQuest", "_exchangeItem"));
+            Assert.False(QuestDemands.IsNotADemand("ScenarioDeliveryQuest", "_stolenTradeGood"));
+        }
+
+        [Fact]
+        public void IsNotADemand_OtherFieldOfExcludedType_IsNot()
+        {
+            Assert.False(QuestDemands.IsNotADemand("GangLeaderNeedsToOffloadStolenGoodsIssueQuest", "_stolenTradeGoodAmount"));
+            Assert.False(QuestDemands.IsNotADemand("LandLordTheArtOfTheTradeIssueQuest", "_soldCount"));
+        }
+
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData("", "")]
+        [InlineData("VillageNeedsToolsIssueQuest", null)]
+        [InlineData("VillageNeedsToolsIssueQuest", "")]
+        [InlineData(null, "_exchangeItem")]
+        [InlineData("", "_exchangeItem")]
+        public void IsNotADemand_NullOrEmpty_IsFalse(string quest, string field)
+        {
+            Assert.False(QuestDemands.IsNotADemand(quest, field));
+        }
+
+        [Fact]
+        public void ImplicitQuestTypes_EachYieldsDemand()
+        {
+            Assert.NotEmpty(QuestDemands.ImplicitQuestTypes);
+            foreach (string type in QuestDemands.ImplicitQuestTypes)
+            {
+                Assert.NotEmpty(QuestDemands.Implicit(type, "T"));
+            }
+        }
+
         // Throws on enumeration, not on call - Collect must materialise inside its try.
         private static System.Collections.Generic.IEnumerable<QuestDemand> Lazy(string q)
         {

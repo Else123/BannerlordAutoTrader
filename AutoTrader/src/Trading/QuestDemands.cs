@@ -30,6 +30,19 @@ namespace AutoTrader.Trading
         }
     }
 
+    /// <summary>An <c>ItemObject</c> field of a quest type, named by the quest's <c>Type.Name</c> and the field name.</summary>
+    public readonly struct QuestFieldRef
+    {
+        public readonly string QuestType;
+        public readonly string Field;
+
+        public QuestFieldRef(string questType, string field)
+        {
+            QuestType = questType;
+            Field = field;
+        }
+    }
+
     /// <summary>
     /// The goods active quests still need, so the trader does not sell them out from under the player.
     ///
@@ -39,6 +52,44 @@ namespace AutoTrader.Trading
     public sealed class QuestDemands
     {
         public static readonly QuestDemands None = new QuestDemands(new QuestDemand[0]);
+
+        /// <summary>
+        /// Quest type names that <see cref="Implicit"/> knows; kept in step by a unit test and checked
+        /// against the game DLL by the drift guard.
+        /// </summary>
+        public static readonly IReadOnlyList<string> ImplicitQuestTypes = new[]
+        {
+            "HeadmanNeedsGrainIssueQuest",
+            "ArmyNeedsSuppliesIssueQuest"
+        };
+
+        /// <summary>
+        /// <c>ItemObject</c> fields of vanilla quests that are not demands: a reward, goods the player
+        /// is meant to sell on, or goods the quest wants sold. The generic field scan skips them.
+        /// A renamed field no longer matches and is protected again (over-protect, never over-sell).
+        /// </summary>
+        public static readonly IReadOnlyList<QuestFieldRef> NotADemand = new[]
+        {
+            new QuestFieldRef("VillageNeedsToolsIssueQuest", "_exchangeItem"),
+            new QuestFieldRef("GangLeaderNeedsToOffloadStolenGoodsIssueQuest", "_stolenTradeGood"),
+            new QuestFieldRef("LandLordTheArtOfTheTradeIssueQuest", "_selectedItemObject")
+        };
+
+        /// <returns>True when this quest field is listed in <see cref="NotADemand"/>; false for null or empty arguments.</returns>
+        public static bool IsNotADemand(string questTypeName, string fieldName)
+        {
+            if (string.IsNullOrEmpty(questTypeName) || string.IsNullOrEmpty(fieldName))
+                return false;
+
+            foreach (QuestFieldRef r in NotADemand)
+            {
+                if (string.Equals(r.QuestType, questTypeName, StringComparison.Ordinal)
+                    && string.Equals(r.Field, fieldName, StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
+        }
 
         private readonly QuestDemand[] _demands;
 

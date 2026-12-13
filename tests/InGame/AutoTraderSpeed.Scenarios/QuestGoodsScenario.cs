@@ -25,6 +25,8 @@ namespace AutoTraderSpeed.Scenarios
     /// Phase B (protection off, quest ongoing): X is sold (AC6); the IsQuestItem element, which vanilla refuses
     /// to move, stays and the run books nothing for it. Phase C (protection on, quest cancelled,
     /// X refilled): X is sold and no "Kept for quests:" line names it (AC7, AC9).
+    /// Phase D (exclusion list): a second scenario-only quest named like the vanilla VillageNeedsToolsIssueQuest
+    /// holds K in _requestedTradeGood and X in _exchangeItem; X is sold, K stays, the log says "ignoring".
     /// The quest is started outside the town and cancelled before phase C at the latest in the finally
     /// block, which also removes the journal entries vanilla wrote for it, restores the changed MCM values,
     /// the hero's gold, the party's items and the town's gold, market and stash; the campaign is never saved.
@@ -34,6 +36,10 @@ namespace AutoTraderSpeed.Scenarios
         private const string QuestId = "autotrader_scenario_delivery_quest";
         private const string QuestTitle = "AutoTrader scenario delivery";
         private const float QuestDays = 30f;
+
+        // Phase D quest: scenario-only class that shares its Type.Name with a vanilla quest (see VanillaNames).
+        private const string ExchangeQuestId = "autotrader_scenario_exchange_quest";
+        private const string ExchangeQuestTitle = "AutoTrader scenario exchange";
 
         // X and K are both plain non-food trade goods, so the only rule that can keep X while K is sold is the
         // quest rule: neither is a smithing material (AutoTraderHelpers.IsSmithingMaterial lists only charcoal,
@@ -137,6 +143,7 @@ namespace AutoTraderSpeed.Scenarios
             bool originalProtect = settings.ProtectQuestGoods;
 
             ScenarioDeliveryQuest quest = null;
+            VanillaNames.VillageNeedsToolsIssueQuest exchangeQuest = null;
             HashSet<LogEntry> logsBefore = null;
             var questItem = new EquipmentElement(questItemGoods, null, null, true);
             try
@@ -298,11 +305,84 @@ namespace AutoTraderSpeed.Scenarios
 
                 bool outside = PlayerEncounter.Current == null && MobileParty.MainParty.CurrentSettlement == null;
                 ctx.Check("town.left", outside, "no encounter, party outside any settlement", outside ? "outside" : "still inside");
+
+                // Phase D (exclusion list): a quest whose Type.Name is the vanilla "VillageNeedsToolsIssueQuest"
+                // holds K in _requestedTradeGood (a demand) and X in _exchangeItem (a reward, excluded). Protection
+                // on: K stays, X is sold, and the log says it ignored the field. Started outside the town, like
+                // the first quest.
+                SetProtection(settings, true);
+                exchangeQuest = new VanillaNames.VillageNeedsToolsIssueQuest(ExchangeQuestId, giver,
+                    CampaignTime.DaysFromNow(QuestDays), ExchangeQuestTitle, control, requested);
+                exchangeQuest.StartQuest();
+                bool startedD = exchangeQuest.IsOngoing && Campaign.Current.QuestManager.Quests.Contains(exchangeQuest);
+                ctx.Check("d.quest-started", startedD, "ongoing and in QuestManager.Quests",
+                    exchangeQuest.IsOngoing ? (startedD ? "ok" : "not listed") : "not ongoing");
+                if (!startedD)
+                {
+                    yield break;
+                }
+
+                if (town.Town.Gold < MinTownGold)
+                {
+                    town.Town.ChangeGold(MinTownGold - town.Town.Gold);
+                }
+
+                foreach (ScenarioStep step in TownFixture.EnterTown(town))
+                {
+                    yield return step;
+                }
+
+                int refillX = RequestedCount - Count(party, requested);
+                if (refillX > 0)
+                {
+                    party.AddToCounts(requested, refillX);
+                }
+
+                int refillK = ControlCount - Count(party, control);
+                if (refillK > 0)
+                {
+                    party.AddToCounts(control, refillK);
+                }
+
+                xBefore = Count(party, requested);
+                kBefore = Count(party, control);
+                round = new TradeRound();
+                foreach (ScenarioStep step in RunTrade(ctx, trade, "d", round))
+                {
+                    yield return step;
+                }
+
+                if (!round.Completed)
+                {
+                    yield break;
+                }
+
+                xAfter = Count(party, requested);
+                kAfter = Count(party, control);
+                ctx.Check("d.exchange-item-sold", xAfter < xBefore, "< " + xBefore + " " + requested.StringId, xAfter.ToString());
+                ctx.Check("d.requested-good-kept", kAfter == kBefore, kBefore + " " + control.StringId, kAfter.ToString());
+                CheckContains(ctx, "d.log-ignoring", round.Log,
+                    "[quest] ignoring VillageNeedsToolsIssueQuest._exchangeItem (not a demand)");
+                CheckContains(ctx, "d.log-protecting", round.Log, "[quest] protecting: " + ExchangeQuestTitle + " -> item " + control.StringId);
+                kept = KeptLines(round.Log);
+                bool keptOnlyK = kept.Count == 1 && kept[0].Contains(control.Name.ToString())
+                    && !kept[0].Contains(requested.Name.ToString());
+                ctx.Check("d.log-kept", keptOnlyK, "one '" + KeptMarker + "' line naming " + control.Name + ", not " + requested.Name,
+                    kept.Count == 0 ? "none" : string.Join(" | ", kept));
+
+                foreach (ScenarioStep step in TownFixture.LeaveTown())
+                {
+                    yield return step;
+                }
+
+                outside = PlayerEncounter.Current == null && MobileParty.MainParty.CurrentSettlement == null;
+                ctx.Check("d.town-left", outside, "no encounter, party outside any settlement", outside ? "outside" : "still inside");
             }
             finally
             {
-                // The quest first: nothing may keep a reference to the unregistered quest type.
-                EndQuest(ctx, quest, giver, logsBefore);
+                // The quests first: nothing may keep a reference to the unregistered quest types.
+                EndQuest(ctx, exchangeQuest, giver, logsBefore, "cleanup.exchange-quest-gone");
+                EndQuest(ctx, quest, giver, logsBefore, "cleanup.quest-gone");
 
                 settings.PricingMode.SelectedIndex = originalPricing;
                 settings.SellThreshold = originalSell;
@@ -372,7 +452,7 @@ namespace AutoTraderSpeed.Scenarios
         /// the giver). Those hold only string ids and the giver, no reference to the quest object, but would
         /// otherwise stay in the quest journal of this session. Never throws.
         /// </summary>
-        private static void EndQuest(IScenarioContext ctx, ScenarioDeliveryQuest quest, Hero giver, HashSet<LogEntry> logsBefore)
+        private static void EndQuest(IScenarioContext ctx, QuestBase quest, Hero giver, HashSet<LogEntry> logsBefore, string checkName)
         {
             if (quest == null)
             {
@@ -396,12 +476,12 @@ namespace AutoTraderSpeed.Scenarios
 
                 QuestManager manager = Campaign.Current.QuestManager;
                 bool gone = !manager.Quests.Contains(quest) && !manager.TrackedObjects.Values.Any(list => list.Contains(quest));
-                ctx.Check("cleanup.quest-gone", gone, "quest not in QuestManager.Quests or TrackedObjects",
+                ctx.Check(checkName, gone, "quest not in QuestManager.Quests or TrackedObjects",
                     (gone ? "ok" : "still referenced") + ", " + removed + " journal log entries removed");
             }
             catch (Exception e)
             {
-                ctx.Check("cleanup.quest-gone", false, "quest cancelled and its log entries removed", e.GetType().Name + ": " + e.Message);
+                ctx.Check(checkName, false, "quest cancelled and its log entries removed", e.GetType().Name + ": " + e.Message);
             }
         }
 
@@ -601,6 +681,46 @@ namespace AutoTraderSpeed.Scenarios
             protected override void InitializeQuestOnGameLoad()
             {
             }
+        }
+    }
+}
+
+// Own namespace on purpose: AutoTrader keys the exclusion list on Type.Name only, so this scenario-only
+// class stands in for the vanilla quest of the same name without touching the game's own type.
+namespace AutoTraderSpeed.Scenarios.VanillaNames
+{
+    /// <summary>
+    /// Scenario-only quest named like the vanilla one: _requestedTradeGood is a demand, _exchangeItem is a
+    /// reward the exclusion list skips. No dialogs, tasks or ticks; no SaveableTypeDefiner, so it must never
+    /// be in QuestManager.Quests while the game saves.
+    /// </summary>
+    internal sealed class VillageNeedsToolsIssueQuest : QuestBase
+    {
+        private readonly string _title;
+
+        // Read by AutoTraderLogicConnector.ReadQuestDemands through reflection.
+        private ItemObject _requestedTradeGood;
+        private ItemObject _exchangeItem;
+
+        public VillageNeedsToolsIssueQuest(string questId, Hero questGiver, CampaignTime duration, string title,
+            ItemObject requestedTradeGood, ItemObject exchangeItem)
+            : base(questId, questGiver, duration, 0)
+        {
+            _title = title;
+            _requestedTradeGood = requestedTradeGood;
+            _exchangeItem = exchangeItem;
+        }
+
+        public override TextObject Title => new TextObject(_title);
+
+        public override bool IsRemainingTimeHidden => true;
+
+        protected override void SetDialogs()
+        {
+        }
+
+        protected override void InitializeQuestOnGameLoad()
+        {
         }
     }
 }
