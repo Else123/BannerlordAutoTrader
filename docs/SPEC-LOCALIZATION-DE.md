@@ -155,14 +155,14 @@ Rejected alternatives:
 
 ## Decisions
 
-- **D1 - Scope of the translation.** (status: pending)
+- **D1 - Scope of the translation.** (status: decided 2026-12-13 - recommended option)
   - (a) MCM page and messages, 132 texts (**recommended**). One scheme, one test; cost is the 16 extra
     strings.
   - (b) MCM page only, 116 texts. German players read the settings in German but still get English
     on-screen messages.
   - The spec is written for (a); with (b) steps 4 and 5 shrink to nothing, the message table and
     `Msg_*` keys are dropped from the XML and from test rule 1-2, `module_strings.xml` is still deleted.
-- **D2 - Order relative to `SPEC-MOUNT-LOGIC-DOCS.md`.** (status: pending)
+- **D2 - Order relative to `SPEC-MOUNT-LOGIC-DOCS.md`.** (status: decided 2026-12-13 - recommended option)
   - (a) Mount docs first, localization second (**recommended**): the new label `Mount infantry (land only)`
     is keyed and translated once.
   - (b) Localization first: the label text changes afterwards and its key and German text are touched twice.
@@ -273,7 +273,7 @@ file is never loaded, and a German translation needs a key scheme and a test.
 ## Status
 
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
-- Gate2:
+- Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
 - Welle 1: [ ] #1
 - Welle 2: [ ] #2 [ ] #3 [ ] #4 [ ] #5 [ ] #6

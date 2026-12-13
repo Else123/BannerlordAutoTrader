@@ -89,7 +89,7 @@ change between MCM releases; MCM may add the button itself), per-save profiles (
 
 ## Decisions
 
-- **D1 - Animal policy at sea.** (status: pending)
+- **D1 - Animal policy at sea.** (status: decided 2026-12-13 - recommended option)
   - (a) Weight correction only (**recommended**). The mod counts animals as cargo but buys and sells them
     by the land rules; a fleet-basis player may still see riding mounts bought for infantry that are ballast
     at sea.
@@ -97,7 +97,7 @@ change between MCM releases; MCM may add the button itself), per-save profiles (
     sail lighter, but this needs its own rules per basis (advisor, `BuyGate`, `PartySpeedAdvisor`) and its
     own spec; interacts with `SPEC-MOUNT-LOGIC-DOCS.md` D1.
   - This spec is written for (a); with (b) the weight fix stays and a follow-up spec adds the policy.
-- **D2 - "Save profile" button.** (status: pending)
+- **D2 - "Save profile" button.** (status: decided 2026-12-13 - recommended option)
   - (a) No, document the preset folder (**recommended**). Users copy a JSON file by hand once.
   - (b) Build a button over MCM's `JsonSettingsPreset`. One click, but the mod depends on MCM internals.
   - This spec is written for (a); with (b) steps 3-4 are replaced by a new spec and the README section only
@@ -195,7 +195,7 @@ saved profiles; the game has no ship cargo roster, and MCM presets already cover
 ## Status
 
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
-- Gate2:
+- Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
 - Welle 1: [ ] #1 [ ] #3
 - Welle 2: [ ] #2 [ ] #4

@@ -88,7 +88,7 @@ Rejected alternatives:
 
 ## Decisions
 
-- **D1 - Should the sell side keep free spare mounts up to the herd limit?** (status: pending)
+- **D1 - Should the sell side keep free spare mounts up to the herd limit?** (status: decided 2026-12-13 - recommended option)
   - (a) As today (**recommended**). In example 1 the 20 horses are sold without any speed gain; simple
     rule, one number (`FootTroopCount`).
   - (b) Keep them while `pack + livestock + excess mounts <= men`. The horses stay (20 capacity each, no
@@ -202,7 +202,7 @@ calculation; the formula was only calibrated by comment against v1.4.7.
 ## Status
 
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
-- Gate2:
+- Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
 - Welle 1: [ ] #1 [ ] #2 [ ] #3 [ ] #4
 - Welle 2: [ ] #5 (optional)

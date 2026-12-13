@@ -94,13 +94,13 @@ instead of data).
 
 ## Decisions
 
-- **D1 - Exclude `LandLordTheArtOfTheTradeIssueQuest._selectedItemObject`?** (status: pending)
+- **D1 - Exclude `LandLordTheArtOfTheTradeIssueQuest._selectedItemObject`?** (status: decided 2026-12-13 - recommended option)
   - (a) Exclude (**recommended**, as requested). The mod may sell the quest goods at its normal thresholds,
     possibly below the quest's profit target, because it does not know the target.
   - (b) Keep protected. Unchanged: the player sells by hand; the other two entries stay excluded.
   - This spec is written for (a). With (b), remove the third entry from `NotADemand` and its test row; the
     scenario (phase D uses `_exchangeItem`) is unaffected.
-- **D2 - Build E3 (amount table) now?** (status: pending)
+- **D2 - Build E3 (amount table) now?** (status: decided 2026-12-13 - recommended option)
   - (a) No, deferred (**recommended**). Quest goods stay fully protected for the quest duration.
   - (b) Yes, for the quests with an unambiguous amount field (about five of the ten). The surplus of those
     stacks is sold during the quest; a wrong or renamed field can make the mod sell demanded units.
@@ -209,7 +209,7 @@ and the question whether to protect only the demanded amount or to buy quest goo
 ## Status
 
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
-- Gate2:
+- Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
 - Welle 1: [ ] #1
 - Welle 2: [ ] #2 [ ] #3

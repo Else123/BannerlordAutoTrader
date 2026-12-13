@@ -87,7 +87,8 @@ which is what keeps goods from lying around forever.
 // AutoTrader/src/Trading/LossFloor.cs - engine-free
 public readonly struct MarketOffer
 {
-    public MarketOffer(int sellPrice, float distance);   // price a town pays the player, map distance
+    // price a town pays the player, map distance, town display name (for the held-goods note)
+    public MarketOffer(int sellPrice, float distance, string townName);
 }
 
 public readonly struct LossFloorSettings
@@ -159,7 +160,7 @@ but it keeps the no-exit behaviour that strands goods.
 
 ## Decisions
 
-Status: pending (Gate 2). This spec is written for the recommended options.
+Status: decided 2026-12-13 (Gate 2) - the recommended option in every decision.
 
 - **D1 - When does a nearby market count as better?**
   - (a) **[recommended]** It pays at least the purchase price (plus margin) after transport. In
@@ -215,6 +216,10 @@ MCM and csproj changes are one- or two-line touches.
 - [ ] AC9 With "Never sell below purchase price" off, no veto is applied anywhere.
 - [ ] AC10 No Harmony patch, no savegame data written by the mod, at most one town scan per stack
       with a record, all existing unit tests stay green.
+- [ ] AC11 When the veto held at least one stack, the run prints one on-screen line after the trade
+      summary that names each held good and the town of its best net offer, at most four entries
+      and then "and N more" (same shape as the "Kept for quests" note). Nothing is printed when
+      nothing was held.
 
 ## Umsetzungs-Schritte (TODOs)
 
@@ -239,7 +244,9 @@ MCM and csproj changes are one- or two-line touches.
    is > 0 and the option is on, the offers, once per stack; pass both into `CanSell`. In `CanSell`:
    rewrite the rumours branch (`:836-860`) to the D2 trigger, reading the purchase price from the new
    call; apply the `LossFloor` veto after the mode trigger (CheckPrice) and on the armor/weapon
-   `SellVerdict.Sell` path; `NotePriceBlocked()` on `Hold`; write the `[floor]` debug line; add
+   `SellVerdict.Sell` path; `NotePriceBlocked()` on `Hold`; write the `[floor]` debug line; collect
+   held good and `bestOffer` town per run and print the AC11 note after `PrintTradeSummary` (the
+   list formatting lives engine-free in `LossFloor.DescribeHeld` with its own unit tests); add
    `Trading\LossFloor.cs` to the csproj.
 5. [S] haengt ab von: 4 | betrifft: `tests/InGame/AutoTraderSpeed.Scenarios/LossFloorScenario.cs`
    (new), `tests/InGame/AutoTraderSpeed.Scenarios/AutoTraderSpeed.Scenarios.csproj` | Scenario
@@ -297,7 +304,9 @@ improvement A ("no sale below purchase price while a known market pays more").
 ## Status
 
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
-- Gate2:
+- Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended).
+  AC11 added the same day from the user's remark that the player often does not know where a good
+  sells better: the mod already knows the best offer, so it says it.
 - Mode: normal
 - Welle 1: [ ] #1 [ ] #2 [ ] #3
 - Welle 2: [ ] #4

@@ -134,7 +134,7 @@ the one real every-run oscillation, without bands for mounts and hardwood.
 
 ## Decisions
 
-Status: pending (Gate 2). This spec is written for the recommended options.
+Status: decided 2026-12-13 (Gate 2) - the recommended option in every decision.
 
 - **D1 - Buffer size.**
   - (a) **[recommended]** 10 %. In play, buy-backs stop after small party changes; the herd stays
@@ -274,7 +274,7 @@ improvement C ("damping of the budgets").
 ## Status
 
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
-- Gate2:
+- Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
 - Welle 1: [ ] #1 [ ] #2
 - Welle 2: [ ] #3 [ ] #4
