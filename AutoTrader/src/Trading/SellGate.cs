@@ -98,11 +98,20 @@ namespace AutoTrader.Trading
         public readonly int KeepConsumablesMax;
         public readonly bool JunkCattle;
 
+        /// <summary>A hardwood supply route is on (buy directly or via smelt fodder).</summary>
+        public readonly bool HardwoodTargetActive;
+
+        /// <summary>The shared buy-back buffer, see <see cref="TradeBuffer"/>.</summary>
+        public readonly int BufferPercent;
+
         public SellSettings(int sellUpToTier, bool keepPlayerCraftedWeapons, bool collectSmeltFodder,
             int hardwoodCount, int hardwoodTarget, int hardwoodUnitValue, bool speedAwareMounts,
             bool protectPackAnimals, int keepMountsAboveValue, int foodDaysRemaining, int keepFoodDays,
-            int keepGrainsMax, int keepConsumablesMax, bool junkCattle)
+            int keepGrainsMax, int keepConsumablesMax, bool junkCattle, bool hardwoodTargetActive = false,
+            int bufferPercent = 0)
         {
+            HardwoodTargetActive = hardwoodTargetActive;
+            BufferPercent = bufferPercent;
             SellUpToTier = sellUpToTier;
             KeepPlayerCraftedWeapons = keepPlayerCraftedWeapons;
             CollectSmeltFodder = collectSmeltFodder;
@@ -214,9 +223,12 @@ namespace AutoTrader.Trading
                 }
             }
 
-            if (item.IsHardwood && s.CollectSmeltFodder && s.HardwoodCount < s.HardwoodTarget)
+            // Buying stops at the target, so keeping up to target + band leaves a dead zone where
+            // neither side trades. Either supply route counts, not only the smelt-fodder one.
+            if (item.IsHardwood && s.HardwoodTargetActive
+                && s.HardwoodCount < s.HardwoodTarget + TradeBuffer.Band(s.HardwoodTarget, s.BufferPercent))
             {
-                return new SellDecision(SellVerdict.Keep, "hardwood still below the target");
+                return new SellDecision(SellVerdict.Keep, "hardwood still below the target plus buffer");
             }
 
             return new SellDecision(SellVerdict.CheckPrice, "no rule applies");

@@ -200,6 +200,7 @@
     <Compile Include="Trading\StackKey.cs" />
     <Compile Include="Trading\LossFloor.cs" />
     <Compile Include="Trading\SellRules.cs" />
+    <Compile Include="Trading\TradeBuffer.cs" />
     <Compile Include="Warehouse\ConsignmentPlanner.cs" />
     <Compile Include="Warehouse\WarehouseBehavior.cs" />
     <Compile Include="SpeedTrading\PartySnapshot.cs" />

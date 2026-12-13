@@ -172,20 +172,20 @@ touch the same files three times.
 
 ## Akzeptanzkriterien
 
-- [ ] AC1 Livestock, buffer 10 %, 50 members, 10 pack animals, 0 livestock, `BuyLivestock` on: one
+- [x] AC1 (unit tests; in-game scenario `autotrader.budget-damping` compiled, not run) Livestock, buffer 10 %, 50 members, 10 pack animals, 0 livestock, `BuyLivestock` on: one
       run buys at most 35 livestock; the next run with the same party sells none.
-- [ ] AC2 Buying livestock never raises `pack + livestock + kept spare mounts` above
+- [x] AC2 Buying livestock never raises `pack + livestock + kept spare mounts` above
       `members - band`.
-- [ ] AC3 Mounts, buffer 10 %, 60 members, 10 pack animals, 40 foot soldiers: with 42 ridable
+- [x] AC3 Mounts, buffer 10 %, 60 members, 10 pack animals, 40 foot soldiers: with 42 ridable
       mounts none is sold; with 45 exactly one is sold. Buying still fills up to the foot-soldier
       count.
-- [ ] AC4 A kept spare mount never makes `pack + livestock + kept spares` exceed the party size.
-- [ ] AC5 Hardwood, `SellSmithing` on, supply "buy directly", target 150, buffer 10 %: 160 are
+- [x] AC4 A kept spare mount never makes `pack + livestock + kept spares` exceed the party size.
+- [x] AC5 Hardwood, `SellSmithing` on, supply "buy directly", target 150, buffer 10 %: 160 are
       kept; with 170 the stock is sold down to no less than 164; buying happens only below 150.
-- [ ] AC6 Buffer 0: mounts behave exactly as today; hardwood is kept below the target on either
+- [x] AC6 Buffer 0: mounts behave exactly as today; hardwood is kept below the target on either
       route; livestock is bought up to `members - pack - livestock`.
-- [ ] AC7 Pack animals and food behave exactly as today.
-- [ ] AC8 Nothing is stored in the savegame; every band is derived from the run's snapshot; all
+- [x] AC7 Pack animals and food behave exactly as today.
+- [x] AC8 Nothing is stored in the savegame; every band is derived from the run's snapshot; all
       existing unit tests stay green.
 
 ## Umsetzungs-Schritte (TODOs)
@@ -276,11 +276,11 @@ improvement C ("damping of the budgets").
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
-- Welle 1: [ ] #1 [ ] #2
-- Welle 2: [ ] #3 [ ] #4
-- Welle 3: [ ] #5
-- Welle 4: [ ] #6
-- Welle 5: [ ] #7
+- Welle 1: [x] #1 [x] #2
+- Welle 2: [x] #3 [x] #4
+- Welle 3: [x] #5
+- Welle 4: [x] #6 (compiled only, not run in game)
+- Welle 5: [ ] #7 (build and unit tests done; rig run and suite AT entry open)
 - AC: see above
 - Notes:
   - Found during the analysis (not in scope): smelt-fodder weapons may be bought without limit.

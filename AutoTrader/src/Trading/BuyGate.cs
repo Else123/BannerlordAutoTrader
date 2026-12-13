@@ -18,7 +18,8 @@ namespace AutoTrader.Trading
     {
         None,
         RegularMount,
-        PackAnimal
+        PackAnimal,
+        Livestock
     }
 
     public readonly struct BuyDecision

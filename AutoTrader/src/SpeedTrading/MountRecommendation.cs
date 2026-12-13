@@ -28,12 +28,16 @@ namespace AutoTrader.SpeedTrading
         /// <summary>Livestock (cattle/sheep) to sell as herd surplus (>= 0).</summary>
         public readonly int SellLivestock;
 
+        /// <summary>Livestock (cattle/sheep) to buy up to the herd room below the buffer (>= 0).</summary>
+        public readonly int BuyLivestock;
+
         /// <summary>Human-readable rationale (for log/debug).</summary>
         public readonly string Reason;
 
         public MountRecommendation(int buyRegular, int buyPack, int sellRegular, int sellWar, int sellNoble,
-            int sellPack, int sellLivestock, string reason)
+            int sellPack, int sellLivestock, string reason, int buyLivestock = 0)
         {
+            BuyLivestock = buyLivestock;
             BuyRegular = buyRegular;
             BuyPack = buyPack;
             SellRegular = sellRegular;
@@ -45,7 +49,7 @@ namespace AutoTrader.SpeedTrading
         }
 
         public bool HasAction => BuyRegular > 0 || BuyPack > 0 || SellRegular > 0 || SellWar > 0
-            || SellNoble > 0 || SellPack > 0 || SellLivestock > 0;
+            || SellNoble > 0 || SellPack > 0 || SellLivestock > 0 || BuyLivestock > 0;
 
         /// <summary>
         /// Applies the mount-management mode. Only the ridable mounts are traded for party speed,
@@ -61,7 +65,7 @@ namespace AutoTrader.SpeedTrading
             {
                 return this;
             }
-            return new MountRecommendation(0, BuyPack, 0, 0, 0, SellPack, SellLivestock, Reason);
+            return new MountRecommendation(0, BuyPack, 0, 0, 0, SellPack, SellLivestock, Reason, BuyLivestock);
         }
     }
 }

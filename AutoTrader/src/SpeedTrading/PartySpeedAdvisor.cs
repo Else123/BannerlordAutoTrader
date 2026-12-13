@@ -1,4 +1,5 @@
 using System;
+using AutoTrader.Trading;
 
 namespace AutoTrader.SpeedTrading
 {
@@ -13,8 +14,8 @@ namespace AutoTrader.SpeedTrading
     ///  - The herd is pack animals + livestock + spare mounts beyond the foot-soldier count. The
     ///    herding penalty is 0 while herd &lt;= men and only starts above the party size.
     ///  - So a mount beyond the foot-soldier count costs no speed while the herd stays within the
-    ///    party size. The sell side here sheds it anyway (simple rule, one number), which can
-    ///    sell mounts that cost nothing. The buy side is exact.
+    ///    party size. The sell side keeps a buffer band of such mounts (TradeBuffer) while they
+    ///    fit in the herd room, and sheds the rest. The buy side is exact.
     ///  - Pack animals and livestock add to the herd independently; selling mounts cannot
     ///    offset that, so they are out of scope here.
     /// Land only: with War Sails at sea there is no mounted-footmen or herd term, and mounts are
@@ -33,11 +34,15 @@ namespace AutoTrader.SpeedTrading
         private readonly bool _manageLivestockHerd;
         private readonly int _livestockReserve;
         private readonly int _cargoUtilizationPercent;
+        private readonly bool _buyLivestock;
+        private readonly int _bufferPercent;
 
         public PartySpeedAdvisor(bool allowNobleSell = false, bool managePackHerd = false,
             bool manageLivestockHerd = false, int livestockReserve = 0,
-            int cargoUtilizationPercent = 100)
+            int cargoUtilizationPercent = 100, bool buyLivestock = false, int bufferPercent = 0)
         {
+            _buyLivestock = buyLivestock;
+            _bufferPercent = bufferPercent;
             _allowNobleSell = allowNobleSell;
             _managePackHerd = managePackHerd;
             _manageLivestockHerd = manageLivestockHerd;
@@ -97,10 +102,14 @@ namespace AutoTrader.SpeedTrading
             float spareCapacity = p.InventoryCapacity - p.InventoryWeight;
 
             // Sell mounts beyond the foot-soldier count: regular first, then war above its upgrade
-            // reserve, and noble last and only if explicitly allowed. Surplus mounts are sold even
-            // while the herd is within the party size, where vanilla would charge no speed for
-            // them (decision D1 a, SPEC-MOUNT-LOGIC-DOCS: one simple rule, one number).
-            int surplus = Math.Max(0, ridable - target);
+            // reserve, and noble last and only if explicitly allowed. A band of spare mounts stays
+            // (SPEC-BUDGET-DAMPING) as long as it fits in the herd room below the party size, where
+            // vanilla charges no speed for it; that band keeps small party changes from selling
+            // and rebuying horses. Buying still fills up to the foot-soldier count.
+            int herdRoom = Math.Max(0, p.MemberCount - p.PackAnimals - p.Livestock);
+            int keepSpare = Math.Min(TradeBuffer.Band(target, _bufferPercent), herdRoom);
+            int surplus = Math.Max(0, ridable - target - keepSpare);
+            int keptSpare = Math.Min(keepSpare, Math.Max(0, ridable - target));
             int sellRegular = Math.Min(p.RegularMounts, surplus);
             int rest = surplus - sellRegular;
 
@@ -136,10 +145,19 @@ namespace AutoTrader.SpeedTrading
 
             int buyPack = PackAnimalsToBuy(in p);
 
-            string reason;
-            if (buyRegular > 0 || buyPack > 0)
+            // Livestock is bought only to below the party size by the buffer, so the sell side
+            // (herd above the party size) never undoes the purchase. Kept spare mounts count as herd.
+            int buyLivestock = 0;
+            if (_buyLivestock)
             {
-                reason = $"Buy reg={buyRegular} pack={buyPack} (ridable {ridable}/{target} foot soldiers; " +
+                int herdTarget = p.MemberCount - TradeBuffer.Band(p.MemberCount, _bufferPercent);
+                buyLivestock = Math.Max(0, herdTarget - p.PackAnimals - p.Livestock - keptSpare);
+            }
+
+            string reason;
+            if (buyRegular > 0 || buyPack > 0 || buyLivestock > 0)
+            {
+                reason = $"Buy reg={buyRegular} pack={buyPack} livestock={buyLivestock} (ridable {ridable}/{target} foot soldiers; " +
                     $"cargo {p.InventoryWeight:0}/{p.InventoryCapacity:0}, pack {p.PackAnimals} of max {Math.Max(0, p.MemberCount - p.Livestock)}).";
             }
             else if (sellRegular + sellWar + sellNoble + sellPack + sellLivestock > 0)
@@ -160,7 +178,7 @@ namespace AutoTrader.SpeedTrading
                 reason = "Animals already balanced for speed, upgrades and capacity.";
             }
 
-            return new MountRecommendation(buyRegular, buyPack, sellRegular, sellWar, sellNoble, sellPack, sellLivestock, reason);
+            return new MountRecommendation(buyRegular, buyPack, sellRegular, sellWar, sellNoble, sellPack, sellLivestock, reason, buyLivestock);
         }
     }
 }

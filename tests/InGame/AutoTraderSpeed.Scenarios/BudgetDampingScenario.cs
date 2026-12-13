@@ -1,0 +1,260 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AutoTrader;
+using AutoTrader.Trading;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Roster;
+using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.Core;
+using TaleWorlds.ObjectSystem;
+using TestRig.Harness.Fixtures;
+using TestRig.Harness.Logic;
+
+namespace AutoTraderSpeed.Scenarios
+{
+    /// <summary>
+    /// autotrader.budget-damping (SPEC-BUDGET-DAMPING, AC1): two AutoTrader runs in one visit to a town
+    /// whose market lists livestock. The party starts with no livestock and 10 pack animals, buying
+    /// livestock is on with the "manage herd" policy and a 10 % buy-back buffer. Run 1 may buy livestock only
+    /// up to members - band - pack animals; run 2, with the same party, must not sell any of it (the old
+    /// rules bought up to the party size and sold the excess again). MCM values, gold, party items and the
+    /// town's gold, market and stash are restored at the end; the campaign is never saved.
+    /// </summary>
+    public sealed class BudgetDampingScenario : IScenario
+    {
+        private const int PlayerGold = 50000;
+        private const int PackAnimalCount = 10;
+        private const int BufferPercent = 10;
+        private const int FixedThresholdsIndex = 1;
+        private const int ManageHerdIndex = 1;
+
+        // Highest buy threshold of the MCM range (0..200) and lowest sell threshold: the price gates stay open.
+        private const int BuyThreshold = 200;
+        private const int SellThreshold = 0;
+
+        // Longer than AutoTrader's 15-tick inventory display refresh: closing earlier breaks Gauntlet.
+        private const int ScreenTicks = 30;
+        private const int SettleTicks = 30;
+        private const double OpenTimeoutSeconds = 10;
+
+        private const string CrashLogMarker = "Something terrible happened";
+
+        public string Id => "autotrader.budget-damping";
+
+        public IEnumerable<ScenarioStep> Run(IScenarioContext ctx)
+        {
+            AutoTraderMcmSettings settings = AutoTraderMcmSettings.Instance;
+            ctx.Check("setup.mcm", settings != null, "AutoTraderMcmSettings.Instance != null", settings != null ? "ok" : "null");
+            if (settings == null)
+            {
+                yield break;
+            }
+
+            TradeBehavior trade = Campaign.Current.GetCampaignBehavior<TradeBehavior>();
+            ctx.Check("setup.trade-behavior", trade != null, "TradeBehavior registered", trade != null ? "ok" : "null");
+            if (trade == null)
+            {
+                yield break;
+            }
+
+            ItemObject packAnimal = MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                .FirstOrDefault(i => i.HorseComponent != null && i.HorseComponent.IsPackAnimal);
+            ctx.Check("setup.pack-animal-item", packAnimal != null, "a pack animal item exists",
+                packAnimal != null ? packAnimal.StringId : "none");
+            if (packAnimal == null)
+            {
+                yield break;
+            }
+
+            // Foreign and at peace, and its market must list livestock for the party to buy.
+            Settlement town = TownFixture.FindTown(s => s.OwnerClan != Clan.PlayerClan && TownFixture.IsAtPeaceWithPlayer(s)
+                && s.ItemRoster.NumberOfLivestockAnimals > 0);
+            if (town == null)
+            {
+                throw new InvalidOperationException("no foreign town at peace with the player that lists livestock");
+            }
+
+            ctx.Log("trade town " + town.StringId + " (livestock on offer " + town.ItemRoster.NumberOfLivestockAnimals + ")");
+            ctx.Log("mod log " + ModLogFile.Path);
+
+            TradeStateBackup backup = TradeStateBackup.Capture(town);
+
+            int originalPricing = settings.PricingMode.SelectedIndex;
+            int originalBuy = settings.BuyThreshold;
+            int originalSell = settings.SellThreshold;
+            bool originalBuyLivestock = settings.BuyLivestock;
+            int originalPolicy = settings.LivestockPolicy.SelectedIndex;
+            int originalBuffer = settings.TradeBufferPercent;
+            bool originalDebug = settings.DebugMode;
+            try
+            {
+                settings.PricingMode.SelectedIndex = FixedThresholdsIndex;
+                settings.BuyThreshold = BuyThreshold;
+                settings.SellThreshold = SellThreshold;
+                settings.BuyLivestock = true;
+                settings.LivestockPolicy.SelectedIndex = ManageHerdIndex;
+                settings.TradeBufferPercent = BufferPercent;
+                settings.DebugMode = true;
+                AutoTraderMcmSettings.Apply();
+
+                Hero.MainHero.ChangeHeroGold(PlayerGold - Hero.MainHero.Gold);
+                SetAnimals(packAnimal);
+
+                int members = MobileParty.MainParty.Party.NumberOfAllMembers;
+                int band = TradeBuffer.Band(members, BufferPercent);
+                int pack = CountPackAnimals();
+                int cap = members - band - pack;
+                ctx.Log("members " + members + ", band " + band + ", pack animals " + pack + " -> livestock cap " + cap);
+                ctx.Check("setup.room-for-livestock", cap >= 1, "members - band - pack >= 1", "cap " + cap);
+                if (cap < 1)
+                {
+                    yield break;
+                }
+
+                foreach (ScenarioStep step in TownFixture.EnterTown(town))
+                {
+                    yield return step;
+                }
+
+                var run1 = new RunResult();
+                foreach (ScenarioStep step in RunTrade(ctx, trade, "run1", run1))
+                {
+                    yield return step;
+                }
+
+                if (!run1.Completed)
+                {
+                    yield break;
+                }
+
+                int livestock1 = MobileParty.MainParty.ItemRoster.NumberOfLivestockAnimals;
+                ctx.Check("run1.bought-livestock", livestock1 > 0, "livestock bought", "livestock " + livestock1);
+                ctx.Check("run1.within-cap", livestock1 <= cap, "livestock <= members - band - pack = " + cap,
+                    "livestock " + livestock1);
+
+                var run2 = new RunResult();
+                foreach (ScenarioStep step in RunTrade(ctx, trade, "run2", run2))
+                {
+                    yield return step;
+                }
+
+                if (!run2.Completed)
+                {
+                    yield break;
+                }
+
+                int livestock2 = MobileParty.MainParty.ItemRoster.NumberOfLivestockAnimals;
+                ctx.Check("run2.no-livestock-sold", livestock2 >= livestock1, "livestock not lower than after run 1 (" + livestock1 + ")",
+                    "livestock " + livestock2);
+                ctx.Check("run2.within-cap", livestock2 <= cap, "livestock <= " + cap, "livestock " + livestock2);
+
+                foreach (ScenarioStep step in TownFixture.LeaveTown())
+                {
+                    yield return step;
+                }
+            }
+            finally
+            {
+                settings.PricingMode.SelectedIndex = originalPricing;
+                settings.BuyThreshold = originalBuy;
+                settings.SellThreshold = originalSell;
+                settings.BuyLivestock = originalBuyLivestock;
+                settings.LivestockPolicy.SelectedIndex = originalPolicy;
+                settings.TradeBufferPercent = originalBuffer;
+                settings.DebugMode = originalDebug;
+                AutoTraderMcmSettings.Apply();
+
+                // Cancel an open screen first: Cancel resets the rosters to its own backup.
+                TownFixture.LeaveTownNow();
+                ctx.Log(backup.Restore());
+            }
+        }
+
+        // Removes all livestock and pack animals from the party, then adds PackAnimalCount pack animals.
+        private static void SetAnimals(ItemObject packAnimal)
+        {
+            ItemRoster roster = MobileParty.MainParty.ItemRoster;
+            var remove = new List<ItemRosterElement>();
+            foreach (ItemRosterElement element in roster)
+            {
+                ItemObject item = element.EquipmentElement.Item;
+                if (item != null && (item.IsAnimal || (item.HorseComponent != null && item.HorseComponent.IsPackAnimal)))
+                {
+                    remove.Add(element);
+                }
+            }
+
+            foreach (ItemRosterElement element in remove)
+            {
+                roster.AddToCounts(element.EquipmentElement, -element.Amount);
+            }
+
+            roster.AddToCounts(packAnimal, PackAnimalCount);
+        }
+
+        private static int CountPackAnimals()
+        {
+            int count = 0;
+            foreach (ItemRosterElement element in MobileParty.MainParty.ItemRoster)
+            {
+                ItemObject item = element.EquipmentElement.Item;
+                if (item != null && item.HorseComponent != null && item.HorseComponent.IsPackAnimal)
+                {
+                    count += element.Amount;
+                }
+            }
+
+            return count;
+        }
+
+        private static bool HasCrashSince(long logOffset)
+        {
+            return ModLogFile.ReadSince(logOffset).IndexOf(CrashLogMarker, StringComparison.Ordinal) >= 0;
+        }
+
+        private sealed class RunResult
+        {
+            public bool Completed;
+        }
+
+        // One AutoTrader run through TradeBehavior directly (AT-1 covers the menu wiring), closed with Done.
+        private static IEnumerable<ScenarioStep> RunTrade(IScenarioContext ctx, TradeBehavior trade, string phase, RunResult result)
+        {
+            long logOffset = ModLogFile.Length();
+            trade.AutoTradeGoodsConsequence(null);
+
+            // A crash in PerformAutoTrade means the screen never opens; stop waiting as soon as it is logged.
+            yield return ScenarioStep.Until(() => ScreenFixture.IsInventoryOpen || HasCrashSince(logOffset), OpenTimeoutSeconds,
+                phase + ": inventory screen open or '" + CrashLogMarker + "' logged");
+
+            bool crashed = HasCrashSince(logOffset);
+            ctx.Check(phase + ".no-crash", !crashed, "no '" + CrashLogMarker + "'", crashed ? "found" : "none");
+            bool opened = ScreenFixture.IsInventoryOpen;
+            ctx.Check(phase + ".screen-opened", opened, "inventory state active", opened ? "open" : "not open");
+            if (!opened)
+            {
+                yield break;
+            }
+
+            yield return ScenarioStep.Ticks(ScreenTicks);
+
+            foreach (ScenarioStep step in ScreenFixture.CloseInventory(false))
+            {
+                yield return step;
+            }
+
+            bool closed = !ScreenFixture.IsInventoryOpen;
+            ctx.Check(phase + ".screen-closed", closed, "no inventory state", closed ? "closed" : "still open");
+            if (!closed)
+            {
+                yield break;
+            }
+
+            // Let the town menu come back before the next run opens a screen again.
+            yield return ScenarioStep.Ticks(SettleTicks);
+            result.Completed = true;
+        }
+    }
+}

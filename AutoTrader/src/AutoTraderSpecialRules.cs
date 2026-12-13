@@ -22,11 +22,6 @@ namespace AutoTrader
             return AutoTraderConfig.BuyLivestockValue && logicConnector.IsLivestock();
         }
 
-        public static bool CheckBuyCattleRule(ILogicConnector logicConnector)
-        {
-            return logicConnector.GetNumPartyMembers() >= logicConnector.GetNumLivestockAnimals();
-        }
-
         // Hardwood stock, governed by one target (SmeltHardwoodTargetValue) for both supply routes.
 
         /// <summary>

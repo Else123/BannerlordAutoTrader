@@ -27,9 +27,10 @@ What follows for the two directions:
 
 - **Buying is exact.** A mount for a foot soldier never counts toward the herd and adds
   `0.15 / men` of speed, so buying up to the foot-soldier count is right.
-- **Selling is deliberately more aggressive than the speed model.** A mount beyond the foot-soldier
-  count is herd, but herd costs nothing while `pack + livestock + excess mounts <= men`. The advisor
-  sheds those mounts anyway (one rule, one number).
+- **Selling is more aggressive than the speed model, softened by a buffer.** A mount beyond the
+  foot-soldier count is herd, but herd costs nothing while `pack + livestock + excess mounts <= men`.
+  The advisor keeps a band of `ceil(foot soldiers * buffer / 100)` such spares, never more than fit in
+  that room, and sheds the rest (see "Buy-back buffer" below). With the buffer at 0 it sheds all.
 - **Pack animals and livestock** cause the herd penalty independently, once the herd exceeds the
   party size. Selling mounts cannot offset that.
 - Capacity matters both ways: a pack animal carries 100, a spare mount 20.
@@ -38,14 +39,16 @@ What follows for the two directions:
 
 1. **Selling for no speed gain.** 100 men, 70 on foot, 10 pack animals, 10 livestock, 90 spare
    regular horses. Vanilla: `mounted = 70`, bonus `0.15 * 70 / 100 = +0.105`, `herd = 20 + (90 - 70)
-   = 40 < 100`, herding `0`. The advisor sells 20 horses: speed unchanged, `-400` capacity
-   (20 x 20), plus the merchant spread.
+   = 40 < 100`, herding `0`. With the buffer at 0 the advisor sells 20 horses: speed unchanged,
+   `-400` capacity (20 x 20), plus the merchant spread. With the default 10 % buffer the band is
+   `ceil(70 * 10 / 100) = 7`, so it sells 13 and keeps 7 (`pack + livestock + 7 = 27 <= 100`).
 2. **Selling is right.** 100 men, 70 on foot, 60 pack animals, 50 livestock, 90 horses.
    `herd = 110 + 20 = 130`, herding `-0.3 * 30 / 100 = -0.09`. After selling 20: `herd = 110`,
    `-0.03`. Gain `+0.06` of base speed.
 
-Both are pinned by `PartySpeedAdvisorTests` (`Recommend_SparesWithinHerdLimit_AreStillSold_Documented`,
-`Recommend_SparesAboveHerdLimit_AreSold`).
+Both are pinned by `PartySpeedAdvisorTests` (`BufferZero_MountsMatchOldBehaviour`,
+`BufferTen_KeepsSomeSparesOfTheDocumentedExample`, `Recommend_SparesAboveHerdLimit_AreSold`). In
+example 2 the herd already fills the party, so the buffer keeps nothing and the 20 horses still go.
 
 ### War Sails (at sea)
 
@@ -60,11 +63,11 @@ not look at ships; the setting does not change its behaviour at sea.
 
 | Category | Buy | Sell |
 |----------|-----|------|
-| Regular riding | up to the foot-soldier count | surplus above it |
+| Regular riding | up to the foot-soldier count | surplus above it plus the buffer band |
 | War mounts | not for speed | only above the pending-upgrade reserve |
 | Noble mounts | not for speed | only above the reserve, and only if explicitly allowed |
 | Pack animals | only when the cargo does not fit, capped by herd headroom | herd surplus, but never into overburden |
-| Livestock | manual toggle | herd surplus first (carries nothing), keeping a food reserve |
+| Livestock | with "Buy livestock": up to `members - buffer band - pack - kept spare mounts` | herd surplus first (carries nothing), keeping a food reserve |
 
 Upgrade demand comes from `CharacterObject.UpgradeRequiresItemFromCategory`; categories
 from `DefaultItemCategories` (`horse`, `war_horse`, `noble_horse`, `sumpter_horse`) plus
@@ -77,9 +80,9 @@ whose category is just `horse`.
 - **Ridable surplus is never capacity-guarded.** It adds only 20 capacity and contributes to
   the herd (a penalty once the herd exceeds the party size), and guarding it deadlocked an
   overburdened party into never recovering. Pack animals, the actual carriers, are guarded.
-- **Surplus mounts are sold even below the herd limit** (example 1). Keeping them while the herd
-  stays within the party size would need pack-animal buying to share that headroom; that is a
-  separate change, not done here.
+- **Surplus mounts beyond the buffer band are sold even below the herd limit** (example 1). The
+  band keeps only as many spares as fit in the herd room (`members - pack - livestock`), so a
+  kept spare never pushes the herd over the party size.
 - **Pack buying is need-based**, not "buy whenever affordable". The inherited rule compared
   the party size against the *livestock* count and so bought hundreds of mules.
 - When the herd is too big but the cargo needs its carriers, the log says exactly that
@@ -95,8 +98,18 @@ whose category is just `horse`.
 - Settings live in MCM under "5. Animals"; `AutoTraderConfig` is the internal effective
   configuration the logic reads.
 
-## Open
+## Buy-back buffer (SPEC-BUDGET-DAMPING)
 
-- Optional hysteresis (a deadband around the target) to avoid buying and re-selling around
-  the optimum, which costs the merchant spread. Not built - the churn seen so far came
-  from real party changes, not from the logic oscillating.
+One stateless percentage (MCM "Buy-back buffer (%)", default 10, `TradeBuffer.Band`) turns the
+targets that used to meet at one number into a band computed from each run's snapshot; nothing is
+saved. It applies to three budgets:
+
+- **Livestock:** bought only to `members - band(members) - pack - livestock - kept spares`, sold
+  only above `members`. The old buy rule stopped at `members + 1` and ignored pack animals, so the
+  herd sell side sold the excess again every run.
+- **Spare riding mounts:** `keepSpare = min(band(foot soldiers), members - pack - livestock)` stay
+  unsold; buying still fills up to the foot-soldier count.
+- **Hardwood** (`SellGate`): kept below `target + band(target)` on either supply route; buying stops
+  at the target.
+
+Pack animals and food do not oscillate (disjoint buy and sell conditions) and have no band.

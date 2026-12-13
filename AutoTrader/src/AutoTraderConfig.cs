@@ -28,6 +28,8 @@
         public static int KeepConsumablesMaxValue { get; set; } = 20;
         public static int UseInventorySpaceValue { get; set; } = 90;
         public static bool UseMaxFleetCapacityValue { get; set; } = false;
+        // Buy-back buffer: percent band that keeps buy and sell targets from meeting at one number.
+        public static int TradeBufferPercentValue { get; set; } = 10;
         public static int KeepWagesValue { get; set; } = 3;
         public static int SearchRadiusValue { get; set; } = 300;
         // Loss floor: do not sell below the purchase price while a nearby town pays at least that

@@ -256,16 +256,16 @@ namespace SpeedTradingTests
         }
 
         [Fact]
-        public void Recommend_SparesWithinHerdLimit_AreStillSold_Documented()
+        public void BufferZero_MountsMatchOldBehaviour()
         {
-            var advisor = new PartySpeedAdvisor();
-            // Characterization of today's behaviour (SPEC-MOUNT-LOGIC-DOCS, decision D1 a).
+            var advisor = new PartySpeedAdvisor(bufferPercent: 0);
+            // Without a buffer the sell side is the old one-number rule (SPEC-MOUNT-LOGIC-DOCS D1 a,
+            // SPEC-BUDGET-DAMPING: the buffer defaults to 10 % in the mod, 0 restores this).
             // Vanilla v1.5.7, 100 men, 70 on foot, 10 pack, 10 livestock, 90 spare regular horses:
             //   mounted = min(70, 90) = 70, bonus = 0.15 * 70 / 100 = +0.105
             //   herd = 10 + 10 + (90 - 70) = 40 < 100 men -> herding modifier 0
             // Selling 20 horses therefore gains no speed (and costs 20 x 20 capacity plus the
-            // merchant spread), yet the advisor sells them. This test turns red if the sell side
-            // starts keeping free mounts; update it on purpose then.
+            // merchant spread); the buffer exists to keep some of them.
             var plan = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 90, pack: 10, livestock: 10));
             Assert.Equal(20, plan.SellRegular);
             Assert.Equal(0, plan.BuyRegular);
@@ -281,6 +281,123 @@ namespace SpeedTradingTests
             //   after selling 20: herd = 110 -> -0.3 * 10 / 100 = -0.03, a gain of +0.06 base speed.
             var plan = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 90, pack: 60, livestock: 50));
             Assert.Equal(20, plan.SellRegular);
+        }
+
+        // --- SPEC-BUDGET-DAMPING: one buffer percentage, no state ---------------------------
+
+        [Fact]
+        public void MountSurplusWithinBand_NotSold()
+        {
+            var advisor = new PartySpeedAdvisor(bufferPercent: 10);
+            // AC3: 60 members, 10 pack, 40 foot soldiers -> band 4. 42 ridable: nothing sold.
+            var plan = advisor.Recommend(Snapshot(members: 60, foot: 40, regular: 42, pack: 10));
+            Assert.Equal(0, plan.SellRegular);
+            Assert.Equal(0, plan.BuyRegular);
+        }
+
+        [Fact]
+        public void MountSurplusBeyondBand_SellsOnlyExcess()
+        {
+            var advisor = new PartySpeedAdvisor(bufferPercent: 10);
+            // 45 ridable, target 40 + band 4 -> exactly one sold.
+            var plan = advisor.Recommend(Snapshot(members: 60, foot: 40, regular: 45, pack: 10));
+            Assert.Equal(1, plan.SellRegular);
+        }
+
+        [Fact]
+        public void MountBuying_StillFillsUpToFootSoldiers()
+        {
+            var advisor = new PartySpeedAdvisor(bufferPercent: 10);
+            var plan = advisor.Recommend(Snapshot(members: 60, foot: 40, regular: 30, pack: 10));
+            Assert.Equal(10, plan.BuyRegular);
+            Assert.Equal(0, plan.SellRegular);
+        }
+
+        [Fact]
+        public void KeptSpareMounts_NeverExceedHerdRoom()
+        {
+            var advisor = new PartySpeedAdvisor(bufferPercent: 10);
+            // AC4: band(40) = 4, but pack 28 + livestock 30 leave room for only 2 of 60 members.
+            var plan = advisor.Recommend(Snapshot(members: 60, foot: 40, regular: 50, pack: 28, livestock: 30));
+            Assert.Equal(8, plan.SellRegular); // 50 - 40 - 2 kept
+        }
+
+        [Fact]
+        public void KeptSpareMounts_ZeroWhenTheHerdAlreadyFillsTheParty()
+        {
+            var advisor = new PartySpeedAdvisor(bufferPercent: 10);
+            // pack 60 + livestock 50 over 100 members: no room, so the old rule applies in full.
+            var plan = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 90, pack: 60, livestock: 50));
+            Assert.Equal(20, plan.SellRegular);
+        }
+
+        [Fact]
+        public void BufferTen_KeepsSomeSparesOfTheDocumentedExample()
+        {
+            var advisor = new PartySpeedAdvisor(bufferPercent: 10);
+            // The BufferZero example with a 10 % band: 7 of the 20 free spares stay (band of 70 foot).
+            var plan = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 90, pack: 10, livestock: 10));
+            Assert.Equal(13, plan.SellRegular);
+        }
+
+        [Fact]
+        public void LivestockBuy_StopsAtMembersMinusBandMinusPack()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            // AC1: 50 members, band 5, 10 pack animals, no livestock -> at most 35.
+            var plan = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10));
+            Assert.Equal(35, plan.BuyLivestock);
+            Assert.True(plan.HasAction);
+        }
+
+        [Fact]
+        public void LivestockBuy_CountsKeptSpareMounts()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            // AC2: 100 members, band 10, 10 pack, 70 foot (band 7) with 75 ridable -> 5 spares are
+            // kept and count toward the herd: 100 - 10 - 10 - 0 - 5 = 75.
+            var plan = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 75, pack: 10));
+            Assert.Equal(75, plan.BuyLivestock);
+            Assert.Equal(0, plan.SellRegular);
+        }
+
+        [Fact]
+        public void LivestockBuy_ZeroWhenOff()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: false, bufferPercent: 10);
+            var plan = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10));
+            Assert.Equal(0, plan.BuyLivestock);
+        }
+
+        [Fact]
+        public void LivestockBuy_BufferZero_FillsMembersMinusPackMinusLivestock()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 0);
+            // AC6: no band -> up to members - pack - livestock.
+            var plan = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10, livestock: 5));
+            Assert.Equal(35, plan.BuyLivestock);
+        }
+
+        [Fact]
+        public void TwoRunSimulation_NoLivestockSoldAfterBuying()
+        {
+            var advisor = new PartySpeedAdvisor(manageLivestockHerd: true, livestockReserve: 5,
+                buyLivestock: true, bufferPercent: 10);
+            var run1 = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10));
+            Assert.Equal(35, run1.BuyLivestock);
+
+            // Same party, the bought animals now in the roster.
+            var run2 = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10, livestock: run1.BuyLivestock));
+            Assert.Equal(0, run2.SellLivestock);
+            Assert.Equal(0, run2.BuyLivestock);
+        }
+
+        [Fact]
+        public void ForMountModeOff_KeepsLivestockBudget()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            var manual = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10)).ForMountMode(false);
+            Assert.Equal(35, manual.BuyLivestock);
         }
     }
 }

@@ -32,6 +32,7 @@ namespace AutoTrader
         private int _sellNobleBudget;
         private int _sellPackBudget;
         private int _sellLivestockBudget;
+        private int _buyLivestockBudget;
 
         // Budget class of the unit CanBuy/CanSell just approved. It is only spent once the game
         // accepted the transfer (ProcessTransaction); each Can* call overwrites it, so a
@@ -195,6 +196,7 @@ namespace AutoTrader
             _sellNobleBudget = 0;
             _sellPackBudget = 0;
             _sellLivestockBudget = 0;
+            _buyLivestockBudget = 0;
 
             int warReserve = AutoTraderConfig.ReserveUpgradeMountsValue ? _logicConnector.GetWarMountUpgradeReserve() : 0;
             int nobleReserve = AutoTraderConfig.ReserveUpgradeMountsValue ? _logicConnector.GetNobleMountUpgradeReserve() : 0;
@@ -222,7 +224,9 @@ namespace AutoTrader
                 AutoTraderConfig.ManagePackAnimalHerdValue && !AutoTraderConfig.ProtectPackAnimalsValue,
                 AutoTraderConfig.ManageLivestockHerdValue,
                 AutoTraderConfig.KeepLivestockReserveValue,
-                AutoTraderConfig.UseInventorySpaceValue);
+                AutoTraderConfig.UseInventorySpaceValue,
+                AutoTraderConfig.BuyLivestockValue,
+                AutoTraderConfig.TradeBufferPercentValue);
             MountRecommendation recommendation = advisor.Recommend(snapshot)
                 .ForMountMode(AutoTraderConfig.SpeedAwareMountsValue);
 
@@ -233,7 +237,9 @@ namespace AutoTrader
             _sellNobleBudget = recommendation.SellNoble;
             _sellPackBudget = recommendation.SellPack;
             _sellLivestockBudget = recommendation.SellLivestock;
-            AutoTraderHelpers.PrintDebugMessage(" - mount plan: " + recommendation.Reason);
+            _buyLivestockBudget = recommendation.BuyLivestock;
+            AutoTraderHelpers.PrintDebugMessage(" - mount plan: " + recommendation.Reason
+                + " [buyLivestock=" + _buyLivestockBudget + " buffer=" + AutoTraderConfig.TradeBufferPercentValue + "%]");
         }
 
         private void Sell()
@@ -742,11 +748,19 @@ namespace AutoTrader
             }
 
             // Specials rules after price check
-            // Check if we have enough cattle
+            // Check if we have enough cattle: bought only against the per-run livestock budget
+            // (herd room below the party size minus the buffer), so the herd sell side never undoes it.
             if (AutoTraderSpecialRules.CheckBuyCattleCondition(_logicConnector))
             {
-                if (AutoTraderSpecialRules.CheckBuyCattleRule(_logicConnector))
-                    return CheckBasicBuyRequirements(amount, buyoutPrice);
+                if (_buyLivestockBudget > 0)
+                {
+                    if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+                    {
+                        return false;
+                    }
+                    _pendingBuyBudget = BuyBudget.Livestock;
+                    return true;
+                }
                 else
                 {
                     AutoTraderHelpers.PrintDebugMessage("- do not buy because we need no more cattle");
@@ -817,6 +831,10 @@ namespace AutoTrader
             {
                 _buyPackBudget--;
             }
+            else if (budget == BuyBudget.Livestock)
+            {
+                _buyLivestockBudget--;
+            }
         }
 
         private SellSettings BuildSellSettings()
@@ -835,7 +853,9 @@ namespace AutoTrader
                 AutoTraderConfig.KeepFoodDaysValue,
                 AutoTraderConfig.KeepGrainsMaxValue,
                 AutoTraderConfig.KeepConsumablesMaxValue,
-                AutoTraderConfig.JunkCattleValue);
+                AutoTraderConfig.JunkCattleValue,
+                AutoTraderConfig.ResupplyHardwoodValue || AutoTraderConfig.BuySmeltablesForHardwoodValue,
+                AutoTraderConfig.TradeBufferPercentValue);
         }
 
         /// <summary>

@@ -128,6 +128,12 @@ namespace AutoTrader
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public Dropdown<string> CargoBasis { get; set; } = Choice(CargoBases, 0);
 
+        [SettingPropertyInteger("Buy-back buffer (%)", 0, 50, "0", Order = 4, RequireRestart = false,
+            HintText = "Stops buying a good back right after selling it. Keeps this share of slack for livestock, " +
+                "spare riding mounts and hardwood, so small party changes do not trade the same goods back and forth. 0 = off.")]
+        [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
+        public int TradeBufferPercent { get; set; } = 10;
+
         // --- 3. Goods & Equipment -------------------------------------------
 
         [SettingPropertyBool("Buy trade goods", Order = 0, RequireRestart = false)]
@@ -343,6 +349,7 @@ namespace AutoTrader
             AutoTraderConfig.UseInventorySpaceValue = s.MaxTotalCapacity;
             AutoTraderConfig.MaxCapacityValue = s.MaxSharePerGood;
             AutoTraderConfig.UseMaxFleetCapacityValue = s.CargoBasis.SelectedIndex == 1;
+            AutoTraderConfig.TradeBufferPercentValue = s.TradeBufferPercent;
 
             // Goods and equipment.
             AutoTraderConfig.BuyGoodsValue = s.BuyGoods;

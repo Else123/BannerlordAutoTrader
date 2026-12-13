@@ -9,11 +9,17 @@ namespace SpeedTradingTests
             bool collectFodder = false, int hardwoodCount = 0, int hardwoodTarget = 0, int hardwoodUnitValue = 10,
             bool speedAware = true, bool protectPack = false, int keepMountsAbove = 2000,
             int foodDays = 30, int keepFoodDays = 14, int keepGrainsMax = 100, int keepConsumablesMax = 20,
-            bool junkCattle = false)
+            bool junkCattle = false, bool hardwoodActive = false, int bufferPercent = 0)
         {
             return new SellSettings(sellUpToTier, keepCrafted, collectFodder, hardwoodCount, hardwoodTarget,
                 hardwoodUnitValue, speedAware, protectPack, keepMountsAbove, foodDays, keepFoodDays,
-                keepGrainsMax, keepConsumablesMax, junkCattle);
+                keepGrainsMax, keepConsumablesMax, junkCattle, hardwoodActive, bufferPercent);
+        }
+
+        private static ItemView Hardwood()
+        {
+            return new ItemView(10, 1, 1, false, false, false, 0, true,
+                false, false, false, false, false, false, false);
         }
 
         private static SellBudgets Budgets(int regular = 0, int war = 0, int noble = 0, int pack = 0, int livestock = 0)
@@ -191,6 +197,44 @@ namespace SpeedTradingTests
             var goods = new ItemView(50, 10, 1, false, false, false, 0, false,
                 false, false, false, false, false, false, false);
             Assert.Equal(SellVerdict.CheckPrice, SellGate.Evaluate(goods, Settings(), Budgets()).Verdict);
+        }
+
+        // --- hardwood keep band (SPEC-BUDGET-DAMPING) ------------------------------
+
+        [Fact]
+        public void Hardwood_KeptBelowTargetPlusBand_DirectRouteOnly()
+        {
+            // AC5: the smelt-fodder route is off (collectFodder false), only the direct route is on.
+            var s = Settings(collectFodder: false, hardwoodActive: true, hardwoodCount: 160,
+                hardwoodTarget: 150, bufferPercent: 10);
+            Assert.Equal(SellVerdict.Keep, SellGate.Evaluate(Hardwood(), s, Budgets()).Verdict);
+
+            // 164 is still kept, so a stock of 170 is sold down to 164 and no further.
+            var edge = Settings(hardwoodActive: true, hardwoodCount: 164, hardwoodTarget: 150, bufferPercent: 10);
+            Assert.Equal(SellVerdict.Keep, SellGate.Evaluate(Hardwood(), edge, Budgets()).Verdict);
+        }
+
+        [Fact]
+        public void Hardwood_SoldAboveTargetPlusBand()
+        {
+            var s = Settings(hardwoodActive: true, hardwoodCount: 165, hardwoodTarget: 150, bufferPercent: 10);
+            Assert.Equal(SellVerdict.CheckPrice, SellGate.Evaluate(Hardwood(), s, Budgets()).Verdict);
+        }
+
+        [Fact]
+        public void Hardwood_BufferZero_KeptBelowTargetOnly()
+        {
+            var below = Settings(hardwoodActive: true, hardwoodCount: 149, hardwoodTarget: 150);
+            Assert.Equal(SellVerdict.Keep, SellGate.Evaluate(Hardwood(), below, Budgets()).Verdict);
+            var at = Settings(hardwoodActive: true, hardwoodCount: 150, hardwoodTarget: 150);
+            Assert.Equal(SellVerdict.CheckPrice, SellGate.Evaluate(Hardwood(), at, Budgets()).Verdict);
+        }
+
+        [Fact]
+        public void Hardwood_NotKept_WhenNoRouteActive()
+        {
+            var s = Settings(hardwoodActive: false, hardwoodCount: 0, hardwoodTarget: 150, bufferPercent: 10);
+            Assert.Equal(SellVerdict.CheckPrice, SellGate.Evaluate(Hardwood(), s, Budgets()).Verdict);
         }
     }
 }

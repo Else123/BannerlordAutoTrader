@@ -32,6 +32,7 @@
     <Compile Include="..\..\AutoTrader\src\Trading\StackKey.cs" Link="Trading\StackKey.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\LossFloor.cs" Link="Trading\LossFloor.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\SellRules.cs" Link="Trading\SellRules.cs" />
+    <Compile Include="..\..\AutoTrader\src\Trading\TradeBuffer.cs" Link="Trading\TradeBuffer.cs" />
     <Compile Include="..\..\AutoTrader\src\Menu\MenuPlacement.cs" Link="Menu\MenuPlacement.cs" />
     <Compile Include="..\..\AutoTrader\src\Menu\MenuOptionAnchors.cs" Link="Menu\MenuOptionAnchors.cs" />
   </ItemGroup>
