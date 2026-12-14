@@ -212,6 +212,7 @@ calculation; the formula was only calibrated by comment against v1.4.7.
 - Welle 3: [x] #6
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped. No scenario in the suite covers AC8.
 - 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped.
+- 2026-12-14: rig suite AT job 20261214-053956-6f98 on ac16583 (after the review follow-ups a1bb79e and the fix ac16583): 10/10 scenarios, 238/238 checks; unit tests 231 passed, 2 skipped.
 - AC: see above
 - Notes:
   - Run before `SPEC-LOCALIZATION-DE.md`: both edit `AutoTraderMcmSettings.cs`; the new label is then

@@ -316,6 +316,7 @@ file is never loaded, and a German translation needs a key scheme and a test.
 - Welle 3: [~] #7 (test green, build green; manual German check open)
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped. The rig runs in English and cannot cover AC6.
 - 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped. `autotrader.localization-de` covers 11 sample keys in German and back in English (26 checks); the rest of AC6 stays a look at the screen.
+- 2026-12-14: rig suite AT job 20261214-053956-6f98 on ac16583 (after the review follow-ups a1bb79e and the fix ac16583): 10/10 scenarios, 238/238 checks; unit tests 231 passed, 2 skipped.
 - AC: AC1-5, AC7-AC9 done; AC6 open (German UI on screen, see the `Open:` line and Verification)
 - Notes:
   - `DE/language_data.xml` deliberately carries no `name` and no `text_processor` attribute: `LanguageData.Deserialize`

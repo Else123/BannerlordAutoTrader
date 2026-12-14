@@ -231,6 +231,7 @@ saved profiles; the game has no ship cargo roster, and MCM presets already cover
 - Welle 3: [ ] #5 (build, unit tests and rig suite `AT` done; AC6 look at the dropdown widget not done)
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
 - 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped.
+- 2026-12-14: rig suite AT job 20261214-053956-6f98 on ac16583 (after the review follow-ups a1bb79e and the fix ac16583): 10/10 scenarios, 238/238 checks; unit tests 231 passed, 2 skipped.
 - AC: AC1-AC5, AC7 done; AC6 open (see the `Open:` line)
 - Notes:
   - 2026-12-13 impl: flag change verified by decompile (`NavalDLCInventoryCapacityModel` and

@@ -302,6 +302,7 @@ Finding that led here (T-0577): Redux protects quest goods, our fork has no ques
 - Welle 5: [x] #7 (build, unit tests and in-game suite `AT` done)
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
 - 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped.
+- 2026-12-14: rig suite AT job 20261214-053956-6f98 on ac16583 (after the review follow-ups a1bb79e and the fix ac16583): 10/10 scenarios, 238/238 checks; unit tests 231 passed, 2 skipped.
 - AC: see above
 - Notes: Design credit - the reflection idea follows AutoTrader Redux (Unknown-Won, MIT); no code
   copied.
