@@ -112,6 +112,11 @@ namespace AutoTrader
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int TransportPercentPer100Distance { get; set; } = 5;
 
+        [SettingPropertyInteger("{=AutoTrader_Mcm_ProfitTakingPercent_Name}Take profit at (% of purchase price)", 101, 200, "0", Order = 8, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_ProfitTakingPercent_Hint}Only used in 'Trade rumours' mode: a good you bought is sold once a town pays this percent of what it cost. 125 means 25 % profit; lower values take smaller profits sooner.")]
+        [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
+        public int ProfitTakingPercent { get; set; } = 125;
+
         // --- 2. Budget & Capacity -------------------------------------------
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_KeepWages_Name}Keep wages (days)", 0, 30, "0", Order = 0, RequireRestart = false,
@@ -130,7 +135,8 @@ namespace AutoTrader
         public int MaxSharePerGood { get; set; } = 15;
 
         [SettingPropertyDropdown("{=AutoTrader_Mcm_CargoBasis_Name}Cargo basis", Order = 3, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_CargoBasis_Hint}Which capacity counts for weight limits. Fleet mode requires ships (War Sails).")]
+            HintText = "{=AutoTrader_Mcm_CargoBasis_Hint}Which capacity counts for weight limits. Fleet mode requires ships (War Sails). " +
+                "Under the fleet basis the trader buys no riding mounts or pack animals (at sea they only add weight to the hold); livestock is still bought for the food reserve but counted at its sea weight.")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public Dropdown<string> CargoBasis { get; set; } = Choice(CargoBases, 0);
 
@@ -284,12 +290,13 @@ namespace AutoTrader
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> PackAnimalPolicy { get; set; } = Choice(PackPolicies, 1);
 
-        [SettingPropertyBool("{=AutoTrader_Mcm_BuyLivestock_Name}Buy livestock", Order = 7, RequireRestart = false)]
+        [SettingPropertyBool("{=AutoTrader_Mcm_BuyLivestock_Name}Buy livestock", Order = 7, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_BuyLivestock_Hint}Buys cattle and sheep up to the herd target. While on, livestock inside the herd room is kept, not sold for price; only animals above the party size are sold as surplus.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public bool BuyLivestock { get; set; } = false;
 
         [SettingPropertyDropdown("{=AutoTrader_Mcm_LivestockPolicy_Name}Livestock", Order = 8, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_LivestockPolicy_Hint}Cattle/sheep add to the herd penalty and carry nothing. 'Sell surplus' keeps the food reserve below.")]
+            HintText = "{=AutoTrader_Mcm_LivestockPolicy_Hint}Cattle/sheep add to the herd penalty and carry nothing. 'Keep' sells no livestock. 'Sell surplus' sells animals above the party size and keeps the food reserve below; with 'Buy livestock' on it keeps the rest of the herd too.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> LivestockPolicy { get; set; } = Choice(LivestockPolicies, 1);
 
@@ -344,6 +351,7 @@ namespace AutoTrader
             AutoTraderConfig.SimpleTradingAI = s.PricingMode.SelectedIndex == 0;
             AutoTraderConfig.BuyThresholdValue = s.BuyThreshold;
             AutoTraderConfig.SellThresholdValue = s.SellThreshold;
+            AutoTraderConfig.ProfitTakingPercentValue = s.ProfitTakingPercent;
             AutoTraderConfig.UseWeightedValue = s.ScanMode.SelectedIndex == 1;
             AutoTraderConfig.SearchRadiusValue = s.SearchRadius;
             AutoTraderConfig.NoLossSalesValue = s.NoLossSales;

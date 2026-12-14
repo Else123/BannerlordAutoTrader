@@ -28,6 +28,11 @@ namespace AutoTrader
         int GetTroopWage();
         float GetCurrentWeight();
         float GetInventoryCapacity();
+        /// <summary>
+        /// True when weight and capacity really come from the fleet (fleet basis on, War Sails active,
+        /// ships with capacity); false when they fall back to the land figures.
+        /// </summary>
+        bool UsesFleetFigures();
         int GetPlayerItemRosterSize();
         /// <summary>Stack keys of the party's roster elements, in roster order.</summary>
         List<string> GetPlayerItemRosterKeys();
@@ -71,6 +76,10 @@ namespace AutoTrader
         int GetHardwoodUnitValue();
         int GetRefinableMaterialCount();
         int GetCurrentItemHardwoodSmeltYield();
+        /// <summary>Hardwood all carried weapons would smelt into; player-crafted weapons excluded.</summary>
+        int GetCarriedSmeltHardwoodYield();
+        /// <summary>Hold weight of one unit of the current item at sea; -1 when the naval model is not active.</summary>
+        float GetItemSeaWeight();
         float GetRosterElementWeight();
         bool InitInventory();
         int GetMerchantGold();

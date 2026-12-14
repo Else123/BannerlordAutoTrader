@@ -34,10 +34,22 @@ namespace AutoTrader
         private int _sellLivestockBudget;
         private int _buyLivestockBudget;
 
+        // Whether this run's weight and capacity really are the fleet's (set in ComputeMountBudgets).
+        // The setting alone is not enough: without ships or War Sails the connector falls back to the
+        // land figures, and then the land animal rules apply as well.
+        private bool _fleetFiguresActive;
+
         // Budget class of the unit CanBuy/CanSell just approved. It is only spent once the game
         // accepted the transfer (ProcessTransaction); each Can* call overwrites it, so a
         // rejected or unapproved unit never leaks into the next one.
         private BuyBudget _pendingBuyBudget;
+        // Hardwood yield of the smelt fodder unit CanBuy just approved; booked with its budget.
+        private int _pendingFodderYield;
+        // Hardwood the carried weapons would smelt into: read once per buy pass, then raised by
+        // every fodder unit the pass buys, because buying a weapon does not change the stock.
+        private int _carriedHardwoodYield;
+        // Verdict of the latest BuyGate evaluation in CanBuy; BuyProcess reads it after the first call per candidate.
+        private BuyVerdict _lastBuyVerdict = BuyVerdict.CheckPrice;
         private SellBudget _pendingSellBudget;
 
         // Stack keys of items that only failed to sell because the merchant ran out of gold -
@@ -193,6 +205,7 @@ namespace AutoTrader
         // logic lives engine-free in SpeedTrading.PartySpeedAdvisor.
         private void ComputeMountBudgets()
         {
+            _fleetFiguresActive = _logicConnector.UsesFleetFigures();
             _buyRegularBudget = 0;
             _buyPackBudget = 0;
             _sellRegularBudget = 0;
@@ -252,6 +265,17 @@ namespace AutoTrader
             _buyLivestockBudget = recommendation.BuyLivestock;
             AutoTraderHelpers.PrintDebugMessage(" - mount plan: " + recommendation.Reason
                 + " [buyLivestock=" + _buyLivestockBudget + " buffer=" + AutoTraderConfig.TradeBufferPercentValue + "%]");
+
+            // The advisor plans by land rules. At sea there is no mounted-footmen bonus and no
+            // pack-animal capacity, while every animal takes up hold space; livestock stays as the
+            // food reserve and is weighed by sea rules in the buy pass.
+            if (_fleetFiguresActive && (_buyRegularBudget > 0 || _buyPackBudget > 0))
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - [mount] fleet basis: not buying riding mounts (" + _buyRegularBudget
+                    + ") or pack animals (" + _buyPackBudget + "), they only add weight in the hold");
+                _buyRegularBudget = 0;
+                _buyPackBudget = 0;
+            }
         }
 
         private void Sell()
@@ -334,6 +358,9 @@ namespace AutoTrader
             var candidates = new List<BuyCandidate>();
             int hardwoodCount = _logicConnector.GetHardwoodCount();
             int hardwoodTarget = AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector);
+            _carriedHardwoodYield = _logicConnector.GetCarriedSmeltHardwoodYield();
+            AutoTraderHelpers.PrintDebugMessage(" - [hardwood] stock=" + hardwoodCount + " carried yield=" + _carriedHardwoodYield
+                + " target=" + hardwoodTarget);
 
             // Loop through all items of merchant
             for (int itemId = 0; itemId < _logicConnector.GetMerchantItemRosterSize(); itemId++)
@@ -356,14 +383,15 @@ namespace AutoTrader
                 // resale profit, so the score is meaningless for them. They form tiers ahead of the
                 // resale goods - their own gates in CanBuy still decide whether anything is bought.
                 bool isHorse = _logicConnector.IsHorse();
-                // Smelt fodder and hardwood count only while the hardwood stock is below target.
+                // Smelt fodder and hardwood count only while stock plus carried smelt yield is below target.
                 BuyPurpose purpose = BuyRanking.PurposeFor(isHorse, isHorse && _logicConnector.IsPackAnimal(),
                     !isHorse && _logicConnector.IsWeapon(), !isHorse && _logicConnector.IsItemHardwood(),
                     AutoTraderConfig.BuySmeltablesForHardwoodValue, AutoTraderConfig.ResupplyHardwoodValue,
-                    hardwoodCount, hardwoodTarget);
+                    hardwoodCount, _carriedHardwoodYield, hardwoodTarget);
 
-                // Animals do not count against the cargo quota (see CheckBasicBuyRequirements).
-                float weight = isHorse || _logicConnector.IsLivestock() ? 0f : _logicConnector.GetItemWeight();
+                // Animals weigh nothing on land, but take up hold space under the fleet basis
+                // (see CheckBasicBuyRequirements).
+                float weight = CurrentCargoWeight();
 
                 AutoTraderHelpers.PrintDebugMessage(" --> adding to buy list!");
                 string currentKey = _logicConnector.GetCurrentStackKey();
@@ -407,10 +435,17 @@ namespace AutoTrader
 
                 // Buy items one by one
                 bool canBuy = false;
+                BuyVerdict firstVerdict = BuyVerdict.CheckPrice;
+                bool firstCall = true;
                 do
                 {
                     int buyout_price = 0;
                     canBuy = CanBuy(averagePrice, amount, ownAmount, out buyout_price);
+                    if (firstCall)
+                    {
+                        firstVerdict = _lastBuyVerdict;
+                        firstCall = false;
+                    }
 
                     if (canBuy)
                     {
@@ -427,7 +462,7 @@ namespace AutoTrader
 
                 } while (canBuy && amount > 0);
 
-                if (boughtUnits == 0 && candidate.Profit > 0f)
+                if (BuyRanking.CountsAsSkippedProfitable(boughtUnits, candidate.Profit, firstVerdict))
                 {
                     skippedProfitable++;
                 }
@@ -652,40 +687,6 @@ namespace AutoTrader
             return true;
         }
 
-        // Buys the current weapon only if it is a cost-effective hardwood source and the
-        // party is below its hardwood target (coupled to smithing material need).
-        private bool DecideSmeltablePurchase(int amount, int buyoutPrice)
-        {
-            if (!AutoTraderConfig.BuySmeltablesForHardwoodValue || !_logicConnector.IsWeapon())
-            {
-                return false;
-            }
-
-            int hardwood = _logicConnector.GetHardwoodCount();
-            int target = AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector);
-            int hardwoodYield = _logicConnector.GetCurrentItemHardwoodSmeltYield();
-            AutoTraderHelpers.PrintDebugMessage(" - [smelt] '" + _logicConnector.GetItemName() + "' price=" + buyoutPrice
-                + " hardwood=" + hardwood + "/" + target + " yield=" + hardwoodYield);
-
-            if (hardwood >= target)
-            {
-                AutoTraderHelpers.PrintDebugMessage(" - [smelt] hardwood target reached -> skip");
-                return false;
-            }
-            if (hardwoodYield <= 0)
-            {
-                return false;
-            }
-            // Only worth it if the weapon costs no more than the hardwood it yields is worth.
-            if (buyoutPrice > hardwoodYield * _logicConnector.GetHardwoodUnitValue())
-            {
-                AutoTraderHelpers.PrintDebugMessage(" - [smelt] too expensive as a hardwood source -> skip");
-                return false;
-            }
-            AutoTraderHelpers.PrintDebugMessage(" - [smelt] BUY smeltable weapon for hardwood");
-            return CheckBasicBuyRequirements(amount, buyoutPrice);
-        }
-
         // Names the current mount's category for logging.
         private string DescribeMountCategory()
         {
@@ -708,6 +709,7 @@ namespace AutoTrader
         {
             AutoTraderHelpers.PrintDebugMessage("### Can buy check ###");
             _pendingBuyBudget = BuyBudget.None;
+            _pendingFodderYield = 0;
             // TODO: Refactor, too many return statements
 
             // Retrieve price
@@ -715,9 +717,18 @@ namespace AutoTrader
 
             // Everything that decides what is worth buying lives in the engine-free
             // Trading.BuyGate, so it can be unit tested. Only the price logic below stays here.
-            BuyDecision decision = BuyGate.Evaluate(BuildItemView(buyoutPrice, amount), BuildBuySettings(),
+            ItemView item = BuildItemView(buyoutPrice, amount);
+            BuySettings settings = BuildBuySettings();
+            BuyDecision decision = BuyGate.Evaluate(item, settings,
                 new BuyBudgets(_buyRegularBudget, _buyPackBudget), ownAmount);
-            AutoTraderHelpers.PrintDebugMessage(" - [buy] " + decision.Verdict + ": " + decision.Reason);
+            _lastBuyVerdict = decision.Verdict;
+            bool hardwoodRelevant = (item.IsWeapon && settings.CollectSmeltFodder)
+                || (item.IsHardwood && settings.BuyHardwoodDirectly);
+            AutoTraderHelpers.PrintDebugMessage(" - [buy] " + decision.Verdict + ": " + decision.Reason
+                + (hardwoodRelevant
+                    ? " (hardwood stock=" + settings.HardwoodCount + " carried yield=" + settings.CarriedHardwoodYield
+                        + " target=" + settings.HardwoodTarget + ")"
+                    : ""));
 
             if (decision.Verdict == BuyVerdict.Skip)
             {
@@ -730,6 +741,10 @@ namespace AutoTrader
                     return false;
                 }
                 _pendingBuyBudget = decision.Budget;
+                if (decision.Budget == BuyBudget.SmeltFodder)
+                {
+                    _pendingFodderYield = item.HardwoodSmeltYield;
+                }
                 return true;
             }
 
@@ -825,13 +840,12 @@ namespace AutoTrader
             return new BuySettings(
                 AutoTraderConfig.BuyHorsesValue,
                 AutoTraderConfig.SpeedAwareMountsValue,
-                AutoTraderConfig.UseMaxFleetCapacityValue,
-                _availableInventoryCapacity,
-                _logicConnector.GetItemWeight(),
+                _fleetFiguresActive,
                 AutoTraderConfig.BuyWeaponsValue,
                 AutoTraderConfig.BuySmeltablesForHardwoodValue,
                 AutoTraderConfig.ResupplyHardwoodValue,
                 _logicConnector.GetHardwoodCount(),
+                _carriedHardwoodYield,
                 AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector),
                 _logicConnector.GetHardwoodUnitValue(),
                 AutoTraderConfig.ResupplyValue,
@@ -855,6 +869,23 @@ namespace AutoTrader
             {
                 _buyLivestockBudget--;
             }
+            else if (budget == BuyBudget.SmeltFodder)
+            {
+                _carriedHardwoodYield += _pendingFodderYield;
+            }
+            _pendingFodderYield = 0;
+        }
+
+        // Weight one unit of the current item adds to the cargo basis in use: animals weigh nothing
+        // on land and their sea weight (naval model, perks included) under the fleet basis.
+        private float CurrentCargoWeight()
+        {
+            bool isHorse = _logicConnector.IsHorse();
+            bool isLivestock = _logicConnector.IsLivestock();
+            bool fleet = _fleetFiguresActive;
+            float seaWeight = fleet && (isHorse || isLivestock) ? _logicConnector.GetItemSeaWeight() : -1f;
+            return BuyGate.CargoWeight(isHorse, isHorse && _logicConnector.IsPackAnimal(), isLivestock, fleet,
+                _logicConnector.GetItemWeight(), seaWeight);
         }
 
         private SellSettings BuildSellSettings()
@@ -875,7 +906,9 @@ namespace AutoTrader
                 AutoTraderConfig.KeepConsumablesMaxValue,
                 AutoTraderConfig.JunkCattleValue,
                 AutoTraderConfig.ResupplyHardwoodValue || AutoTraderConfig.BuySmeltablesForHardwoodValue,
-                AutoTraderConfig.TradeBufferPercentValue);
+                AutoTraderConfig.TradeBufferPercentValue,
+                AutoTraderConfig.BuyLivestockValue,
+                !AutoTraderConfig.SellLivestockValue);
         }
 
         /// <summary>
@@ -961,12 +994,15 @@ namespace AutoTrader
 
             if (AutoTraderConfig.SimpleTradingAI)
             {
-                // Profit taking: a good bought for less sells once it fetches 25 % over the purchase
-                // price. Everything else, bought or not, needs a price well above the market average.
+                // Profit taking: a good bought for less sells once it fetches the profit-taking
+                // percentage (default 125) of the purchase price. Everything else, bought or not,
+                // needs a price well above the market average.
                 float priceFactor = (float)buyoutPrice / averagePrice;
                 AutoTraderHelpers.PrintDebugMessage(" - averagePurchase: " + averagePurchase.ToString()
-                    + " priceFactor: " + priceFactor.ToString());
-                if (!SellRules.PriceAllowsSale(true, buyoutPrice, averagePrice, averagePurchase, 0))
+                    + " priceFactor: " + priceFactor.ToString()
+                    + " profitTakingPercent: " + AutoTraderConfig.ProfitTakingPercentValue.ToString());
+                if (!SellRules.PriceAllowsSale(true, buyoutPrice, averagePrice, averagePurchase, 0,
+                    AutoTraderConfig.ProfitTakingPercentValue))
                 {
                     AutoTraderHelpers.PrintDebugMessage("- do not sell because price factor is too low: " + priceFactor.ToString());
                     NotePriceBlocked();
@@ -1046,10 +1082,11 @@ namespace AutoTrader
             }
 
 
-            // ToDo: Only for carry horses? Nop, also for livestock.
-            if (!_logicConnector.IsHorse() && !_logicConnector.IsLivestock() && _logicConnector.GetItemWeight() > _availableInventoryCapacity)
+            // Animals weigh nothing on land; under the fleet basis they are checked with their sea weight.
+            float cargoWeight = CurrentCargoWeight();
+            if (!BuyGate.FitsCargo(cargoWeight, _availableInventoryCapacity))
             {
-                AutoTraderHelpers.PrintDebugMessage("- do not buy because not enough capacity: " + _logicConnector.GetItemWeight().ToString() + " > " + _availableInventoryCapacity.ToString());
+                AutoTraderHelpers.PrintDebugMessage("- do not buy because not enough capacity: " + cargoWeight.ToString() + " > " + _availableInventoryCapacity.ToString());
                 return false;
             }
 

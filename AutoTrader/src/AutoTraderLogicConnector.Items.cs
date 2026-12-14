@@ -64,16 +64,8 @@ namespace AutoTrader
 
         public int GetItemAmount()
         {
-            try
-            {
-                AutoTraderHelpers.PrintDebugMessage(" - ItemAmount: " + _currentItemRosterElement.Amount.ToString());
-                return _currentItemRosterElement.Amount;
-            }
-            catch (Exception e)
-            {
-                AutoTraderHelpers.PrintMessage("GetItemAmount crashed: " + e.ToString());
-                return 0;
-            }
+            AutoTraderHelpers.PrintDebugMessage(" - ItemAmount: " + _currentItemRosterElement.Amount.ToString());
+            return _currentItemRosterElement.Amount;
         }
 
         public string GetItemName()
@@ -151,6 +143,14 @@ namespace AutoTrader
             }
             int[] output = Campaign.Current.Models.SmithingModel.GetSmeltingOutputForItem(item);
             return output[(int)CraftingMaterials.Wood];
+        }
+
+        // Weight of one unit of the current item in the fleet's hold (perks included), or -1.
+        public float GetItemSeaWeight()
+        {
+            float result = WarsailsHelper.GetItemSeaWeight(_currentItemRosterElement.EquipmentElement, MobileParty.MainParty);
+            AutoTraderHelpers.PrintDebugMessage(" - ItemSeaWeight: " + result.ToString());
+            return result;
         }
 
         public float GetRosterElementWeight()

@@ -56,18 +56,20 @@ namespace AutoTrader.Trading
     {
         /// <summary>
         /// The purpose tier of a merchant stack. Smelt fodder and direct hardwood both only count
-        /// while the hardwood stock is below the effective target; at the target the BuyGate
-        /// declines the weapons as fodder, so they must not jump ahead of resale goods either.
+        /// while the hardwood stock plus the yield of the carried weapons is below the effective
+        /// target - the same figure the BuyGate compares; at the target the gate declines the
+        /// weapons as fodder, so they must not jump ahead of resale goods either.
         /// </summary>
         public static BuyPurpose PurposeFor(bool isHorse, bool isPackAnimal, bool isWeapon, bool isHardwood,
-            bool buySmeltables, bool resupplyHardwood, int hardwoodCount, int hardwoodTarget)
+            bool buySmeltables, bool resupplyHardwood, int hardwoodCount, int carriedHardwoodYield,
+            int hardwoodTarget)
         {
             if (isHorse)
             {
                 return isPackAnimal ? BuyPurpose.PackAnimal : BuyPurpose.RidingMount;
             }
 
-            bool belowTarget = hardwoodCount < hardwoodTarget;
+            bool belowTarget = hardwoodCount + carriedHardwoodYield < hardwoodTarget;
             if (buySmeltables && isWeapon && belowTarget)
             {
                 return BuyPurpose.SmeltFodder;
@@ -98,6 +100,16 @@ namespace AutoTrader.Trading
             }
 
             return profit / denominator;
+        }
+
+        /// <summary>
+        /// Whether a candidate counts as "skipped profitable" in the pass log: a profitable good that
+        /// lost out to gold, cargo or price. Goods the buy rules reject outright (verdict Skip) are
+        /// never bought by the mod and do not count.
+        /// </summary>
+        public static bool CountsAsSkippedProfitable(int boughtUnits, float profit, BuyVerdict firstVerdict)
+        {
+            return boughtUnits == 0 && profit > 0f && firstVerdict != BuyVerdict.Skip;
         }
 
         /// <summary>The budget this candidate uses the larger share of; None if it uses neither.</summary>

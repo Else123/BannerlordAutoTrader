@@ -9,11 +9,12 @@ namespace SpeedTradingTests
             bool collectFodder = false, int hardwoodCount = 0, int hardwoodTarget = 0, int hardwoodUnitValue = 10,
             bool speedAware = true, bool protectPack = false, int keepMountsAbove = 2000,
             int foodDays = 30, int keepFoodDays = 14, int keepGrainsMax = 100, int keepConsumablesMax = 20,
-            bool junkCattle = false, bool hardwoodActive = false, int bufferPercent = 0)
+            bool junkCattle = false, bool hardwoodActive = false, int bufferPercent = 0,
+            bool buyLivestock = false, bool keepLivestock = false)
         {
             return new SellSettings(sellUpToTier, keepCrafted, collectFodder, hardwoodCount, hardwoodTarget,
                 hardwoodUnitValue, speedAware, protectPack, keepMountsAbove, foodDays, keepFoodDays,
-                keepGrainsMax, keepConsumablesMax, junkCattle, hardwoodActive, bufferPercent);
+                keepGrainsMax, keepConsumablesMax, junkCattle, hardwoodActive, bufferPercent, buyLivestock, keepLivestock);
         }
 
         private static ItemView Hardwood()
@@ -235,6 +236,50 @@ namespace SpeedTradingTests
         {
             var s = Settings(hardwoodActive: false, hardwoodCount: 0, hardwoodTarget: 150, bufferPercent: 10);
             Assert.Equal(SellVerdict.CheckPrice, SellGate.Evaluate(Hardwood(), s, Budgets()).Verdict);
+        }
+
+        private static ItemView Sheep()
+        {
+            return new ItemView(50, 1, 0, false, false, false, 0, false,
+                false, false, false, false, false, false, true);
+        }
+
+        [Fact]
+        public void Livestock_BuyOn_SurplusZero_IsKept()
+        {
+            var d = SellGate.Evaluate(Sheep(), Settings(buyLivestock: true), Budgets());
+            Assert.Equal(SellVerdict.Keep, d.Verdict);
+            Assert.Equal("livestock within the herd room", d.Reason);
+        }
+
+        [Fact]
+        public void Livestock_BuyOn_SurplusBudget_IsSold()
+        {
+            var d = SellGate.Evaluate(Sheep(), Settings(buyLivestock: true), Budgets(livestock: 3));
+            Assert.Equal(SellVerdict.Sell, d.Verdict);
+            Assert.Equal(SellBudget.Livestock, d.Budget);
+        }
+
+        [Fact]
+        public void Livestock_BuyOff_SellSurplusPolicy_GoesToPrice()
+        {
+            Assert.Equal(SellVerdict.CheckPrice, SellGate.Evaluate(Sheep(), Settings(), Budgets()).Verdict);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Livestock_KeepPolicy_IsKept(bool buy)
+        {
+            var d = SellGate.Evaluate(Sheep(), Settings(buyLivestock: buy, keepLivestock: true), Budgets());
+            Assert.Equal(SellVerdict.Keep, d.Verdict);
+        }
+
+        [Fact]
+        public void Livestock_JunkPolicy_IsSold()
+        {
+            var d = SellGate.Evaluate(Sheep(), Settings(junkCattle: true, buyLivestock: true), Budgets());
+            Assert.Equal(SellVerdict.Sell, d.Verdict);
         }
     }
 }

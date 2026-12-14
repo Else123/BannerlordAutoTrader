@@ -73,6 +73,31 @@ namespace SpeedTradingTests
         }
 
         [Fact]
+        public void Rumours_ProfitTakingPercent_SetsThePurchaseTrigger()
+        {
+            // Market average equals the price, so only the record can release it.
+            Assert.True(SellRules.PriceAllowsSale(true, 110, 110f, 100, 0, 110));
+            Assert.False(SellRules.PriceAllowsSale(true, 109, 109f, 100, 0, 110));
+            Assert.True(SellRules.PriceAllowsSale(true, 150, 150f, 100, 0, 150));
+            Assert.False(SellRules.PriceAllowsSale(true, 149, 149f, 100, 0, 150));
+        }
+
+        [Fact]
+        public void Rumours_ProfitTakingPercent_ExactHitSells()
+        {
+            // 1.07f is not exact in float; the threshold must still be reached by price 107 (review W2).
+            Assert.True(SellRules.PriceAllowsSale(true, 107, 107f, 100, 0, 107));
+            Assert.False(SellRules.PriceAllowsSale(true, 106, 106f, 100, 0, 107));
+        }
+
+        [Fact]
+        public void Thresholds_IgnoresProfitTakingPercent()
+        {
+            Assert.False(SellRules.PriceAllowsSale(false, 105, 100f, 100, 110, 101));
+            Assert.True(SellRules.PriceAllowsSale(false, 110, 100f, 500, 110, 200));
+        }
+
+        [Fact]
         public void Rumours_BelowProfitTaking_StillSellsOnGoodMarketPrice()
         {
             // AC6: not blocked forever; 1.2 over the average releases it.

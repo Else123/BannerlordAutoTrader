@@ -16,6 +16,8 @@
 
         public static int BuyThresholdValue { get; set; } = 90;
         public static int SellThresholdValue { get; set; } = 100;
+        // Trade rumours mode: a bought good sells once it fetches this percent of its purchase price.
+        public static int ProfitTakingPercentValue { get; set; } = 125;
         public static bool SimpleTradingAI { get; set; } = true;
         public static bool UseWeightedValue { get; set; } = false;
         public static int MaxCapacityValue { get; set; } = 15;

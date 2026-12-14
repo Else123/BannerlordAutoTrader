@@ -46,7 +46,7 @@
     <string id="AutoTrader_Mcm_WarehouseMode_Opt0" text="Aus" />
     <string id="AutoTrader_Mcm_WarehouseMode_Opt1" text="Einlagern, was der Händler nicht bezahlen kann" />
     <string id="AutoTrader_Mcm_WarehouseMode_Opt2" text="Einlagern und täglich vor Ort verkaufen" />
-    <string id="AutoTrader_Mcm_WarehouseMode_Opt3" text="Einlagern, vor Ort verkaufen und von Karawanen abtransportieren lassen" />
+    <string id="AutoTrader_Mcm_WarehouseMode_Opt3" text="Einlagern, vor Ort verkaufen, Karawanen holen ab" />
     <string id="AutoTrader_Mcm_PricingMode_Name" text="Preismodus" />
     <string id="AutoTrader_Mcm_PricingMode_Hint" text="Handelsgerüchte: Preise nach dem beurteilen, was Eure Gruppe weiß. Feste Schwellen: die beiden Regler darunter verwenden." />
     <string id="AutoTrader_Mcm_BuyThreshold_Name" text="Kaufschwelle (%)" />
@@ -59,6 +59,8 @@
     <string id="AutoTrader_Mcm_SearchRadius_Hint" text="Nur im Modus „Nur Städte in der Nähe“ relevant." />
     <string id="AutoTrader_Mcm_NoLossSales_Name" text="Nie unter Einkaufspreis verkaufen" />
     <string id="AutoTrader_Mcm_NoLossSales_Hint" text="Eine Ware, die teurer gekauft wurde, als sie hier einbringt, wird zurückgehalten, solange eine Stadt im Suchradius nach Abzug der Transportkosten mindestens den Einkaufspreis zahlt. Waren ohne eine solche Stadt werden wie gewohnt verkauft." />
+    <string id="AutoTrader_Mcm_ProfitTakingPercent_Name" text="Gewinn mitnehmen ab (% des Einkaufspreises)" />
+    <string id="AutoTrader_Mcm_ProfitTakingPercent_Hint" text="Nur im Modus „Handelsgerüchte“: Eine gekaufte Ware wird verkauft, sobald eine Stadt diesen Prozentsatz ihres Einkaufspreises zahlt. 125 heißt 25 % Gewinn; niedrigere Werte nehmen kleinere Gewinne früher mit." />
     <string id="AutoTrader_Mcm_LossFloorMarginPercent_Name" text="Aufschlag auf den Einkaufspreis (%)" />
     <string id="AutoTrader_Mcm_LossFloorMarginPercent_Hint" text="Nur mit „Nie unter Einkaufspreis verkaufen“: Der Preis, den eine Ware einbringen muss (in Prozent über dem Einkaufspreis), damit sie hier verkauft wird, ohne andere Städte zu prüfen." />
     <string id="AutoTrader_Mcm_TransportPercentPer100Distance_Name" text="Transportkosten (% pro 100 Entfernung)" />
@@ -70,7 +72,7 @@
     <string id="AutoTrader_Mcm_MaxSharePerGood_Name" text="Max. Anteil je Ware (%)" />
     <string id="AutoTrader_Mcm_MaxSharePerGood_Hint" text="Den Kauf einer einzelnen Ware stoppen, sobald sie diesen Anteil der Kapazität belegt." />
     <string id="AutoTrader_Mcm_CargoBasis_Name" text="Ladebasis" />
-    <string id="AutoTrader_Mcm_CargoBasis_Hint" text="Welche Kapazität für die Gewichtsgrenzen zählt. Der Flottenmodus benötigt Schiffe (War Sails)." />
+    <string id="AutoTrader_Mcm_CargoBasis_Hint" text="Welche Kapazität für die Gewichtsgrenzen zählt. Der Flottenmodus benötigt Schiffe (War Sails). Bei Flotten-Basis kauft der Händler keine Reitpferde und keine Packtiere (auf See belasten sie nur den Laderaum); Vieh wird weiter als Nahrungsreserve gekauft, aber mit seinem Seegewicht gerechnet." />
     <string id="AutoTrader_Mcm_TradeBufferPercent_Name" text="Rückkaufpuffer (%)" />
     <string id="AutoTrader_Mcm_TradeBufferPercent_Hint" text="Verhindert, dass eine Ware direkt nach dem Verkauf wieder gekauft wird. Hält diesen Anteil Spielraum für Vieh, überzählige Reittiere und Hartholz frei, damit kleine Änderungen an der Gruppe nicht zu ständigem Hin- und Herhandeln führen. 0 = aus." />
     <string id="AutoTrader_Mcm_BuyGoods_Name" text="Handelswaren kaufen" />
@@ -123,8 +125,9 @@
     <string id="AutoTrader_Mcm_PackAnimalPolicy_Name" text="Packtiere" />
     <string id="AutoTrader_Mcm_PackAnimalPolicy_Hint" text="Überzählige Packtiere bremsen die Gruppe, tragen aber auch viel Ladung - der Verkauf stoppt, bevor die Gruppe überladen wäre." />
     <string id="AutoTrader_Mcm_BuyLivestock_Name" text="Vieh kaufen" />
+    <string id="AutoTrader_Mcm_BuyLivestock_Hint" text="Kauft Rinder und Schafe bis zum Herdenziel. Solange aktiv, wird Vieh innerhalb des Herdenplatzes behalten und nicht für Gewinn verkauft; nur Tiere über der Truppengröße werden als Überschuss verkauft." />
     <string id="AutoTrader_Mcm_LivestockPolicy_Name" text="Vieh" />
-    <string id="AutoTrader_Mcm_LivestockPolicy_Hint" text="Rinder und Schafe erhöhen den Viehtrieb-Geschwindigkeitsmalus und tragen nichts. „Überschuss verkaufen“ behält den Nahrungsvorrat weiter unten." />
+    <string id="AutoTrader_Mcm_LivestockPolicy_Hint" text="Rinder und Schafe erhöhen den Viehtrieb-Geschwindigkeitsmalus und tragen nichts. „Behalten“ verkauft kein Vieh. „Überschuss verkaufen“ verkauft Tiere über der Truppengröße und behält den Nahrungsvorrat weiter unten; mit „Vieh kaufen“ bleibt auch der Rest der Herde." />
     <string id="AutoTrader_Mcm_KeepLivestockReserve_Name" text="Vieh behalten (Nahrungsvorrat)" />
     <string id="AutoTrader_Mcm_WarehouseMode_Name" text="Lager" />
     <string id="AutoTrader_Mcm_WarehouseMode_Hint" text="In Städten Eures Clans Waren, für die der Händler kein Gold mehr hatte, im Lager der Stadt einlagern, statt sie weiterzuschleppen. Der Kommissionsverkauf verkauft dann täglich einen Teil davon in diesen Markt." />

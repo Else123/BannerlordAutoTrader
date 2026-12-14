@@ -1,7 +1,10 @@
 using System;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.Core;
+using TaleWorlds.Localization;
 
 namespace AutoTrader.Warsails
 {
@@ -177,6 +180,35 @@ namespace AutoTrader.Warsails
                 AutoTraderHelpers.PrintDebugMessage($"WarsailsHelper: Error getting fleet total weight: {ex.Message}");
                 AutoTraderHelpers.PrintDebugMessage($"WarsailsHelper: Stack trace: {ex.StackTrace}");
                 return 0;
+            }
+        }
+
+        /// <summary>
+        /// The weight one unit of an item takes up in the fleet's hold: mount 50, pack animal 30,
+        /// livestock 20, reduced by the party's naval perks; other items weigh their own weight.
+        /// Asks NavalDLCInventoryCapacityModel.GetItemEffectiveWeight(element, party, isCurrentlyAtSea: true, out description).
+        /// That method overrides an abstract member of the vanilla InventoryCapacityModel, so it is
+        /// called through the base type; only the check that the naval model is active needs reflection.
+        /// </summary>
+        /// <returns>The sea weight, or -1 when the naval model is not active or the call fails.</returns>
+        public static float GetItemSeaWeight(EquipmentElement element, MobileParty mobileParty)
+        {
+            try
+            {
+                Type modelType;
+                InventoryCapacityModel currentModel = GetNavalDLCModel(out modelType) as InventoryCapacityModel;
+                if (currentModel == null || element.Item == null)
+                {
+                    return -1f;
+                }
+
+                TextObject description;
+                return currentModel.GetItemEffectiveWeight(element, mobileParty, true, out description);
+            }
+            catch (Exception ex)
+            {
+                AutoTraderHelpers.PrintDebugMessage($"WarsailsHelper: Error getting the sea weight: {ex.Message}");
+                return -1f;
             }
         }
     }

@@ -66,6 +66,13 @@ namespace AutoTrader
             return true;
         }
 
+        public bool UsesFleetFigures()
+        {
+            float weight;
+            float capacity;
+            return TryGetFleetFigures(out weight, out capacity);
+        }
+
         public float GetCurrentWeight()
         {
             float weight;
@@ -254,6 +261,27 @@ namespace AutoTrader
         public int GetHardwoodCount()
         {
             return PartyBase.MainParty.ItemRoster.GetItemNumber(DefaultItems.HardWood);
+        }
+
+        /// <summary>
+        /// Hardwood the weapons the party carries would smelt into - loot, fodder from earlier towns,
+        /// kept weapons. Weapons the player smithed are left out: nobody melts their own work.
+        /// </summary>
+        public int GetCarriedSmeltHardwoodYield()
+        {
+            int total = 0;
+            foreach (ItemRosterElement element in PartyBase.MainParty.ItemRoster)
+            {
+                ItemObject item = element.EquipmentElement.Item;
+                if (item == null || element.Amount <= 0 || !AutoTraderHelpers.IsWeapon(item) || item.IsCraftedByPlayer)
+                {
+                    continue;
+                }
+                int[] output = Campaign.Current.Models.SmithingModel.GetSmeltingOutputForItem(item);
+                total += output[(int)CraftingMaterials.Wood] * element.Amount;
+            }
+            AutoTraderHelpers.PrintDebugMessage(" - CarriedSmeltHardwoodYield: " + total.ToString());
+            return total;
         }
 
         /// <summary>

@@ -7,6 +7,9 @@ namespace AutoTrader.Trading
     /// </summary>
     public static class SellRules
     {
+        /// <summary>Default of the profit-taking setting: 25 % over the purchase price.</summary>
+        public const int DefaultProfitTakingPercent = 125;
+
         /// <summary>
         /// True when <see cref="LossFloor"/> is asked about a sale the gates did not forbid: the
         /// option is on and the stack has a purchase record, and either the price logic decides
@@ -31,17 +34,21 @@ namespace AutoTrader.Trading
         }
 
         /// <summary>
-        /// The price trigger. Rumours mode (<paramref name="simpleAi"/>): sell at 25 % over the
-        /// purchase price (when one is known) or at more than 1.2 times the market average.
-        /// Thresholds mode: price over average at least <paramref name="sellThresholdPercent"/> %.
+        /// The price trigger. Rumours mode (<paramref name="simpleAi"/>): sell at
+        /// <paramref name="profitTakingPercent"/> % of the purchase price (when one is known) or at
+        /// more than 1.2 times the market average.
+        /// Thresholds mode: price over average at least <paramref name="sellThresholdPercent"/> %;
+        /// the profit-taking percentage is ignored there.
         /// </summary>
         public static bool PriceAllowsSale(bool simpleAi, int price, float averagePrice, int averagePurchase,
-            int sellThresholdPercent)
+            int sellThresholdPercent, int profitTakingPercent = DefaultProfitTakingPercent)
         {
             float priceFactor = (float)price / averagePrice;
             if (simpleAi)
             {
-                bool profitTaking = averagePurchase > 0 && price >= averagePurchase * 1.25f;
+                // Integer comparison: a float percentage such as 1.07f is not exact and would miss a price
+                // that hits the threshold exactly.
+                bool profitTaking = averagePurchase > 0 && (long)price * 100 >= (long)averagePurchase * profitTakingPercent;
                 return profitTaking || priceFactor > 1.2f;
             }
 

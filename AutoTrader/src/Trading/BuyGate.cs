@@ -19,7 +19,10 @@ namespace AutoTrader.Trading
         None,
         RegularMount,
         PackAnimal,
-        Livestock
+        Livestock,
+
+        /// <summary>Smelt fodder: its hardwood yield counts towards the target for the rest of the pass.</summary>
+        SmeltFodder
     }
 
     public readonly struct BuyDecision
@@ -41,13 +44,21 @@ namespace AutoTrader.Trading
     {
         public readonly bool BuyPackAnimals;
         public readonly bool SpeedAwareMounts;
+
+        /// <summary>The player chose the fleet cargo basis (War Sails): animals are measured by sea rules.</summary>
         public readonly bool FleetCargoMode;
-        public readonly float AvailableCapacity;
-        public readonly float ItemWeight;
         public readonly bool BuyWeapons;
         public readonly bool CollectSmeltFodder;
         public readonly bool BuyHardwoodDirectly;
+
+        /// <summary>Hardwood in stock.</summary>
         public readonly int HardwoodCount;
+
+        /// <summary>
+        /// Hardwood the carried weapons would smelt into (player-crafted ones excluded), including the
+        /// smelt fodder bought earlier in the running pass.
+        /// </summary>
+        public readonly int CarriedHardwoodYield;
         public readonly int HardwoodTarget;
         public readonly int HardwoodUnitValue;
         public readonly bool RestockFood;
@@ -57,19 +68,18 @@ namespace AutoTrader.Trading
         public readonly int KeepConsumablesMax;
 
         public BuySettings(bool buyPackAnimals, bool speedAwareMounts, bool fleetCargoMode,
-            float availableCapacity, float itemWeight, bool buyWeapons, bool collectSmeltFodder,
-            bool buyHardwoodDirectly, int hardwoodCount, int hardwoodTarget, int hardwoodUnitValue,
-            bool restockFood, int foodDaysRemaining, int keepFoodDays, int keepGrainsMax, int keepConsumablesMax)
+            bool buyWeapons, bool collectSmeltFodder, bool buyHardwoodDirectly, int hardwoodCount,
+            int carriedHardwoodYield, int hardwoodTarget, int hardwoodUnitValue, bool restockFood,
+            int foodDaysRemaining, int keepFoodDays, int keepGrainsMax, int keepConsumablesMax)
         {
             BuyPackAnimals = buyPackAnimals;
             SpeedAwareMounts = speedAwareMounts;
             FleetCargoMode = fleetCargoMode;
-            AvailableCapacity = availableCapacity;
-            ItemWeight = itemWeight;
             BuyWeapons = buyWeapons;
             CollectSmeltFodder = collectSmeltFodder;
             BuyHardwoodDirectly = buyHardwoodDirectly;
             HardwoodCount = hardwoodCount;
+            CarriedHardwoodYield = carriedHardwoodYield;
             HardwoodTarget = hardwoodTarget;
             HardwoodUnitValue = hardwoodUnitValue;
             RestockFood = restockFood;
@@ -77,6 +87,16 @@ namespace AutoTrader.Trading
             KeepFoodDays = keepFoodDays;
             KeepGrainsMax = keepGrainsMax;
             KeepConsumablesMax = keepConsumablesMax;
+        }
+
+        /// <summary>
+        /// What the hardwood target is compared with: the stock plus what the carried weapons would
+        /// smelt into. Buying a weapon does not change the stock - only smelting does - so comparing
+        /// the stock alone would buy fodder until gold or cargo runs out.
+        /// </summary>
+        public int HardwoodPending
+        {
+            get { return HardwoodCount + CarriedHardwoodYield; }
         }
     }
 
@@ -103,6 +123,50 @@ namespace AutoTrader.Trading
     /// </summary>
     public static class BuyGate
     {
+        /// <summary>Sea weights of the naval inventory model without perks (NavalDLCInventoryCapacityModel).</summary>
+        public const float SeaMountWeight = 50f;
+        public const float SeaPackAnimalWeight = 30f;
+        public const float SeaLivestockWeight = 20f;
+
+        /// <summary>
+        /// The weight one unit adds to the cargo basis in use. On land animals carry themselves and
+        /// weigh nothing; under the fleet basis they take up hold space at their sea weight. A
+        /// negative <paramref name="seaWeight"/> means the naval model could not be asked; the
+        /// perk-free constants stand in then. Goods weigh their item weight on either basis.
+        /// </summary>
+        public static float CargoWeight(bool isHorse, bool isPackAnimal, bool isLivestock, bool fleetCargoMode,
+            float itemWeight, float seaWeight)
+        {
+            bool isAnimal = isHorse || isLivestock;
+            if (!isAnimal)
+            {
+                return itemWeight;
+            }
+            if (!fleetCargoMode)
+            {
+                return 0f;
+            }
+            if (seaWeight >= 0f)
+            {
+                return seaWeight;
+            }
+            if (isLivestock && !isHorse)
+            {
+                return SeaLivestockWeight;
+            }
+            return isPackAnimal ? SeaPackAnimalWeight : SeaMountWeight;
+        }
+
+        /// <summary>
+        /// Whether one unit of this cargo weight still fits into the free capacity. Something that weighs
+        /// nothing always fits, also into an overloaded party: on land animals carry themselves, and pack
+        /// animals are bought exactly when the party is over its cargo quota.
+        /// </summary>
+        public static bool FitsCargo(float cargoWeight, float availableCapacity)
+        {
+            return cargoWeight <= 0f || cargoWeight <= availableCapacity;
+        }
+
         public static BuyDecision Evaluate(in ItemView item, in BuySettings s, in BuyBudgets budgets,
             int ownAmount)
         {
@@ -111,12 +175,12 @@ namespace AutoTrader.Trading
                 return EvaluateHorse(in item, in s, in budgets);
             }
 
-            // Cheap weapons that smelt into hardwood, while the forge is short of it.
-            if (s.CollectSmeltFodder && item.IsWeapon && s.HardwoodCount < s.HardwoodTarget
+            // Cheap weapons that smelt into hardwood, while stock plus carried fodder is short of the target.
+            if (s.CollectSmeltFodder && item.IsWeapon && s.HardwoodPending < s.HardwoodTarget
                 && item.HardwoodSmeltYield > 0
                 && item.Price <= item.HardwoodSmeltYield * s.HardwoodUnitValue)
             {
-                return new BuyDecision(BuyVerdict.Buy, "cheap smelt fodder for hardwood");
+                return new BuyDecision(BuyVerdict.Buy, "cheap smelt fodder for hardwood", BuyBudget.SmeltFodder);
             }
 
             // A weapon only got this far to be considered as smelt fodder; it must not slip into
@@ -126,7 +190,8 @@ namespace AutoTrader.Trading
                 return new BuyDecision(BuyVerdict.Skip, "not smelt fodder and weapon buying is off");
             }
 
-            if (s.BuyHardwoodDirectly && item.IsHardwood && s.HardwoodCount < s.HardwoodTarget)
+            // Carried fodder counts here too, so "Both" supply routes do not fill the same gap twice.
+            if (s.BuyHardwoodDirectly && item.IsHardwood && s.HardwoodPending < s.HardwoodTarget)
             {
                 return new BuyDecision(BuyVerdict.Buy, "restocking hardwood");
             }
@@ -155,6 +220,11 @@ namespace AutoTrader.Trading
                 {
                     return new BuyDecision(BuyVerdict.Skip, "pack animal buying is off");
                 }
+                // At sea the pack-animal capacity term is skipped and each one weighs 30.
+                if (s.FleetCargoMode)
+                {
+                    return new BuyDecision(BuyVerdict.Skip, "fleet basis: pack animals only add weight at sea");
+                }
                 return budgets.PackAnimals > 0
                     ? new BuyDecision(BuyVerdict.Buy, "pack animal needed for the cargo", BuyBudget.PackAnimal)
                     : new BuyDecision(BuyVerdict.Skip, "cargo fits, or the herd has no room");
@@ -171,15 +241,15 @@ namespace AutoTrader.Trading
                 return new BuyDecision(BuyVerdict.Skip, "war and noble mounts are upgrade material, not speed");
             }
 
+            // At sea there is no mounted-footmen bonus, and each mount weighs 50 in the hold.
+            if (s.FleetCargoMode)
+            {
+                return new BuyDecision(BuyVerdict.Skip, "fleet basis: no mounts for the infantry at sea");
+            }
+
             if (budgets.RegularMounts <= 0)
             {
                 return new BuyDecision(BuyVerdict.Skip, "enough mounts for the foot soldiers");
-            }
-
-            // Animals weigh nothing on land, but in fleet mode they take up ship cargo.
-            if (s.FleetCargoMode && s.ItemWeight > s.AvailableCapacity)
-            {
-                return new BuyDecision(BuyVerdict.Skip, "fleet capacity reached");
             }
 
             return new BuyDecision(BuyVerdict.Buy, "riding mount for the speed target", BuyBudget.RegularMount);

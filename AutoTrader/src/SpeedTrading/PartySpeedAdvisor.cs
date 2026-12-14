@@ -19,7 +19,10 @@ namespace AutoTrader.SpeedTrading
     ///  - Pack animals and livestock add to the herd independently; selling mounts cannot
     ///    offset that, so they are out of scope here.
     /// Land only: with War Sails at sea there is no mounted-footmen or herd term, and mounts are
-    /// plain cargo weight (50 each); this class does not look at ships.
+    /// plain cargo weight (50 each); this class does not look at ships. Under the fleet cargo
+    /// basis the caller (AutoTraderLogic.ComputeMountBudgets) therefore sets the riding-mount and
+    /// pack-animal buy budgets to 0, and BuyGate skips both; livestock is still bought and weighed
+    /// by its sea weight (SPEC-SEA-ANIMALS).
     /// </summary>
     public sealed class PartySpeedAdvisor
     {

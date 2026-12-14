@@ -98,6 +98,12 @@ namespace AutoTrader.Trading
         public readonly int KeepConsumablesMax;
         public readonly bool JunkCattle;
 
+        /// <summary>"Buy livestock" is on: the trader maintains a herd.</summary>
+        public readonly bool BuyLivestock;
+
+        /// <summary>The livestock policy is "Keep".</summary>
+        public readonly bool KeepLivestock;
+
         /// <summary>A hardwood supply route is on (buy directly or via smelt fodder).</summary>
         public readonly bool HardwoodTargetActive;
 
@@ -108,8 +114,10 @@ namespace AutoTrader.Trading
             int hardwoodCount, int hardwoodTarget, int hardwoodUnitValue, bool speedAwareMounts,
             bool protectPackAnimals, int keepMountsAboveValue, int foodDaysRemaining, int keepFoodDays,
             int keepGrainsMax, int keepConsumablesMax, bool junkCattle, bool hardwoodTargetActive = false,
-            int bufferPercent = 0)
+            int bufferPercent = 0, bool buyLivestock = false, bool keepLivestock = false)
         {
+            BuyLivestock = buyLivestock;
+            KeepLivestock = keepLivestock;
             HardwoodTargetActive = hardwoodTargetActive;
             BufferPercent = bufferPercent;
             SellUpToTier = sellUpToTier;
@@ -220,6 +228,12 @@ namespace AutoTrader.Trading
                 if (budgets.Livestock > 0)
                 {
                     return new SellDecision(SellVerdict.Sell, "livestock herd surplus", SellBudget.Livestock);
+                }
+                // Not surplus: the herd the trader maintains (or the player asked to keep) is not
+                // sold for price, or the spread is paid twice.
+                if (s.KeepLivestock || s.BuyLivestock)
+                {
+                    return new SellDecision(SellVerdict.Keep, "livestock within the herd room");
                 }
             }
 

@@ -34,7 +34,15 @@ Each item links to its spec, which has the details and the acceptance results.
   [Details](AutoTrader/src/SpeedTrading/README.md), [SPEC-MOUNT-LOGIC-DOCS](docs/SPEC-MOUNT-LOGIC-DOCS.md).
 - **War Sails cargo weight**: with "Cargo basis = Fleet cargo only (War Sails)" the carried weight counts
   animals by their at-sea weight. Custom profiles work as MCM presets (see below).
-  [SPEC-WARSAILS-CARGO](docs/SPEC-WARSAILS-CARGO.md).
+  [SPEC-WARSAILS-CARGO](docs/SPEC-WARSAILS-CARGO.md). Under that basis the trader buys no riding mounts or
+  pack animals (at sea they only add weight); livestock is ranked and checked with its sea weight.
+  [SPEC-SEA-ANIMALS](docs/SPEC-SEA-ANIMALS.md).
+- **Smelt fodder stops at the need**: smeltable weapons are bought only until stock plus the hardwood the
+  carried weapons would yield reaches the target. [SPEC-SMELT-FODDER-CAP](docs/SPEC-SMELT-FODDER-CAP.md).
+- **Adjustable profit taking**: in the trade-rumours mode a bought good sells once it fetches the set
+  percentage over its purchase price ("Take profit at", default 125 %). [SPEC-PROFIT-TAKING](docs/SPEC-PROFIT-TAKING.md).
+- **The herd stays**: livestock within the herd room is not sold for price while the trader buys livestock
+  or the livestock policy is "Keep". [SPEC-HERD-KEEP](docs/SPEC-HERD-KEEP.md).
 - **German translation** of the MCM page and the on-screen messages (the game language selects it).
   [SPEC-LOCALIZATION-DE](docs/SPEC-LOCALIZATION-DE.md).
 

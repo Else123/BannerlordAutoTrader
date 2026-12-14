@@ -160,18 +160,62 @@ namespace SpeedTradingTests
         [InlineData(11, BuyPurpose.None)]
         public void SmeltFodder_OnlyWhileHardwoodBelowTarget(int hardwood, BuyPurpose expected)
         {
-            Assert.Equal(expected, BuyRanking.PurposeFor(false, false, true, false, true, true, hardwood, 10));
+            Assert.Equal(expected, BuyRanking.PurposeFor(false, false, true, false, true, true, hardwood, 0, 10));
         }
 
         [Fact]
         public void Hardwood_OnlyWhileBelowTarget_AndMountsComeFirst()
         {
-            Assert.Equal(BuyPurpose.Hardwood, BuyRanking.PurposeFor(false, false, false, true, true, true, 3, 10));
-            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, false, true, true, true, 10, 10));
-            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, false, true, true, false, 3, 10));
-            Assert.Equal(BuyPurpose.PackAnimal, BuyRanking.PurposeFor(true, true, true, false, true, true, 0, 10));
-            Assert.Equal(BuyPurpose.RidingMount, BuyRanking.PurposeFor(true, false, false, false, true, true, 0, 10));
-            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, true, false, false, true, 0, 10));
+            Assert.Equal(BuyPurpose.Hardwood, BuyRanking.PurposeFor(false, false, false, true, true, true, 3, 0, 10));
+            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, false, true, true, true, 10, 0, 10));
+            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, false, true, true, false, 3, 0, 10));
+            Assert.Equal(BuyPurpose.PackAnimal, BuyRanking.PurposeFor(true, true, true, false, true, true, 0, 0, 10));
+            Assert.Equal(BuyPurpose.RidingMount, BuyRanking.PurposeFor(true, false, false, false, true, true, 0, 0, 10));
+            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, true, false, false, true, 0, 0, 10));
+        }
+
+        [Theory]
+        [InlineData(10, 0, BuyPurpose.SmeltFodder)]
+        [InlineData(10, 39, BuyPurpose.SmeltFodder)]
+        [InlineData(10, 40, BuyPurpose.None)]
+        [InlineData(0, 60, BuyPurpose.None)]
+        public void SmeltFodder_TierFollowsStockPlusCarriedYield_NotTheStockAlone(int stock, int carried,
+            BuyPurpose expected)
+        {
+            // Weapons the party already carries for smelting cover part of the hardwood gap.
+            Assert.Equal(expected, BuyRanking.PurposeFor(false, false, true, false, true, true, stock, carried, 50));
+        }
+
+        [Fact]
+        public void Hardwood_TierAlsoCountsTheCarriedYield()
+        {
+            Assert.Equal(BuyPurpose.Hardwood, BuyRanking.PurposeFor(false, false, false, true, true, true, 10, 39, 50));
+            Assert.Equal(BuyPurpose.None, BuyRanking.PurposeFor(false, false, false, true, true, true, 10, 40, 50));
+        }
+
+        [Fact]
+        public void SkippedProfitable_SkipVerdict_NotCounted()
+        {
+            Assert.False(BuyRanking.CountsAsSkippedProfitable(0, 10f, BuyVerdict.Skip));
+        }
+
+        [Fact]
+        public void SkippedProfitable_CheckPriceWithNothingBought_Counted()
+        {
+            Assert.True(BuyRanking.CountsAsSkippedProfitable(0, 10f, BuyVerdict.CheckPrice));
+        }
+
+        [Fact]
+        public void SkippedProfitable_UnitsBought_NotCounted()
+        {
+            Assert.False(BuyRanking.CountsAsSkippedProfitable(2, 10f, BuyVerdict.CheckPrice));
+        }
+
+        [Fact]
+        public void SkippedProfitable_NoProfit_NotCounted()
+        {
+            Assert.False(BuyRanking.CountsAsSkippedProfitable(0, 0f, BuyVerdict.CheckPrice));
+            Assert.False(BuyRanking.CountsAsSkippedProfitable(0, -5f, BuyVerdict.CheckPrice));
         }
     }
 }
