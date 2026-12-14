@@ -456,7 +456,7 @@ namespace AutoTraderSpeed.Scenarios
         /// the giver). Those hold only string ids and the giver, no reference to the quest object, but would
         /// otherwise stay in the quest journal of this session. Never throws.
         /// </summary>
-        private static void EndQuest(IScenarioContext ctx, QuestBase quest, Hero giver, HashSet<LogEntry> logsBefore, string checkName)
+        internal static void EndQuest(IScenarioContext ctx, QuestBase quest, Hero giver, HashSet<LogEntry> logsBefore, string checkName)
         {
             if (quest == null)
             {
@@ -509,7 +509,7 @@ namespace AutoTraderSpeed.Scenarios
 
         // A living notable of the trade town (deterministic for a fixed seed), else the owner clan's leader.
         // Not one that a quest already tracks: AfterFinalize removes the tracked object and its map tracker.
-        private static Hero PickQuestGiver(Settlement town)
+        internal static Hero PickQuestGiver(Settlement town)
         {
             QuestManager manager = Campaign.Current.QuestManager;
             Func<Hero, bool> usable = h => h != null && h.IsAlive && !manager.TrackedObjects.ContainsKey(h);
@@ -663,7 +663,7 @@ namespace AutoTraderSpeed.Scenarios
         /// delivery quests do, and has no dialogs, tasks, events or ticks. It has no SaveableTypeDefiner, so it
         /// must never be in QuestManager.Quests while the game saves (see setup.autosave-off).
         /// </summary>
-        private sealed class ScenarioDeliveryQuest : QuestBase
+        internal sealed class ScenarioDeliveryQuest : QuestBase
         {
             // Read by AutoTraderLogicConnector.ReadQuestDemands through reflection.
             private ItemObject _requestedItem;

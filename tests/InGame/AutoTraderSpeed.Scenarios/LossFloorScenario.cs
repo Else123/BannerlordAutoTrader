@@ -44,8 +44,8 @@ namespace AutoTraderSpeed.Scenarios
         private const int FixedThresholdsIndex = 1;
         private const int NearbyTownsIndex = 0;
         private const int SellThreshold = 0;
-        private const int Radius = 300;
-        private const int Transport = 5;
+        internal const int Radius = 300;
+        internal const int Transport = 5;
 
         // The price gap must be wide enough that the inventory's own price for one unit, which can differ a
         // little from the market-data price read here, cannot move the average out of the L..B window.
@@ -288,7 +288,7 @@ namespace AutoTraderSpeed.Scenarios
         /// other towns in the radius, or null when no good has a gap of at least <see cref="MinGapRatio"/>.
         /// The net offer is the mod's own formula: price * max(0, 1 - transport / 100 * distance / 100).
         /// </summary>
-        private static ItemObject PickGoods(Settlement town, out int local, out int bestNet, out string bestTown)
+        internal static ItemObject PickGoods(Settlement town, out int local, out int bestNet, out string bestTown)
         {
             local = 0;
             bestNet = 0;
@@ -352,7 +352,7 @@ namespace AutoTraderSpeed.Scenarios
             return pick;
         }
 
-        private static bool IsPlainTradeGood(ItemObject item)
+        internal static bool IsPlainTradeGood(ItemObject item)
         {
             return AutoTraderHelpers.IsTradeGood(item) && !AutoTraderHelpers.IsConsumable(item)
                 && !AutoTraderHelpers.IsLivestock(item) && !AutoTraderHelpers.IsSmithingMaterial(item)
@@ -379,7 +379,7 @@ namespace AutoTraderSpeed.Scenarios
         /// Dictionary of ItemObject to the internal struct ItemTradeData(float averagePrice, int numItemsPurchased)),
         /// reached by reflection. Remembers the first entry it replaced per item and puts it back.
         /// </summary>
-        private sealed class TradeRecord
+        internal sealed class TradeRecord
         {
             private readonly IDictionary _entries;
             private readonly Type _entryType;

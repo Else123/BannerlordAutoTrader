@@ -34,9 +34,12 @@ namespace AutoTraderSpeed.Scenarios
         private const int ManageHerdIndex = 1;
         private const int MountManagementOffIndex = 0;
 
-        // Highest buy threshold of the MCM range (0..200) and lowest sell threshold: the price gates stay open.
+        // Highest buy threshold of the MCM range (0..200): the buy gate stays open. The sell threshold is the
+        // highest of its range (0..300): a stack that reaches the price check is sold only at 3 times the
+        // average price, which no market offers, so the ordinary price path can neither sell the livestock in
+        // run 2 nor, with the loss floor off, hold it back. Only the herd rule can remove it from the party.
         private const int BuyThreshold = 200;
-        private const int SellThreshold = 0;
+        private const int SellThreshold = 300;
 
         // Longer than AutoTrader's 15-tick inventory display refresh: closing earlier breaks Gauntlet.
         private const int ScreenTicks = 30;
@@ -44,6 +47,8 @@ namespace AutoTraderSpeed.Scenarios
         private const double OpenTimeoutSeconds = 10;
 
         private const string CrashLogMarker = "Something terrible happened";
+        private const string HerdSurplusMarker = "livestock herd surplus";
+        private const string PriceBlockedMarker = "do not sell because price factor is less than sell threshold";
 
         public string Id => "autotrader.budget-damping";
 
@@ -97,6 +102,7 @@ namespace AutoTraderSpeed.Scenarios
             bool originalBuyPack = settings.BuyPackAnimals;
             bool originalDebug = settings.DebugMode;
             bool originalResupply = settings.Resupply;
+            bool originalNoLoss = settings.NoLossSales;
             FixedTroops troops = null;
             try
             {
@@ -119,6 +125,9 @@ namespace AutoTraderSpeed.Scenarios
                 settings.TradeBufferPercent = BufferPercent;
                 settings.DebugMode = true;
                 settings.Resupply = false;
+                // Loss floor off: with it on, run 2 held the sheep bought in run 1 ("[floor] Hold"), so the
+                // herd rule was never the only thing between the sheep and a sale.
+                settings.NoLossSales = false;
                 AutoTraderMcmSettings.Apply();
 
                 Hero.MainHero.ChangeHeroGold(PlayerGold - Hero.MainHero.Gold);
@@ -176,6 +185,17 @@ namespace AutoTraderSpeed.Scenarios
                     "livestock " + livestock2);
                 ctx.Check("run2.within-cap", livestock2 <= cap, "livestock <= " + cap, "livestock " + livestock2);
 
+                // The herd rule in isolation: run 2 never judged any livestock as surplus, and the price path
+                // (threshold 300 %, loss floor off) was the one that turned the livestock down, so it cannot
+                // have sold or held it. Without the second check the first would be vacuous if the stack
+                // had never reached the sell decision.
+                bool surplusLine = run2.Log.IndexOf(HerdSurplusMarker, StringComparison.Ordinal) >= 0;
+                ctx.Check("run2.no-herd-surplus-line", !surplusLine, "no '" + HerdSurplusMarker + "' in run 2's log lines",
+                    surplusLine ? "found" : "none");
+                bool priceBlocked = run2.Log.IndexOf(PriceBlockedMarker, StringComparison.Ordinal) >= 0;
+                ctx.Check("run2.price-path-closed", priceBlocked, "'" + PriceBlockedMarker + "' in run 2's log lines",
+                    priceBlocked ? "found" : "missing");
+
                 foreach (ScenarioStep step in TownFixture.LeaveTown())
                 {
                     yield return step;
@@ -195,6 +215,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.BuyPackAnimals = originalBuyPack;
                 settings.DebugMode = originalDebug;
                 settings.Resupply = originalResupply;
+                settings.NoLossSales = originalNoLoss;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
@@ -253,6 +274,7 @@ namespace AutoTraderSpeed.Scenarios
         private sealed class RunResult
         {
             public bool Completed;
+            public string Log = string.Empty;
         }
 
         // One AutoTrader run through TradeBehavior directly (AT-1 covers the menu wiring), closed with Done.
@@ -290,6 +312,7 @@ namespace AutoTraderSpeed.Scenarios
 
             // Let the town menu come back before the next run opens a screen again.
             yield return ScenarioStep.Ticks(SettleTicks);
+            result.Log = ModLogFile.ReadSince(logOffset);
             result.Completed = true;
         }
     }

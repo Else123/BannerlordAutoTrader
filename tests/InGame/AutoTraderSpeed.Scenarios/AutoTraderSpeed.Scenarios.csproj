@@ -95,6 +95,7 @@
     <Compile Include="FleetWeightScenario.cs" />
     <Compile Include="LossFloorScenario.cs" />
     <Compile Include="BudgetDampingScenario.cs" />
+    <Compile Include="WarehouseStorageScenario.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="SubModule.xml">
