@@ -1,0 +1,9 @@
+{
+  "Id": "example-profile",
+  "Name": "Example profile",
+  "Settings": {
+    "PricingMode": 1,
+    "BuyThreshold": 70,
+    "SellThreshold": 130
+  }
+}
