@@ -15,7 +15,7 @@ Before you begin, make sure you have the following installed:
 ### 1. Clone the Repository
 
 ```
-git clone https://github.com/Eskalior/BannerlordMods.git
+git clone https://github.com/Else123/BannerlordAutoTrader.git
 ```
 
 ### 2. Configure Your Environment
@@ -24,7 +24,7 @@ To make the project portable, we use a user-specific configuration file to point
 
 1. Copy the template file:
    ```
-   cd BannerlordMods/AutoTrader
+   cd BannerlordAutoTrader/AutoTrader
    copy paths.props.user.template paths.props.user
    ```
 
@@ -56,17 +56,12 @@ To make the project portable, we use a user-specific configuration file to point
 When you build the project, it will automatically deploy the mod to your Bannerlord installation:
 
 ```
-[BannerlordPath]\Modules\AutoTrader\
+[BannerlordPath]\Modules\AutoTraderSpeed\
 SubModule.xml
 bin\
     Win64_Shipping_Client\
         AutoTrader.dll
         AutoTrader.pdb
-GUI\
-    Brushes\
-        AutoTraderBrushes.xml
-    Prefabs\
-        AutoTraderConfigScreen.xml
 ModuleData\
     Languages\
         DE\

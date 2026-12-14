@@ -1,16 +1,69 @@
-# Bannerlord AutoTrader
+# AutoTraderSpeed
 
-![AutoTraderBanner](images/AutoTraderWarsails.png)
+![AutoTraderSpeed banner](images/AutoTraderWarsails.png)
 
-This is the repository for the AutoTrader mod for Mount & Blade II: Bannerlord.
+AutoTraderSpeed (module id `AutoTraderSpeed`, display name "AutoTrader Speed") is a fork of
+[AutoTrader](https://github.com/Eskalior/BannerlordAutoTrader) by Eskalior, a mod for Mount & Blade II:
+Bannerlord that trades goods, food, equipment and animals for your party. The fork keeps that base and adds
+safer selling rules, a ranked buy order, mount handling that follows the game's speed rules, and War Sails
+cargo weight. It is MIT licensed like the original; the original author is credited in
+[LICENSE.txt](LICENSE.txt). Fork maintained by GitHub user `Else123`.
+
+## Requirements
+
+- Mount & Blade II: Bannerlord v1.5.7 (`SubModule.xml` depends on `Native` v1.5.7).
+- Mod Configuration Menu (MCM) v5, module `Bannerlord.MBOptionScreen`. All settings live there.
+- A single-player campaign (the module is single-player only).
+
+## What this fork adds
+
+Each item links to its spec, which has the details and the acceptance results.
+
+- **Quest goods protection**: goods a running quest asks for are not sold or moved to the warehouse
+  ("Protect quest goods" in MCM). Quest rewards and goods you are meant to sell on are excluded.
+  [SPEC-QUEST-GOODS](docs/SPEC-QUEST-GOODS.md), [SPEC-QUEST-EXCLUSIONS](docs/SPEC-QUEST-EXCLUSIONS.md).
+- **No sale below purchase price** while a nearby town pays more ("Never sell below purchase price",
+  with a margin setting); works in both pricing modes. [SPEC-LOSS-FLOOR](docs/SPEC-LOSS-FLOOR.md).
+- **Buy order by profit per scarce resource**: purpose-driven buys (riding mounts, hardwood) come first, then
+  resale goods ranked by profit per gold or per cargo weight. [SPEC-BUY-RANKING](docs/SPEC-BUY-RANKING.md).
+- **Buy-back buffer**: a percentage band that stops the mod from buying livestock, spare mounts or hardwood
+  in one run and selling them again in the next. Nothing is stored in the savegame.
+  [SPEC-BUDGET-DAMPING](docs/SPEC-BUDGET-DAMPING.md).
+- **Speed- and upgrade-aware animal trading**: keeps spare mounts for foot soldiers and for pending troop
+  upgrades, and enough pack animals for the cargo. Land only; at sea it has no effect.
+  [Details](AutoTrader/src/SpeedTrading/README.md), [SPEC-MOUNT-LOGIC-DOCS](docs/SPEC-MOUNT-LOGIC-DOCS.md).
+- **War Sails cargo weight**: with "Cargo basis = Fleet cargo only (War Sails)" the carried weight counts
+  animals by their at-sea weight. Custom profiles work as MCM presets (see below).
+  [SPEC-WARSAILS-CARGO](docs/SPEC-WARSAILS-CARGO.md).
+- **German translation** of the MCM page and the on-screen messages (the game language selects it).
+  [SPEC-LOCALIZATION-DE](docs/SPEC-LOCALIZATION-DE.md).
 
 ## Installation
 
-Download and install the mod using:
-- [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=2875660601)
-- [Nexusmods](https://www.nexusmods.com/mountandblade2bannerlord/mods/135)
+This fork is not on Steam Workshop or Nexus Mods; those pages belong to the original AutoTrader. To use this
+fork, build it from source:
 
-Or build from source (see [Contributing](#contributing) below).
+1. Install the MSBuild toolchain with the .NET Framework 4.8 targeting pack (for example Visual Studio or
+   the Visual Studio Build Tools), the game, and MCM v5 from the Steam Workshop (the build references its
+   `MCMv5.dll`, see `McmBinPath` in `AutoTrader/Directory.Build.props`).
+2. Clone this repository and copy `AutoTrader/paths.props.user.template` to `AutoTrader/paths.props.user`.
+   Set `BannerlordPath` to your Bannerlord install folder. Without that file the build tries a few default
+   Steam library locations.
+3. Build `AutoTrader/src/AutoTrader.csproj` (old-style project, platform x64) with MSBuild, for example
+   `msbuild AutoTrader/src/AutoTrader.csproj /p:Configuration=Release /p:Platform=x64`.
+4. The post-build step copies the module into `<game>\Modules\AutoTraderSpeed` (DLL, `SubModule.xml`,
+   `ModuleData`). Enable "AutoTrader Speed" in the launcher.
+
+Further setup notes: [CONTRIBUTING.md](CONTRIBUTING.md). To get the original mod instead:
+[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=2875660601),
+[Nexus Mods](https://www.nexusmods.com/mountandblade2bannerlord/mods/135).
+
+## Configuration
+
+Open Mod Options (MCM) and pick "AutoTrader Speed". The options are
+grouped as Pricing, Budget & Capacity, Goods & Equipment, Supplies, Animals, Warehouse and Diagnostics, and
+there are four built-in presets (Merchant, Warlord, Blacksmith, Minimalist). A German translation is
+included.
 
 ## Custom profiles
 
@@ -51,14 +104,17 @@ To make your own profile as an MCM preset:
 3. MCM reads this folder for the presets of AutoTrader Speed, so the preset should show up in the preset
    dropdown of its page in Mod Options (restart the game if it does not).
 
+## Tests
+
+Unit tests for the engine-free logic need no game install: `dotnet test tests/SpeedTradingTests/SpeedTradingTests.csproj`.
+Scenarios that run inside a real campaign on a separate test rig are described in
+[tests/InGame/README.md](tests/InGame/README.md). A structure review snapshot is kept in
+[docs/REVIEW.md](docs/REVIEW.md).
+
+## Contributing
+
 Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for detailed setup instructions.
-
-**Quick Start:**
-
-1. Clone this repository
-2. Copy `AutoTrader/paths.props.user.template` to `AutoTrader/paths.props.user`
-3. Edit `paths.props.user` and set your Bannerlord installation path
-4. You are ready to build!
+The build steps are under Installation above.
 
 ## License
 
