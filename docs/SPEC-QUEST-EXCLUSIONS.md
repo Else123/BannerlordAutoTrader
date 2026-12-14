@@ -137,8 +137,10 @@ Files: 6 (`QuestDemands.cs`, `AutoTraderLogicConnector.Quests.cs`, `QuestDemands
       entries and `ImplicitQuestTypes` exist in `TaleWorlds.CampaignSystem.dll`; without it the tests are
       reported as skipped, not as passed.
 - [x] AC8 `ImplicitQuestTypes` and `Implicit(...)` agree (unit test: every listed type yields a demand).
-- [ ] AC9 Scenario phase D: the good named by `_exchangeItem` is sold, the log contains `ignoring`; phases
+- [x] AC9 Scenario phase D: the good named by `_exchangeItem` is sold, the log contains `ignoring`; phases
       A-C of `autotrader.quest-goods` are unchanged.
+      (in-game scenario `autotrader.quest-goods`, job `20261214-044529-7434`: `d.exchange-item-sold`,
+      `d.log-ignoring`, `d.requested-good-kept`, `d.log-kept`; phases a, b, c all passed, 51/51 checks)
 - [x] AC10 No Harmony patch, no savegame data, all existing unit tests stay green.
 
 ## Umsetzungs-Schritte (TODOs)
@@ -215,8 +217,9 @@ and the question whether to protect only the demanded amount or to buy quest goo
 - Mode: normal
 - Welle 1: [x] #1
 - Welle 2: [x] #2 [x] #3
-- Welle 3: [x] #4 [x] #5 (phase D written and built, not run in game)
-- Welle 4: [ ] #6 (host tests 139 green, mod and scenario builds green; in-game suite `AT` pending)
+- Welle 3: [x] #4 [x] #5 (phase D written, built and run in game)
+- Welle 4: [x] #6 (unit tests, mod and scenario builds green; in-game suite `AT` run)
+- 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
 - AC: see above
 - Notes:
   - Step 2 edits `AutoTraderLogicConnector.Quests.cs`; the trading core is edited elsewhere in parallel,

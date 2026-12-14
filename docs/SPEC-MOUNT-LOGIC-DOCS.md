@@ -137,6 +137,7 @@ plus 2 for the optional scenario (new `SpeedModelScenario.cs`, the scenarios csp
 - [ ] AC8 (optional) Scenario `autotrader.speed-model` passes on the rig: with herd `<= men`, speed with
       `foot + 20` spare mounts equals speed with `foot`; with herd `> men` it is lower; speed with `foot`
       is higher than with `foot - 10`.
+      Open: the optional scenario `autotrader.speed-model` was deliberately not built, so no evidence exists.
 
 ## Umsetzungs-Schritte (TODOs)
 
@@ -207,8 +208,9 @@ calculation; the formula was only calibrated by comment against v1.4.7.
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
 - Welle 1: [x] #1 [x] #2 [x] #3 [x] #4
-- Welle 2: [ ] #5 (optional)
+- Welle 2: [ ] #5 (optional, deliberately not built)
 - Welle 3: [x] #6
+- 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped. No scenario in the suite covers AC8.
 - AC: see above
 - Notes:
   - Run before `SPEC-LOCALIZATION-DE.md`: both edit `AutoTraderMcmSettings.cs`; the new label is then

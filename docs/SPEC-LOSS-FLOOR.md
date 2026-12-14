@@ -201,25 +201,57 @@ MCM and csproj changes are one- or two-line touches.
 - [ ] AC1 A stack with average purchase price P, a price here below P and a town within the search
       radius paying at least P after the transport discount is not sold; it is recorded as
       price-blocked, and the debug log shows `[floor] Hold` with the best town price and distance.
-- [ ] AC2 The same stack is not vetoed when no town in the radius pays at least P after the
+      (unit test `LossFloorTests.Hold_WhenNearbyMarketCoversCost`; in-game scenario
+      `autotrader.loss-floor` phase A, job `20261214-044529-7434`: `a.good-kept`, `a.log-hold`, log line
+      `[floor] Hold here=207 paid=653 best=1236@219.9733`)
+      Open: "recorded as price-blocked" (`NotePriceBlocked`, engine-bound) has no test and no log line.
+- [x] AC2 The same stack is not vetoed when no town in the radius pays at least P after the
       discount; the mode's trigger decides.
-- [ ] AC3 The same stack is not vetoed while the party is over its cargo quota.
-- [ ] AC4 Stacks without a purchase record (loot, production, quest rewards, modifier stacks) are
+      (unit tests `LossFloorTests.NoBetterMarket_WhenTransportEatsMargin`, `NoBetterMarket_WhenOffersEmpty`;
+      in-game phase B, job `20261214-044529-7434`: `b.good-sold`, `b.log-no-better-market`, `b.log-no-held-note`)
+- [x] AC3 The same stack is not vetoed while the party is over its cargo quota.
+      (unit test `LossFloorTests.Overloaded_NeverHolds`; in-game phase C, job `20261214-044529-7434`:
+      `c.good-sold`, `c.log-overloaded`)
+- [x] AC4 Stacks without a purchase record (loot, production, quest rewards, modifier stacks) are
       decided exactly as today's no-record path in rumours mode and as today in thresholds mode.
-- [ ] AC5 Rumours mode: a stack with a record still sells at `price >= 1.25 * P`, unless AC1
+      (unit tests `LossFloorTests.NoBasis_WhenAveragePurchaseIsZero`, `SellRulesTests.Veto_NotWithoutPurchaseRecord`,
+      `Rumours_WithoutRecord_UsesAverageOnly`, `Thresholds_ComparesToAverageOnly`)
+      Engine side by decompile (v1.5.7, `TradeSkillCampaignBehavior`): `GetAveragePriceForItem` returns 0
+      when `ItemsTradeData` has no entry, `GetProjectedProfit` returns 0 for any stack with an item
+      modifier before the lookup, and entries are written only by trading purchases.
+      Limit: the record is kept per item, not per stack. Loot, production or quest rewards of an item
+      the player has also bought share that item's average and are treated as having a record.
+- [x] AC5 Rumours mode: a stack with a record still sells at `price >= 1.25 * P`, unless AC1
       vetoes it (only possible with a margin above 25 %).
-- [ ] AC6 Rumours mode: a stack with a record below `1.25 * P` is no longer blocked forever; it sells
+      (unit tests `SellRulesTests.Rumours_ProfitTaking_SellsAt125PercentOfPaid`,
+      `Veto_AppliesOnPricePathForAnyGood`, `LossFloorTests.Margin_RaisesFloor`; unit tests only, the rig
+      scenario runs in thresholds mode)
+- [x] AC6 Rumours mode: a stack with a record below `1.25 * P` is no longer blocked forever; it sells
       when `price / average > 1.2` and the veto does not hold.
-- [ ] AC7 Thresholds mode: the veto applies the same way (today there is no purchase check).
-- [ ] AC8 Armor and weapons released by the tier rule are vetoed under AC1's conditions; budgeted
+      (unit tests `SellRulesTests.Rumours_BelowProfitTaking_StillSellsOnGoodMarketPrice`,
+      `Trigger_IsMonotonicInPrice_SoBetterMarketAlsoSells`; unit tests only)
+- [x] AC7 Thresholds mode: the veto applies the same way (today there is no purchase check).
+      (unit tests `SellRulesTests.Thresholds_ComparesToAverageOnly`, `Veto_AppliesOnPricePathForAnyGood`;
+      in-game scenario `autotrader.loss-floor` runs in thresholds mode, `setup.config`, `a.good-kept`,
+      job `20261214-044529-7434`)
+- [x] AC8 Armor and weapons released by the tier rule are vetoed under AC1's conditions; budgeted
       animal sales and food above the per-stack cap never are.
-- [ ] AC9 With "Never sell below purchase price" off, no veto is applied anywhere.
+      (unit tests `SellRulesTests.Veto_AppliesToArmorAndWeaponReleasedByTierRule`,
+      `Veto_NotForOtherGoodsReleasedWithoutPriceCheck` (covers food above the cap, which is `Sell` with
+      `SellBudget.None` and not armor or weapon), `Veto_NeverForBudgetedAnimalSales`; unit tests only)
+- [x] AC9 With "Never sell below purchase price" off, no veto is applied anywhere.
+      (unit tests `SellRulesTests.Veto_NotWhenOptionOff`, `LossFloorTests.Disabled_NeverHolds`; unit tests
+      only, not run in game)
 - [x] AC10 No Harmony patch, no savegame data written by the mod, at most one town scan per stack
       with a record, all existing unit tests stay green.
-- [ ] AC11 When the veto held at least one stack, the run prints one on-screen line after the trade
+- [x] AC11 When the veto held at least one stack, the run prints one on-screen line after the trade
       summary that names each held good and the town of its best net offer, at most four entries
       and then "and N more" (same shape as the "Kept for quests" note). Nothing is printed when
       nothing was held.
+      (unit tests `LossFloorTests.DescribeHeld_NamesGoodsAndTowns`, `DescribeHeld_CapsAtFourAndCountsTheRest`,
+      `DescribeHeld_ReturnsNullWhenNothingHeld`; in-game, job `20261214-044529-7434`: `a.log-held-note`
+      (`Held for a better market: Felt (Saneopa)`, printed right after the `AutoTrader: sold ...` summary
+      line in `AutoTrader.log`), `b.log-no-held-note`; another run printed `... Sheep (Husn Fulq) and 5 more`)
 
 ## Umsetzungs-Schritte (TODOs)
 
@@ -310,10 +342,10 @@ improvement A ("no sale below purchase price while a known market pays more").
 - Mode: normal
 - Welle 1: [x] #1 [x] #2 [x] #3
 - Welle 2: [x] #4
-- Welle 3: [x] #5 (scenario compiled, not yet run in game)
-- Welle 4: [ ] #6
-- AC: AC10 ticked (review + build + unit tests). AC1-AC9 and AC11 are covered by unit tests on
-  `LossFloor` / `DescribeHeld` and the code path, but stay open until the in-game scenario ran.
+- Welle 3: [x] #5 (scenario built and run in game)
+- Welle 4: [x] #6
+- 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
+- AC: AC1 and AC4 stay open (one clause each without evidence, see the `Open:` lines); all others ticked.
 - Notes:
   - Closed `[OPEN]` before #5 (ilspy, v1.5.7): `TradeSkillCampaignBehavior` has the private field
     `Dictionary<ItemObject, ItemTradeData> ItemsTradeData`; `ItemTradeData` is an internal struct with the

@@ -210,8 +210,20 @@ because eight of them are small touches of existing strings; D1 (b) removes five
 - [ ] AC6 With the game language set to Deutsch, the MCM page shows German option names, hints, group
       names, dropdown values and preset names, and each of the 17 messages/menu texts appears in German
       (manual check list below).
-- [ ] AC7 With the game language English, every text reads exactly as before (diff review: the English
+- [x] AC7 With the game language English, every text reads exactly as before (diff review: the English
       literals changed only by the added `{=key}` prefix).
+      (mechanical diff review `9cd3ed4` -> `HEAD`: all string literals of the 9 touched `AutoTrader/src` files
+      (378 before) extracted via `git show`, leading `{=key}` stripped, multiset compared. No literal changed
+      its words. `AutoTraderMcmSettings.cs`: 167 literals all identical, only 5 new literals in an added code
+      comment. Known, intended exceptions, all rendering the same English text: (1) `{n}`/`$"{x}"` interpolations
+      became `{NAME}` text variables (`AutoTraderLogic.cs`, `WarehouseBehavior.cs`, `AutoTraderSubModule.cs`
+      version warning, merged from 3 parts into one with `{MOD_VERSION}`/`{GAME_VERSION}`); (2) `\n` after
+      "...is:" and the space before the quest read-failure message are now concatenated outside the
+      `TextObject`; (3) the list tails " and N more" come from `AutoTraderHelpers.AndMore`; (4) the key
+      `ATNoFleet` was renamed `AutoTrader_Msg_NoFleet`, text identical; (5) `TextSafe` replaces `{`/`}` in
+      item, town and party names with `(`/`)` inside these messages. The welcome message text did not change
+      (`Options -> Mod Options (MCM)` was already there). The rig (English UI, job `20261214-044529-7434`)
+      shows `Kept for quests: ...`, `Held for a better market: ...`, `Performing AutoTrade` as expected.)
 - [x] AC8 Debug log and diagnostic output are unchanged and English.
 - [x] AC9 Saved settings are unaffected by the label change (same `Id`, same indices); all 219 existing unit
       tests stay green (228 with the 9 new ones).
@@ -285,7 +297,8 @@ file is never loaded, and a German translation needs a key scheme and a test.
 - Mode: normal
 - Welle 1: [x] #1
 - Welle 2: [x] #2 [x] #3 [x] #4 [x] #5 [x] #6
-- Welle 3: [~] #7 (test green, stage build green; manual German check open)
+- Welle 3: [~] #7 (test green, build green; manual German check open)
+- 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped. The rig runs in English and cannot cover AC6.
 - AC: AC1-5, AC8, AC9 done; AC6 (German UI) and AC7 (English unchanged in game) need the game, see Verification
 - Notes:
   - `DE/language_data.xml` deliberately carries no `name` and no `text_processor` attribute: `LanguageData.Deserialize`

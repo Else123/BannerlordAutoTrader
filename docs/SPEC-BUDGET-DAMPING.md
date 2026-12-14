@@ -172,7 +172,7 @@ touch the same files three times.
 
 ## Akzeptanzkriterien
 
-- [x] AC1 (unit tests; in-game scenario `autotrader.budget-damping` compiled, not run) Livestock, buffer 10 %, 50 members, 10 pack animals, 0 livestock, `BuyLivestock` on: one
+- [x] AC1 (unit tests; in-game scenario `autotrader.budget-damping` passed, job `20261214-044529-7434`, 14/14 checks: `run1.within-cap`, `run2.no-livestock-sold`; see the caveat in Status) Livestock, buffer 10 %, 50 members, 10 pack animals, 0 livestock, `BuyLivestock` on: one
       run buys at most 35 livestock; the next run with the same party sells none.
 - [x] AC2 Buying livestock never raises `pack + livestock + kept spare mounts` above
       `members - band`.
@@ -279,10 +279,19 @@ improvement C ("damping of the budgets").
 - Welle 1: [x] #1 [x] #2
 - Welle 2: [x] #3 [x] #4
 - Welle 3: [x] #5
-- Welle 4: [x] #6 (compiled only, not run in game)
-- Welle 5: [ ] #7 (build and unit tests done; rig run and suite AT entry open)
+- Welle 4: [x] #6 (built and run in game, see the 2026-12-14 line)
+- Welle 5: [x] #7 (build, unit tests and rig run done)
+- 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
 - AC: see above
 - Notes:
+  - Caveat on the in-game evidence for AC1: the town offered only 16 livestock (cap was 35), so run 1
+    bought 16 (`run1.bought-livestock`, `run1.within-cap`: the cap itself was not reached in game; the
+    35 limit is proven by the unit tests). In run 2 the mount plan had no livestock sale and the sell
+    gate returned `CheckPrice: no rule applies` for sheep (0 log lines `livestock herd surplus`), but
+    the scenario runs with sell threshold 0, so the sheep reached the price path and were kept there by
+    the loss floor (`[floor] Hold here=46 paid=50`). So `run2.no-livestock-sold` shows the absence of
+    the herd-surplus sale only together with that log evidence. Livestock inside the herd room remains
+    subject to ordinary price selling (existing behaviour, out of scope of this spec).
   - Found during the analysis (not in scope): smelt-fodder weapons may be bought without limit.
     `BuyGate.cs:114` buys cheap fodder while the hardwood count is below the target. The count rises
     only when the player actually smelts, so every run in every town buys all cheap fodder again,

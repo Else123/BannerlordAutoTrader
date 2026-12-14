@@ -163,18 +163,43 @@ one- or two-line touches; no sensible split.
 
 - [ ] AC1 An item referenced by an `ItemObject` field of an ongoing quest is neither sold nor
       stored in the warehouse; the debug log names the quest.
-- [ ] AC2 With `HeadmanNeedsGrainIssueQuest` ongoing, grain is kept; with
+      (unit tests `QuestDemandsTests.TryMatch_ItemDemand_MatchesSameId`, `ItemFilterTests.Sell_NeededForQuest_IsFiltered`,
+      `Sell_NeededForQuest_ReasonNamesQuest`; in-game scenario `autotrader.quest-goods` phase A, job
+      `20261214-044529-7434`: `a.requested-kept`, `a.control-sold`, `a.log-protecting`, `a.log-filter-quest`)
+      Open: "not stored in the warehouse" has no test and no in-game check (no scenario deposits goods while a quest runs).
+- [x] AC2 With `HeadmanNeedsGrainIssueQuest` ongoing, grain is kept; with
       `ArmyNeedsSuppliesIssueQuest` ongoing, grain, wine and all livestock are kept.
-- [ ] AC3 With a weapon-class demand, weapons of that class are kept, other weapons are not.
+      (unit tests `QuestDemandsTests.Implicit_HeadmanNeedsGrain_DemandsGrain`,
+      `Implicit_ArmyNeedsSupplies_DemandsGrainWineLivestock`, `TryMatch_AnyLivestock_MatchesLivestockOnly`;
+      unit tests only, the rig has no such quest)
+- [x] AC3 With a weapon-class demand, weapons of that class are kept, other weapons are not.
+      (unit tests `QuestDemandsTests.TryMatch_WeaponClass_MatchesClass`, `TryMatch_WeaponClass_NullWeaponClassMatchesNothing`;
+      unit tests only)
 - [ ] AC4 Roster elements flagged `IsQuestItem` are never sold or stored.
-- [ ] AC5 Buying behaves exactly as before (same decisions with and without an ongoing quest).
-- [ ] AC6 With "Protect quest goods" off, the run behaves exactly as before.
-- [ ] AC7 After the quest has ended, the goods are sold again in the next run.
-- [ ] AC8 A quest that throws while being inspected does not abort the run; the other quests are
+      (in-game, job `20261214-044529-7434`: `setup.quest-item-flagged`, `a.quest-item-kept`, `b.quest-item-kept`:
+      3 flagged linen stay in the party, also with protection off)
+      Open: "stored" (warehouse deposit) has no test and no in-game check.
+- [x] AC5 Buying behaves exactly as before (same decisions with and without an ongoing quest).
+      (unit tests `ItemFilterTests.Buy_NeededForQuest_IsNotFiltered`; the quest need is evaluated on the sell side
+      only; not exercised in game, the scenario runs with goods buying off)
+- [x] AC6 With "Protect quest goods" off, the run behaves exactly as before.
+      (in-game phase B, job `20261214-044529-7434`: `b.requested-sold`, `b.log-protection-off`,
+      `b.log-no-quest-filter`, `b.log-no-kept`, `b.summary-sold-booked`)
+- [x] AC7 After the quest has ended, the goods are sold again in the next run.
+      (in-game phase C, job `20261214-044529-7434`: `c.quest-ended`, `c.requested-sold`,
+      `c.log-no-quest-filter`, `c.log-kept-without-x`)
+- [x] AC8 A quest that throws while being inspected does not abort the run; the other quests are
       still honoured.
-- [ ] AC9 When goods were held back, the run prints one line `Kept for quests: ...`; when nothing
+      (unit tests `QuestDemandsTests.Collect_ReaderThrows_OtherQuestsStillHonoured`, `Collect_ReaderThrows_ReportsTheError`;
+      unit tests only)
+- [x] AC9 When goods were held back, the run prints one line `Kept for quests: ...`; when nothing
       was held back, it prints none.
-- [ ] AC10 No Harmony patch, no savegame data, all existing unit tests stay green.
+      (in-game, job `20261214-044529-7434`: `a.log-kept` (`Kept for quests: Pottery, Linen`), `d.log-kept`,
+      `b.log-no-kept`, `c.log-kept-without-x`; unit tests `ItemFilterTests.IsKeptOnlyForQuest_*`)
+- [x] AC10 No Harmony patch, no savegame data, all existing unit tests stay green.
+      (unit tests 230 passed, 2 skipped on `556864e`; grep of `AutoTrader/src` for Harmony, `SaveableTypeDefiner`
+      and `SyncData` finds nothing in the quest files, only the existing `SyncData` of `AutoTraderBehavior` and
+      `WarehouseBehavior`)
 
 ## Umsetzungs-Schritte (TODOs)
 
@@ -265,8 +290,9 @@ Finding that led here (T-0577): Redux protects quest goods, our fork has no ques
 - Welle 1: [x] #1 [x] #2 [x] #3
 - Welle 2: [x] #4
 - Welle 3: [x] #5
-- Welle 4: [x] #6 (written and built; not yet run in game)
-- Welle 5: [ ] #7 (build and 114 unit tests green; in-game suite `AT` pending)
+- Welle 4: [x] #6 (written, built and run in game)
+- Welle 5: [x] #7 (build, unit tests and in-game suite `AT` done)
+- 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
 - AC: see above
 - Notes: Design credit - the reflection idea follows AutoTrader Redux (Unknown-Won, MIT); no code
   copied.

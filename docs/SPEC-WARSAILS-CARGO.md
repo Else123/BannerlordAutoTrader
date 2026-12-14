@@ -121,19 +121,35 @@ new, the scenarios `csproj`).
 
 ## Akzeptanzkriterien
 
-- [ ] AC1 With the fleet basis on and at least one ship, `WarsailsHelper.GetFleetTotalWeightCarried(party)`
+- [x] AC1 With the fleet basis on and at least one ship, `WarsailsHelper.GetFleetTotalWeightCarried(party)`
       equals `Campaign.Current.Models.InventoryCapacityModel.CalculateTotalWeightCarried(party, true,
       false).ResultNumber`.
-- [ ] AC2 After adding `N` spare mounts to the party, the helper's weight rises by `50 * N` (no sea perks in
+      (in-game scenario `autotrader.fleet-weight`, job `20261214-044529-7434`: `setup.ship`, `setup.basis`,
+      `ac1.equals-sea-weight`, helper weight 10 == model sea weight 10)
+- [x] AC2 After adding `N` spare mounts to the party, the helper's weight rises by `50 * N` (no sea perks in
       the scenario); before the fix it rose by `0`.
+      (in-game `ac2.mounts-add-weight`, job `20261214-044529-7434`: N = 4 mounts, rise 200 = 50 * 4, 10 -> 210)
+      (before the fix: `git show 450fbf8` shows the call `{ mobileParty, false, false }`, i.e. `isCurrentlyAtSea = false`.
+      Decompile of `NavalDLC.dll` `NavalDLCInventoryCapacityModel.CalculateTotalWeightCarried`: the sea-only mount
+      block sits under `if (isCurrentlyAtSea)`, otherwise only `BaseModel.CalculateTotalWeightCarried` runs, and
+      `GetItemEffectiveWeight` with `false` delegates to `DefaultInventoryCapacityModel.GetItemEffectiveWeight`,
+      which returns `0f` for every `HasHorseComponent` item. So the rise was `0`; no red run on the unfixed code.)
 - [x] AC3 The capacity call (`:93`) still passes `isCurrentlyAtSea = true`; the comment at `:151` matches
       the call.
-- [ ] AC4 With the land basis (default) `GetCurrentWeight` and `GetInventoryCapacity` return the same values
+- [x] AC4 With the land basis (default) `GetCurrentWeight` and `GetInventoryCapacity` return the same values
       as before (the fleet path is not entered).
+      (`git show 450fbf8` touches `AutoTrader/src` only in `WarsailsHelper.GetFleetTotalWeightCarried`;
+      `AutoTraderLogicConnector.Party.cs` is unchanged since `9cd3ed4`, and `GetCurrentWeight`/`GetInventoryCapacity`
+      use the fleet figures only when `TryGetFleetFigures` passes `UseMaxFleetCapacityValue`; in the rig job
+      `20261214-044529-7434` every `[config]` line has `fleet=False` (12 of 12), `AutoTrader.log` has 0 lines
+      `Using FleetCargoCapacity`/`Using FleetTotalWeightCarried` and 468 lines ` - InventoryCapacity:`, and
+      `buy-ranking` reports `members 51, capacity 1030` = 10 + 51 * 20.)
 - [ ] AC5 `README.md` has an English section "Custom profiles" with the verified folder, a verified example
       file and the statement that MCM has no "save as preset" button.
+      Open: the folder and the example file body are not verified in game (step 3 open, see Notes).
 - [ ] AC6 A preset file made by following the README appears in the preset dropdown after a restart and
       loads its values (manual check).
+      Open: manual check, no evidence.
 - [x] AC7 No Harmony patch, no savegame data, no change to the four built-in presets; all 125 existing unit
       tests stay green.
 
@@ -197,10 +213,11 @@ saved profiles; the game has no ship cargo roster, and MCM presets already cover
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
-- Welle 1: [x] #1 (scenario written and compiled; red run not done) [ ] #3 (open, see Notes)
+- Welle 1: [x] #1 (scenario written, built and run green in game; red run on the unfixed code not done) [ ] #3 (open, see Notes)
 - Welle 2: [x] #2 [ ] #4 (README section written without the folder/body; see Notes)
-- Welle 3: [ ] #5 (build and 125 unit tests green; rig suite AT and AC6 not run)
-- AC: AC3, AC7 done; AC1, AC2, AC4, AC5, AC6 open (need the rig run or the game)
+- Welle 3: [ ] #5 (build, unit tests and rig suite `AT` done; AC6 manual check not run)
+- 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
+- AC: AC1, AC3, AC7 done; AC2, AC4, AC5, AC6 open (see the `Open:` lines)
 - Notes:
   - 2026-12-13 impl: flag change verified by decompile (`NavalDLCInventoryCapacityModel` and
     `DefaultInventoryCapacityModel.CalculateTotalWeightCarried`: 2nd parameter is `isCurrentlyAtSea`).
@@ -212,8 +229,7 @@ saved profiles; the game has no ship cargo roster, and MCM presets already cover
     (`BaseSettingsJsonConverter`, `JsonSettingsPreset.LoadPreset`). NOT confirmed on this install: no
     `Presets` folder and no `AutoTraderSpeed_v3.json` exist yet (only `AutoTraderSpeed_v2.json`). The README
     therefore omits the folder and body until a preset file is proven in game (AC5, AC6).
-  - Scenario `autotrader.fleet-weight` is not yet in the `AT` suite list in `Invoke-TestRig.ps1` (separate
-    repo, `Scenarios = @(...)`); add it there before the rig run.
+  - Scenario `autotrader.fleet-weight` runs in the `AT` suite (job `20261214-044529-7434`, 8 checks, all passed).
   - The helper is called only under the fleet basis; the land path is not touched.
   - Animal policy at sea and the advisor/`BuyGate` assumptions are listed in Kontext as follow-up work,
     decision D1 (b).

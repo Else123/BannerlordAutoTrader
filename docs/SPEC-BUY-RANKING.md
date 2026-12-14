@@ -167,11 +167,18 @@ Files: 2 production (1 new) plus the csproj, 4 test (2 new).
       tier.
 - [x] AC3 Profit is `averagePrice - price` for every candidate; a purchase record for the same good
       no longer changes its rank.
-- [ ] AC4 With gold far above need, resale candidates are ordered by profit per weight; with cargo
+- [x] AC4 With gold far above need, resale candidates are ordered by profit per weight; with cargo
       space far above need, by profit per gold; in between by the combined score.
+      (unit tests `BuyRankingTests`: `CapacityBound_PrefersProfitPerWeight`,
+      `GoldBound_PrefersProfitPerGold`, `Mixed_BalancesBoth`; in-game scenario `autotrader.buy-ranking`,
+      job `20261214-044529-7434`: `A.descending` and `A.dominant` (11 of 11 Gold-bound), `B.descending`
+      and `B.dominant` (11 of 11 Capacity-bound))
 - [x] AC5 Candidates with equal tier and score keep the merchant roster order.
-- [ ] AC6 Each candidate logs score, dominant resource and purpose; each pass logs gold left,
+- [x] AC6 Each candidate logs score, dominant resource and purpose; each pass logs gold left,
       capacity left and the number of skipped candidates with positive profit.
+      (in game, job `20261214-044529-7434`, `AutoTrader.log`: lines `[rank] score=... dominant=...
+      purpose=...` and `[rank] pass end: gold left=... capacity left=... skipped profitable=...`;
+      scenario checks `A.pass-end`, `B.pass-end`, `A.descending`, `B.descending` parse them)
 - [x] AC7 For the same merchant stock and party state, the set of goods that pass `CanBuy` and the
       units each gate allows are unchanged; only the order differs.
 - [x] AC8 No division by zero for zero weight, zero price or a non-positive budget; no savegame
@@ -248,7 +255,8 @@ improvement B ("buy order by profit per scarce resource").
 - Welle 1: [x] #1
 - Welle 2: [x] #2
 - Welle 3: [x] #3
-- Welle 4: [ ] #4
+- Welle 4: [x] #4
+- 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
 - AC: see above
 - Notes:
   - The ranking is greedy: it fixes the order, not the amounts. Per-good caps and per-unit gates can
