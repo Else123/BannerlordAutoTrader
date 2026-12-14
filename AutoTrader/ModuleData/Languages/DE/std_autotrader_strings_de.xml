@@ -148,5 +148,58 @@
     <string id="AutoTrader_Msg_DebugActive" text="WARNUNG: Der AutoTrader-Debug-Modus ist aktiv. Das macht den Autohandel deutlich langsamer." />
     <string id="AutoTrader_Msg_WarehouseLoaded" text="Lager ({TOWN}): {PARTY} hat {COUNT} Waren für {GOLD} Gold gekauft und geladen, {LEFT} übrig." />
     <string id="AutoTrader_Msg_WarehouseConsigned" text="Lager ({TOWN}): {COUNT} Waren für {GOLD} Gold in Kommission verkauft, {LEFT} übrig." />
+    <string id="AutoTrader_Report_Title" text="Handelsbericht" />
+    <string id="AutoTrader_Report_TabBought" text="Gekauft ({N})" />
+    <string id="AutoTrader_Report_TabSold" text="Verkauft ({N})" />
+    <string id="AutoTrader_Report_TabKept" text="Behalten ({N})" />
+    <string id="AutoTrader_Report_ColItem" text="Ware" />
+    <string id="AutoTrader_Report_ColQty" text="Anz." />
+    <string id="AutoTrader_Report_ColPrice" text="Preis" />
+    <string id="AutoTrader_Report_ColTotal" text="Summe" />
+    <string id="AutoTrader_Report_ColProfit" text="Gewinn" />
+    <string id="AutoTrader_Report_ColReason" text="Grund" />
+    <string id="AutoTrader_Report_NetGold" text="Netto-Gold" />
+    <string id="AutoTrader_Report_RealisedProfit" text="Realisierter Gewinn" />
+    <string id="AutoTrader_Report_Cargo" text="Laderaum" />
+    <string id="AutoTrader_Report_Speed" text="Tempo" />
+    <string id="AutoTrader_Report_RunOf" text="Durchlauf {I} von {N}" />
+    <string id="AutoTrader_Report_TownAndDay" text="{TOWN}, Tag {DAY}" />
+    <string id="AutoTrader_Report_Empty" text="Noch kein Handel. Nutzt „Waren automatisch handeln“ in einer Stadt oder einem Hafen." />
+    <string id="AutoTrader_Report_Aborted" text="Durchlauf abgebrochen - nur der gebuchte Teil wird gezeigt." />
+    <string id="AutoTrader_Report_HintCargo" text="Getragenes Gewicht vor und nach dem Durchlauf im Vergleich zur Kapazität. Auf See zählt die ganze Flotte." />
+    <string id="AutoTrader_Report_HintSpeed" text="Kartentempo Eurer Gruppe vor und nach dem Durchlauf." />
+    <string id="AutoTrader_Report_HintNoProfit" text="Kein Kaufbeleg (vor diesem Spielstand gekauft, gefunden oder mit Qualitätsmodifikator)." />
+    <string id="AutoTrader_Report_HintNearby" text="Beste Preise in der Nähe: {LIST}" />
+    <string id="AutoTrader_Report_MenuOption" text="Handelsbericht" />
+    <string id="AutoTrader_Mcm_ShowTradeReport_Name" text="Handelsbericht nach jedem Durchlauf zeigen" />
+    <string id="AutoTrader_Mcm_ShowTradeReport_Hint" text="Öffnet den Handelsbericht, wenn „Waren automatisch handeln“ fertig ist. Aus: nur die Chatzeile; den Bericht öffnet Ihr im Stadtmenü." />
+    <string id="AutoTrader_Report_ChatSuffix" text="Details: Handelsbericht." />
+    <string id="AutoTrader_Report_Done" text="Fertig" />
+    <string id="AutoTrader_Report_Reason_ResaleProfit" text="Weiterverkaufsgewinn" />
+    <string id="AutoTrader_Report_Reason_FoodReserveRestock" text="Nahrungsreserve" />
+    <string id="AutoTrader_Report_Reason_RidingMountForSpeed" text="Reittier für Tempo" />
+    <string id="AutoTrader_Report_Reason_PackAnimalForCargo" text="Packtier für Laderaum" />
+    <string id="AutoTrader_Report_Reason_LivestockForHerd" text="Vieh für die Herde" />
+    <string id="AutoTrader_Report_Reason_HardwoodForSmithing" text="Hartholz oder Schmelzgut zum Schmieden" />
+    <string id="AutoTrader_Report_Reason_ProfitTargetReached" text="Gewinnziel erreicht" />
+    <string id="AutoTrader_Report_Reason_BetterPriceHere" text="Hier besserer Preis als in der Nähe" />
+    <string id="AutoTrader_Report_Reason_HerdSurplus" text="Herdenüberschuss" />
+    <string id="AutoTrader_Report_Reason_SpareMount" text="Ersatzreittier" />
+    <string id="AutoTrader_Report_Reason_GearWithinTierLimit" text="Innerhalb der Ausrüstungsstufe" />
+    <string id="AutoTrader_Report_Reason_FoodAboveStackLimit" text="Nahrung über dem Stapellimit" />
+    <string id="AutoTrader_Report_Reason_LivestockAsJunk" text="Vieh als Überschuss verkauft" />
+    <string id="AutoTrader_Report_Reason_BetterMarketNearby" text="Besserer Markt in der Nähe" />
+    <string id="AutoTrader_Report_Reason_BelowPurchasePrice" text="Unter dem Einkaufspreis" />
+    <string id="AutoTrader_Report_Reason_QuestGoods" text="Questwaren" />
+    <string id="AutoTrader_Report_Reason_FoodReserve" text="Nahrungsreserve" />
+    <string id="AutoTrader_Report_Reason_NeededForUpgradesOrSpeed" text="Für Aufwertungen oder Tempo gebraucht" />
+    <string id="AutoTrader_Report_Reason_NeededForCargo" text="Für den Laderaum gebraucht" />
+    <string id="AutoTrader_Report_Reason_NeededForHerd" text="Für die Herde gebraucht" />
+    <string id="AutoTrader_Report_Reason_Locked" text="Im Inventar gesperrt" />
+    <string id="AutoTrader_Report_Reason_PlayerCrafted" text="Selbst gefertigt" />
+    <string id="AutoTrader_Report_Reason_SmeltFodder" text="Schmelzgut für Hartholz" />
+    <string id="AutoTrader_Report_Reason_HardwoodReserve" text="Hartholzreserve" />
+    <string id="AutoTrader_Report_Reason_MerchantOutOfGold" text="Händler ohne Gold" />
+    <string id="AutoTrader_Report_Reason_OverCargoQuota" text="Über der Laderaumquote" />
   </strings>
 </base>

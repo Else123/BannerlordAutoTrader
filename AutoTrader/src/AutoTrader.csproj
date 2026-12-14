@@ -196,6 +196,10 @@
     <Compile Include="Report\TradeRunReport.cs" />
     <Compile Include="Report\TradeReportRecorder.cs" />
     <Compile Include="Report\TradeReportHistory.cs" />
+    <Compile Include="Report\ReportColors.cs" />
+    <Compile Include="Report\ReportTexts.cs" />
+    <Compile Include="Report\TradeReportView.cs" />
+    <Compile Include="Report\TradeReportPresenter.cs" />
     <Compile Include="Trading\SellGate.cs" />
     <Compile Include="Trading\BuyGate.cs" />
     <Compile Include="Trading\BuyRanking.cs" />

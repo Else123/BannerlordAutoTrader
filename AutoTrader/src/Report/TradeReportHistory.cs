@@ -18,10 +18,13 @@ namespace AutoTrader.Report
             get { return _reports; }
         }
 
-        /// <summary>Adds a closed report in front and drops the oldest beyond <see cref="MaxReports"/>.</summary>
+        /// <summary>
+        /// Adds a closed report in front and drops the oldest beyond <see cref="MaxReports"/>. A run that
+        /// booked and kept nothing and did not abort is ignored (A2), so repeated clicks do not push real runs out.
+        /// </summary>
         public void Add(TradeRunReport report)
         {
-            if (report == null)
+            if (report == null || (report.Lines.Count == 0 && !report.Aborted))
             {
                 return;
             }

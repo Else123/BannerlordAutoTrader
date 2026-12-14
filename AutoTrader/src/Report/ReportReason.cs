@@ -39,10 +39,7 @@ namespace AutoTrader.Report
         FoodAboveStackLimit,
         LivestockAsJunk,
 
-        /// <summary>Listed in the spec table ("Merchant fallback, warehouse full"); no code path sets it yet.</summary>
-        MerchantFallback,
-
-        // Kept, reported (rule-based holds, D5 a)
+        // Kept, reported (rule-based holds, D5 a; A1: smithing reserves too)
         BetterMarketNearby,
         BelowPurchasePrice,
         QuestGoods,
@@ -53,11 +50,12 @@ namespace AutoTrader.Report
         Locked,
         PlayerCrafted,
 
+        SmeltFodder,
+        HardwoodReserve,
+
         // Kept, not reported: switched off or tuned by a setting, or a plain market outcome
         CategoryNotTraded,
         GearAboveTierLimit,
-        SmeltFodder,
-        HardwoodReserve,
         PackAnimalsProtected,
         MountTooValuable,
         PriceTooLow,
@@ -89,6 +87,8 @@ namespace AutoTrader.Report
                 case ReportReason.NeededForHerd:
                 case ReportReason.Locked:
                 case ReportReason.PlayerCrafted:
+                case ReportReason.SmeltFodder:
+                case ReportReason.HardwoodReserve:
                     return true;
                 default:
                     return false;

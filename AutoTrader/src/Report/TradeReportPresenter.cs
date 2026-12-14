@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace AutoTrader.Report
+{
+    /// <summary>
+    /// Turns a <see cref="TradeRunReport"/> into display data: formatted numbers, status per value, the three
+    /// tab lists. Engine-free; the culture comes from the caller (the game layer passes the current one).
+    /// </summary>
+    public static class TradeReportPresenter
+    {
+        private const string Dash = "-";
+
+        /// <summary>The empty state: no run in this save or session yet.</summary>
+        public static TradeReportView PresentEmpty()
+        {
+            return new TradeReportView { IsEmpty = true };
+        }
+
+        /// <param name="runIndex">1-based position of the report in the history, newest first.</param>
+        /// <param name="runCount">Number of reports in the history.</param>
+        public static TradeReportView Present(TradeRunReport report, int runIndex, int runCount, CultureInfo culture)
+        {
+            if (report == null)
+            {
+                return PresentEmpty();
+            }
+            culture = culture ?? CultureInfo.InvariantCulture;
+
+            bool anyProfit = report.Lines.Any(l => l.Action == ReportAction.Sold && l.Profit.HasValue);
+            float capacity = report.Capacity;
+            float ratio = capacity > 0f ? report.WeightAfter / capacity : 0f;
+
+            var view = new TradeReportView
+            {
+                Aborted = report.Aborted,
+                Town = report.Town,
+                Day = report.Day,
+                RunIndex = runIndex,
+                RunCount = runCount,
+                NetGold = Signed(report.NetGold, culture),
+                RealisedProfit = anyProfit ? Signed(report.RealisedProfit, culture) : new ReportValue(Dash, ReportStatus.Neutral),
+                CargoBeforeText = Whole(report.WeightBefore, culture),
+                CargoAfterText = Whole(report.WeightAfter, culture),
+                CapacityText = Whole(capacity, culture),
+                CargoFillRatio = ratio,
+                CargoBarFill = Math.Max(0f, Math.Min(1f, ratio)),
+                CargoOverCapacity = report.WeightAfter > capacity,
+                SpeedBeforeText = report.SpeedBefore.ToString("N1", culture),
+                SpeedAfterText = report.SpeedAfter.ToString("N1", culture),
+                SpeedStatus = SpeedStatusOf(report.SpeedBefore, report.SpeedAfter),
+                Bought = Rows(report, ReportAction.Bought, culture),
+                Sold = Rows(report, ReportAction.Sold, culture),
+                Kept = Rows(report, ReportAction.Kept, culture).Concat(Rows(report, ReportAction.Stored, culture)).ToList()
+            };
+            return view;
+        }
+
+        /// <summary>"+1,240", "-45" or "0"; the sign is always ASCII, whatever the culture's negative sign.</summary>
+        public static ReportValue Signed(int value, CultureInfo culture)
+        {
+            string digits = Math.Abs((long)value).ToString("N0", culture);
+            if (value > 0)
+            {
+                return new ReportValue("+" + digits, ReportStatus.Positive);
+            }
+            if (value < 0)
+            {
+                return new ReportValue("-" + digits, ReportStatus.Negative);
+            }
+            return new ReportValue(digits, ReportStatus.Neutral);
+        }
+
+        private static string Whole(float value, CultureInfo culture)
+        {
+            return ((long)Math.Round(value, MidpointRounding.AwayFromZero)).ToString("N0", culture);
+        }
+
+        private static ReportStatus SpeedStatusOf(float before, float after)
+        {
+            // Compare what the player reads: one decimal.
+            float b = (float)Math.Round(before, 1);
+            float a = (float)Math.Round(after, 1);
+            return a > b ? ReportStatus.Positive : a < b ? ReportStatus.Negative : ReportStatus.Neutral;
+        }
+
+        private static List<ReportRowView> Rows(TradeRunReport report, ReportAction action, CultureInfo culture)
+        {
+            return report.Lines.Where(l => l.Action == action).Select(l => Row(l, culture)).ToList();
+        }
+
+        private static ReportRowView Row(ReportLine line, CultureInfo culture)
+        {
+            bool traded = line.Action == ReportAction.Bought || line.Action == ReportAction.Sold;
+            bool sold = line.Action == ReportAction.Sold;
+            ReportValue profit = sold && line.Profit.HasValue ? Signed(line.Profit.Value, culture) : new ReportValue(Dash, ReportStatus.Neutral);
+
+            return new ReportRowView
+            {
+                ItemId = line.ItemId,
+                ItemName = line.ItemName,
+                Action = line.Action,
+                QuantityText = line.Quantity > 0 ? line.Quantity.ToString("N0", culture) : Dash,
+                UnitPriceText = traded ? line.UnitPrice.ToString("N0", culture) : Dash,
+                TotalText = traded ? line.Total.ToString("N0", culture) : Dash,
+                Profit = profit,
+                ProfitUnknown = sold && !line.Profit.HasValue,
+                ReasonKey = ReportTexts.ReasonText(line.Reason) ?? string.Empty,
+                ReasonDetail = string.IsNullOrEmpty(line.ReasonDetail) ? null : line.ReasonDetail,
+                NearbyList = NearbyList(line, culture)
+            };
+        }
+
+        // "Town price", nearest town first (A4: no distance figure, there is no verified days formula).
+        private static string NearbyList(ReportLine line, CultureInfo culture)
+        {
+            if (line.NearbyBest == null || line.NearbyBest.Count == 0)
+            {
+                return null;
+            }
+            return string.Join(", ", line.NearbyBest
+                .OrderBy(n => n.Distance)
+                .ThenByDescending(n => n.Price)
+                .Select(n => n.TownName + " " + n.Price.ToString("N0", culture)));
+        }
+    }
+}

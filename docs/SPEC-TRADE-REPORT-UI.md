@@ -166,11 +166,24 @@ All strings `{=AutoTrader_Report_*}` with German text in `ModuleData/Languages/D
 Out of scope: changing any trade decision, a history across more than D2 runs, a market tab (D3c), the
 CompanionSuite/SmithingSuite/CoherentWarAI windows.
 
+## Decisions after slice 1 (adopted per standing approval, 2026-12-14)
+
+- A1 "Kept" also lists the smithing reserves (`SmeltFodder`, `HardwoodReserve`), like the food reserve. Gear above the
+  tier limit stays hidden: it is a player setting, like "category not traded" (D5 a).
+- A2 A run that booked nothing and kept nothing (and did not abort) is not added to the history, so repeated clicks
+  do not push real runs out of the five slots.
+- A3 The reason table follows the decisions the code really makes: Sold "Within the gear tier limit" (not "above"),
+  plus "Food above the stack limit", "Livestock sold as surplus" and Stored "Over the cargo quota". The
+  unused "Merchant fallback" code is removed.
+- A4 Nearby prices show "town price" ordered by distance; "(n days)" only where the travel-time formula is
+  verified against vanilla code, otherwise no distance figure.
+- A5 "Gold after" is the run's own ledger (same figure as the chat summary), not a re-read of live gold.
+
 ## Open points
 
-- `[OPEN]` Sprite categories: whether the popup canvas, `Coin@2x` and the clan progress bar sprites render on a
-  custom `GauntletLayer` without loading a `SpriteCategory` first (decided by the first screenshot; the layer
-  loads the needed categories explicitly if not).
-- `[OPEN]` Item icons need an `ImageIdentifierVM` per item `[A]` exists in v1.5.7 under that name; check with
-  `ilspycmd` before slice 2.
-- `[A]` `MobileParty.Speed` while in a settlement reflects the party's map speed with the current cargo.
+- `[V-BIN]` closed: `StdAssets\Popup\canvas` and `General\Icons\Coin@2x` are in `ui_group1` (always loaded);
+  `Clan\progress_bar*` needs `ui_clan`, `Inventory\WeightIcon` needs `ui_inventory`
+  (`UIResourceManager.LoadSpriteCategory`, unload on close).
+- `[V-BIN]` closed: item icons use `ItemImageIdentifierVM(ItemObject, string bannerCode = "")` with
+  `ImageIdentifierWidget` as in `InventoryItemTuple.xml:114`.
+- `[A]` `MobileParty.Speed` while in a settlement reflects the party's map speed with the current cargo (rig check).

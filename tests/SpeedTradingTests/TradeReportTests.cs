@@ -264,11 +264,39 @@ namespace SpeedTradingTests
             {
                 var recorder = new TradeReportRecorder();
                 recorder.Begin("Town", day, false, 0, 0f, 0f);
+                recorder.RecordUnit(ReportAction.Sold, "k", "velvet", "Velvet", 10, ReportReason.BetterPriceHere);
                 history.Add(recorder.Close(0, 0f, 0f, 0f, false));
             }
             history.Add(null);
 
             Assert.Equal(new[] { 7, 6, 5, 4, 3 }, history.Reports.Select(r => r.Day).ToArray());
+        }
+
+        // ---- A2: empty runs stay out of the history ----
+
+        [Fact]
+        public void History_IgnoresARunWithoutLinesButKeepsAnAbortedOne()
+        {
+            var history = new TradeReportHistory();
+            var recorder = Begun();
+            history.Add(recorder.Close(10000, 400f, 600f, 5.6f, false));
+            Assert.Empty(history.Reports);
+
+            recorder = Begun();
+            history.Add(recorder.Close(10000, 400f, 600f, 5.6f, true));
+            Assert.Single(history.Reports);
+        }
+
+        // ---- A1: smithing reserves are reported as kept ----
+
+        [Theory]
+        [InlineData(ReportReason.SmeltFodder)]
+        [InlineData(ReportReason.HardwoodReserve)]
+        public void Recorder_ReportsSmithingReservesAsKept(ReportReason reason)
+        {
+            var recorder = Begun();
+            Assert.True(recorder.RecordKept("k1", "sword", "Sword", reason, null));
+            Assert.Single(recorder.Close(10000, 400f, 600f, 5.6f, false).Lines);
         }
 
         // ---- Persistence ----
@@ -285,7 +313,8 @@ namespace SpeedTradingTests
             recorder.RecordStored("k3", "", "", 2, ReportReason.MerchantOutOfGold);
             history.Add(recorder.Close(10212, 538.25f, 600f, 5.3f, true));
             recorder.Begin("", 1, false, 0, 0f, 0f);
-            history.Add(recorder.Close(0, 0f, 0f, 0f, false));
+            recorder.RecordUnit(ReportAction.Bought, "k", "grain", "Grain", 10, ReportReason.FoodReserveRestock);
+            history.Add(recorder.Close(-10, 0f, 0f, 0f, false));
 
             TradeReportHistory copy = TradeReportHistory.Deserialize(history.Serialize());
 
