@@ -1,6 +1,8 @@
 ﻿using Helpers;
 using AutoTrader.Menu;
+using AutoTrader.Report;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
@@ -14,7 +16,19 @@ namespace AutoTrader
 {
     public class TradeBehavior : CampaignBehaviorBase
     {
+        // Savegame key of the trade report history (one plain string, see Report.TradeReportSerializer).
+        private const string TradeReportsKey = "AutoTraderSpeed_TradeReports";
+
         private AutoTraderLogic _autoTraderLogic;
+
+        // Created with the behavior, so a new or loaded campaign never sees another campaign's reports.
+        private TradeReportHistory _reportHistory = new TradeReportHistory();
+
+        /// <summary>The last trade reports of this campaign, newest first.</summary>
+        public IReadOnlyList<TradeRunReport> TradeReports
+        {
+            get { return _reportHistory.Reports; }
+        }
 
         public TradeBehavior(AutoTraderLogic autoTraderLogic)
         {
@@ -29,11 +43,18 @@ namespace AutoTrader
 
         public override void SyncData(IDataStore dataStore)
         {
+            string data = dataStore.IsSaving ? _reportHistory.Serialize() : null;
+            dataStore.SyncData(TradeReportsKey, ref data);
+            if (dataStore.IsLoading)
+            {
+                // Saves from before the report, or damaged data, load as an empty history.
+                _reportHistory = TradeReportHistory.Deserialize(data);
+            }
         }
 
         public void AutoTradeGoodsConsequence(MenuCallbackArgs args)
         {
-            _autoTraderLogic.PerformAutoTrade(false);
+            _reportHistory.Add(_autoTraderLogic.PerformAutoTrade(false));
         }
 
 
@@ -65,7 +86,7 @@ namespace AutoTrader
 
         private void AutoTradeGoodsCaravanConsequence()
         {
-            _autoTraderLogic.PerformAutoTrade(true);
+            _reportHistory.Add(_autoTraderLogic.PerformAutoTrade(true));
             PlayerEncounter.LeaveEncounter = true;
         }
 

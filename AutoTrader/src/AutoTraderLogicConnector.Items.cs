@@ -1,4 +1,5 @@
-﻿using AutoTrader.Trading;
+﻿using AutoTrader.Report;
+using AutoTrader.Trading;
 using AutoTrader.Warsails;
 using Helpers;
 using System;
@@ -171,6 +172,15 @@ namespace AutoTrader
 
         public bool IsItemFiltered(List<string> doneItems = null)
         {
+            ReportReason reasonCode;
+            string reasonDetail;
+            return IsItemFiltered(doneItems, out reasonCode, out reasonDetail);
+        }
+
+        public bool IsItemFiltered(List<string> doneItems, out ReportReason reasonCode, out string reasonDetail)
+        {
+            reasonCode = ReportReason.None;
+            reasonDetail = null;
             ItemObject itemObject = _currentItemRosterElement.EquipmentElement.Item;
             if (itemObject == null)
             {
@@ -202,15 +212,31 @@ namespace AutoTrader
                 _isBuying ? AutoTraderConfig.BuyConsumablesValue : AutoTraderConfig.SellConsumablesValue);
 
             string reason;
-            bool filtered = ItemFilter.IsFiltered(item, settings, _isBuying, out reason);
+            bool filtered = ItemFilter.IsFiltered(item, settings, _isBuying, out reason, out reasonCode);
             if (filtered)
             {
                 AutoTraderHelpers.PrintDebugMessage(" - filtered: " + reason);
                 // Only the sell side counts as "kept", and only when the quest alone stops the sale.
                 string itemName = itemObject.Name.ToString();
-                if (!_isBuying && ItemFilter.IsKeptOnlyForQuest(item, settings) && !_questKept.Contains(itemName))
+                bool keptOnlyForQuest = !_isBuying && ItemFilter.IsKeptOnlyForQuest(item, settings);
+                if (keptOnlyForQuest && !_questKept.Contains(itemName))
                 {
                     _questKept.Add(itemName);
+                }
+
+                // The report names the quest only when the quest alone holds the item; otherwise the
+                // rule that would filter it anyway.
+                if (reasonCode == ReportReason.QuestGoods)
+                {
+                    if (keptOnlyForQuest)
+                    {
+                        reasonDetail = item.NeededForQuest;
+                    }
+                    else
+                    {
+                        string ignored;
+                        ItemFilter.IsFiltered(item.WithoutQuestNeed(), settings, _isBuying, out ignored, out reasonCode);
+                    }
                 }
             }
             return filtered;

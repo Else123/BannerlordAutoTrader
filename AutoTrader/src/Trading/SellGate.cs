@@ -1,3 +1,5 @@
+using AutoTrader.Report;
+
 namespace AutoTrader.Trading
 {
     /// <summary>What the keep rules decided about one item.</summary>
@@ -31,8 +33,13 @@ namespace AutoTrader.Trading
         public readonly SellBudget Budget;
         public readonly string Reason;
 
-        public SellDecision(SellVerdict verdict, string reason, SellBudget budget = SellBudget.None)
+        /// <summary>The reason as a code for the trade report; None when no rule applied.</summary>
+        public readonly ReportReason Code;
+
+        public SellDecision(SellVerdict verdict, string reason, SellBudget budget = SellBudget.None,
+            ReportReason code = ReportReason.None)
         {
+            Code = code;
             Verdict = verdict;
             Reason = reason;
             Budget = budget;
@@ -172,8 +179,8 @@ namespace AutoTrader.Trading
             if (item.IsArmor)
             {
                 return item.Tier <= s.SellUpToTier
-                    ? new SellDecision(SellVerdict.Sell, "armor within the tier limit")
-                    : new SellDecision(SellVerdict.Keep, "armor above the tier limit");
+                    ? new SellDecision(SellVerdict.Sell, "armor within the tier limit", code: ReportReason.GearWithinTierLimit)
+                    : new SellDecision(SellVerdict.Keep, "armor above the tier limit", code: ReportReason.GearAboveTierLimit);
             }
 
             if (item.IsWeapon)
@@ -183,7 +190,7 @@ namespace AutoTrader.Trading
                 // defined from crafting pieces.
                 if (s.KeepPlayerCraftedWeapons && item.IsPlayerCrafted)
                 {
-                    return new SellDecision(SellVerdict.Keep, "the player crafted it");
+                    return new SellDecision(SellVerdict.Keep, "the player crafted it", code: ReportReason.PlayerCrafted);
                 }
 
                 // Cheap smelt fodder is kept while the forge is short of hardwood; valuable
@@ -192,12 +199,12 @@ namespace AutoTrader.Trading
                     && item.HardwoodSmeltYield > 0
                     && item.Price <= item.HardwoodSmeltYield * s.HardwoodUnitValue)
                 {
-                    return new SellDecision(SellVerdict.Keep, "cheap smelt fodder for hardwood");
+                    return new SellDecision(SellVerdict.Keep, "cheap smelt fodder for hardwood", code: ReportReason.SmeltFodder);
                 }
 
                 return item.Tier <= s.SellUpToTier
-                    ? new SellDecision(SellVerdict.Sell, "weapon within the tier limit")
-                    : new SellDecision(SellVerdict.Keep, "weapon above the tier limit");
+                    ? new SellDecision(SellVerdict.Sell, "weapon within the tier limit", code: ReportReason.GearWithinTierLimit)
+                    : new SellDecision(SellVerdict.Keep, "weapon above the tier limit", code: ReportReason.GearAboveTierLimit);
             }
 
             if (item.IsHorse)
@@ -209,13 +216,13 @@ namespace AutoTrader.Trading
             {
                 if (item.Amount > 0 && s.FoodDaysRemaining <= s.KeepFoodDays)
                 {
-                    return new SellDecision(SellVerdict.Keep, "food reserve not covered");
+                    return new SellDecision(SellVerdict.Keep, "food reserve not covered", code: ReportReason.FoodReserve);
                 }
 
                 int max = item.IsGrain ? s.KeepGrainsMax : s.KeepConsumablesMax;
                 if (item.Amount > max)
                 {
-                    return new SellDecision(SellVerdict.Sell, "more food of this kind than we keep");
+                    return new SellDecision(SellVerdict.Sell, "more food of this kind than we keep", code: ReportReason.FoodAboveStackLimit);
                 }
             }
 
@@ -223,17 +230,18 @@ namespace AutoTrader.Trading
             {
                 if (s.JunkCattle)
                 {
-                    return new SellDecision(SellVerdict.Sell, "livestock treated as junk");
+                    return new SellDecision(SellVerdict.Sell, "livestock treated as junk", code: ReportReason.LivestockAsJunk);
                 }
                 if (budgets.Livestock > 0)
                 {
-                    return new SellDecision(SellVerdict.Sell, "livestock herd surplus", SellBudget.Livestock);
+                    return new SellDecision(SellVerdict.Sell, "livestock herd surplus", SellBudget.Livestock,
+                        ReportReason.HerdSurplus);
                 }
                 // Not surplus: the herd the trader maintains (or the player asked to keep) is not
                 // sold for price, or the spread is paid twice.
                 if (s.KeepLivestock || s.BuyLivestock)
                 {
-                    return new SellDecision(SellVerdict.Keep, "livestock within the herd room");
+                    return new SellDecision(SellVerdict.Keep, "livestock within the herd room", code: ReportReason.NeededForHerd);
                 }
             }
 
@@ -242,7 +250,7 @@ namespace AutoTrader.Trading
             if (item.IsHardwood && s.HardwoodTargetActive
                 && s.HardwoodCount < s.HardwoodTarget + TradeBuffer.Band(s.HardwoodTarget, s.BufferPercent))
             {
-                return new SellDecision(SellVerdict.Keep, "hardwood still below the target plus buffer");
+                return new SellDecision(SellVerdict.Keep, "hardwood still below the target plus buffer", code: ReportReason.HardwoodReserve);
             }
 
             return new SellDecision(SellVerdict.CheckPrice, "no rule applies");
@@ -254,13 +262,14 @@ namespace AutoTrader.Trading
             {
                 if (s.ProtectPackAnimals)
                 {
-                    return new SellDecision(SellVerdict.Keep, "pack animals are protected");
+                    return new SellDecision(SellVerdict.Keep, "pack animals are protected", code: ReportReason.PackAnimalsProtected);
                 }
                 if (budgets.Pack > 0)
                 {
-                    return new SellDecision(SellVerdict.Sell, "pack animal herd surplus", SellBudget.PackAnimal);
+                    return new SellDecision(SellVerdict.Sell, "pack animal herd surplus", SellBudget.PackAnimal,
+                        ReportReason.HerdSurplus);
                 }
-                return new SellDecision(SellVerdict.Keep, "pack animal needed to carry the cargo");
+                return new SellDecision(SellVerdict.Keep, "pack animal needed to carry the cargo", code: ReportReason.NeededForCargo);
             }
 
             if (!s.SpeedAwareMounts)
@@ -274,26 +283,26 @@ namespace AutoTrader.Trading
             // the category alone would treat them as ordinary riding horses.
             if (s.KeepMountsAboveValue > 0 && item.Price >= s.KeepMountsAboveValue)
             {
-                return new SellDecision(SellVerdict.Keep, "mount too valuable to sell");
+                return new SellDecision(SellVerdict.Keep, "mount too valuable to sell", code: ReportReason.MountTooValuable);
             }
 
             if (item.IsNobleMount)
             {
                 return budgets.Noble > 0
-                    ? new SellDecision(SellVerdict.Sell, "noble mount surplus", SellBudget.NobleMount)
-                    : new SellDecision(SellVerdict.Keep, "noble mount needed for speed or upgrades");
+                    ? new SellDecision(SellVerdict.Sell, "noble mount surplus", SellBudget.NobleMount, ReportReason.SpareMount)
+                    : new SellDecision(SellVerdict.Keep, "noble mount needed for speed or upgrades", code: ReportReason.NeededForUpgradesOrSpeed);
             }
 
             if (item.IsWarMount)
             {
                 return budgets.War > 0
-                    ? new SellDecision(SellVerdict.Sell, "war mount surplus", SellBudget.WarMount)
-                    : new SellDecision(SellVerdict.Keep, "war mount needed for speed or upgrades");
+                    ? new SellDecision(SellVerdict.Sell, "war mount surplus", SellBudget.WarMount, ReportReason.SpareMount)
+                    : new SellDecision(SellVerdict.Keep, "war mount needed for speed or upgrades", code: ReportReason.NeededForUpgradesOrSpeed);
             }
 
             return budgets.Regular > 0
-                ? new SellDecision(SellVerdict.Sell, "riding mount surplus", SellBudget.RegularMount)
-                : new SellDecision(SellVerdict.Keep, "riding mount needed for party speed");
+                ? new SellDecision(SellVerdict.Sell, "riding mount surplus", SellBudget.RegularMount, ReportReason.SpareMount)
+                : new SellDecision(SellVerdict.Keep, "riding mount needed for party speed", code: ReportReason.NeededForUpgradesOrSpeed);
         }
     }
 }

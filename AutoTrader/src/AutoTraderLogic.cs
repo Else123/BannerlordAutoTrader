@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Core;
 using TaleWorlds.Localization;
+using AutoTrader.Report;
 using AutoTrader.SpeedTrading;
 using AutoTrader.Trading;
 
@@ -72,6 +73,18 @@ namespace AutoTrader
         private int _mountsSold;
         private int _storedUnits;
 
+        // Trade report of the running run (Report.TradeReportRecorder): fed where units are booked
+        // (ProcessTransaction), where the sell pass holds goods back, and by the warehouse.
+        private readonly TradeReportRecorder _report = new TradeReportRecorder();
+        // Report reason and purchase record of the unit CanBuy/CanSell just approved; booked with it.
+        private ReportReason _pendingReason;
+        private int _pendingPurchasePrice;
+        // Name of the stack the sell pass is looking at, for kept lines (read once, as logged).
+        private string _currentSellItemName;
+        // Cargo figures of the latest UpdateAvailableInventoryCapacity, the same source the trade logic uses.
+        private float _lastWeight;
+        private float _lastCapacity;
+
         public AutoTraderLogic(ILogicConnector logicConnector)
         {
             AutoTraderHelpers.PrintDebugMessage("####### AutoTrader Initialization #######");
@@ -84,7 +97,8 @@ namespace AutoTrader
             _logicConnector.TickInventoryDisplayRefresh();
         }
 
-        public void PerformAutoTrade(bool isCaravan = false)
+        /// <returns>The report of this run (also for a failed run, flagged as aborted).</returns>
+        public TradeRunReport PerformAutoTrade(bool isCaravan = false)
         {
             AutoTraderHelpers.PrintDebugMessage("####### Performing AutoTrade #######");
             _logicConnector.IsCaravan = isCaravan;
@@ -111,6 +125,9 @@ namespace AutoTrader
             AutoTraderMcmSettings.Apply();
             LogEffectiveSettings();
             ComputeMountBudgets();
+            _report.Begin(_logicConnector.GetTradePlaceName(), _logicConnector.GetCampaignDay(), _fleetFiguresActive,
+                initialGold, _lastWeight, _logicConnector.GetPartySpeed());
+            bool aborted = false;
 
             // Set trading state
             IsTradingActive = true;
@@ -119,7 +136,8 @@ namespace AutoTrader
                 if (!_logicConnector.InitInventory())
                 {
                     AutoTraderHelpers.PrintDebugMessage("Failed to initialize the inventory!");
-                    return;
+                    aborted = true;
+                    return CloseReport(initialGold, startAvailableGold, aborted);
                 }
 
                 AutoTraderHelpers.PrintDebugMessage("##### Restocking #####");
@@ -145,13 +163,40 @@ namespace AutoTrader
                 }
             } catch ( Exception e)
             {
+                aborted = true;
                 AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_RunFailed}My Lord! Something terrible happened to our autotraders! The last we heard of them is:").ToString()
                     + "\n" + e.ToString());
             } finally
             {
                 // Unset trading state
                 IsTradingActive = false;
-            }   
+            }
+            return CloseReport(initialGold, startAvailableGold, aborted);
+        }
+
+        // Closes the run's report. Gold after is the run's own ledger (the figure the chat summary
+        // shows), so the report's lines add up to its net gold. Cargo is read again only when the
+        // warehouse took goods after the last booking; otherwise the latest figures still hold.
+        private TradeRunReport CloseReport(int initialGold, int startAvailableGold, bool aborted)
+        {
+            try
+            {
+                float weightAfter = _lastWeight;
+                float capacity = _lastCapacity;
+                if (_storedUnits > 0)
+                {
+                    weightAfter = _logicConnector.GetCurrentWeight();
+                    capacity = _logicConnector.GetInventoryCapacity();
+                }
+                return _report.Close(initialGold + (_availablePlayerGold - startAvailableGold), weightAfter, capacity,
+                    _logicConnector.GetPartySpeed(), aborted);
+            }
+            catch (Exception e)
+            {
+                // The report must never break the trade run it describes.
+                AutoTraderHelpers.PrintDebugMessage("ERROR: could not close the trade report: " + e.ToString());
+                return null;
+            }
         }
 
         private void UpdateAvailableInventoryCapacity()
@@ -161,6 +206,8 @@ namespace AutoTrader
            
             _availableInventoryCapacity = inventoryCapacity * ((float)AutoTraderConfig.UseInventorySpaceValue / 100.0f);
             _availableInventoryCapacity -= currentWeight;
+            _lastWeight = currentWeight;
+            _lastCapacity = inventoryCapacity;
             AutoTraderHelpers.PrintDebugMessage(" - actual availableInventoryCapacity: " + _availableInventoryCapacity.ToString());
 
             // Catch some cases where the user got a wrong configuration.
@@ -295,12 +342,17 @@ namespace AutoTrader
                     AutoTraderHelpers.PrintDebugMessage(" - skipping because the stack is gone");
                     continue;
                 }
-                AutoTraderHelpers.PrintDebugMessage(" - current item: " + _logicConnector.GetItemName());
+                _currentSellItemName = _logicConnector.GetItemName();
+                AutoTraderHelpers.PrintDebugMessage(" - current item: " + _currentSellItemName);
 
                 // Check if its filtered
-                if (_logicConnector.IsItemFiltered(_boughtItems))
+                ReportReason filterReason;
+                string filterDetail;
+                if (_logicConnector.IsItemFiltered(_boughtItems, out filterReason, out filterDetail))
                 {
                     AutoTraderHelpers.PrintDebugMessage(" - Item is filtered!");
+                    ReportKept(filterReason, filterDetail);
+                    AttachNearbyPrices(stackKey, _logicConnector.GetNearbySellOffers);
                     continue;
                 }
 
@@ -347,7 +399,37 @@ namespace AutoTrader
                     }
 
                 } while (canSell && amount > 0);
+
+                AttachNearbyPrices(stackKey, getOffers);
             }
+        }
+
+        // Notes the current sell-pass stack as held back; the recorder keeps only rule-based holds.
+        private void ReportKept(ReportReason reason, string detail)
+        {
+            string stackKey = _logicConnector.GetCurrentStackKey();
+            _report.RecordKept(stackKey, StackKey.ItemIdOf(stackKey), _currentSellItemName, reason, detail);
+        }
+
+        // Best nearby sell prices for a stack the report lists as sold or kept. Read at most once per
+        // stack, and through the sell pass's lazy scan, so the loss floor and the report share one scan.
+        private void AttachNearbyPrices(string stackKey, Func<IReadOnlyList<MarketOffer>> getOffers)
+        {
+            if (!_report.NeedsNearbyPrices(stackKey))
+            {
+                return;
+            }
+
+            var nearby = new List<NearbyPrice>();
+            IReadOnlyList<MarketOffer> offers = getOffers();
+            if (offers != null)
+            {
+                foreach (MarketOffer offer in offers)
+                {
+                    nearby.Add(new NearbyPrice(offer.TownName, offer.SellPrice, offer.Distance));
+                }
+            }
+            _report.SetNearbyPrices(stackKey, nearby);
         }
 
         private void BuyProcess(Func<bool> filterFunc)
@@ -543,7 +625,7 @@ namespace AutoTrader
             List<string> stored = new List<string>();
             foreach (string stackKey in _goldBlockedStacks)
             {
-                StoreItem(stackKey, stored);
+                StoreItem(stackKey, stored, ReportReason.MerchantOutOfGold);
             }
 
             if (overQuota)
@@ -552,7 +634,7 @@ namespace AutoTrader
                 {
                     if (!_goldBlockedStacks.Contains(stackKey))
                     {
-                        StoreItem(stackKey, stored);
+                        StoreItem(stackKey, stored, ReportReason.OverCargoQuota);
                     }
                 }
             }
@@ -577,7 +659,7 @@ namespace AutoTrader
         }
 
         // The stack is addressed by its key; the on-screen list names the good.
-        private void StoreItem(string stackKey, List<string> stored)
+        private void StoreItem(string stackKey, List<string> stored, ReportReason reason)
         {
             string itemName;
             int amount = _logicConnector.DepositItemToStash(stackKey, out itemName);
@@ -586,6 +668,7 @@ namespace AutoTrader
                 return;
             }
             _storedUnits += amount;
+            _report.RecordStored(stackKey, StackKey.ItemIdOf(stackKey), itemName, amount, reason);
             stored.Add($"{amount}x {itemName}");
 
             // Stored goods are no longer held for a better market; the warehouse line names them.
@@ -671,6 +754,11 @@ namespace AutoTrader
 
             // Mark the item
             string name = _logicConnector.GetItemName();
+            string bookedKey = _logicConnector.GetCurrentStackKey();
+            _report.RecordUnit(_logicConnector.IsBuying ? ReportAction.Bought : ReportAction.Sold, bookedKey,
+                StackKey.ItemIdOf(bookedKey), name, buyoutPrice, _pendingReason,
+                _logicConnector.IsBuying ? 0 : _pendingPurchasePrice);
+            _pendingReason = ReportReason.None;
             if (_logicConnector.IsBuying)
             {
                 if (!_boughtItems.Exists(x => x == name))
@@ -710,6 +798,7 @@ namespace AutoTrader
             AutoTraderHelpers.PrintDebugMessage("### Can buy check ###");
             _pendingBuyBudget = BuyBudget.None;
             _pendingFodderYield = 0;
+            _pendingReason = ReportReason.None;
             // TODO: Refactor, too many return statements
 
             // Retrieve price
@@ -741,6 +830,7 @@ namespace AutoTrader
                     return false;
                 }
                 _pendingBuyBudget = decision.Budget;
+                _pendingReason = decision.Code;
                 if (decision.Budget == BuyBudget.SmeltFodder)
                 {
                     _pendingFodderYield = item.HardwoodSmeltYield;
@@ -794,6 +884,7 @@ namespace AutoTrader
                         return false;
                     }
                     _pendingBuyBudget = BuyBudget.Livestock;
+                    _pendingReason = ReportReason.LivestockForHerd;
                     return true;
                 }
                 else
@@ -805,7 +896,11 @@ namespace AutoTrader
 
             // Check weight
             if (AutoTraderSpecialRules.CheckBuyMaxCapacityRule(_logicConnector, (int)_logicConnector.GetInventoryCapacity(), ownAmount))
+            {
+                // Booked only if the basic requirements pass; the next CanBuy resets it either way.
+                _pendingReason = ReportReason.ResaleProfit;
                 return CheckBasicBuyRequirements(amount, buyoutPrice);
+            }
             else
             {
                 AutoTraderHelpers.PrintDebugMessage("- do not buy because we are at capacity");
@@ -958,6 +1053,8 @@ namespace AutoTrader
         {
             AutoTraderHelpers.PrintDebugMessage("### Can sell check ###");
             _pendingSellBudget = SellBudget.None;
+            _pendingReason = ReportReason.None;
+            _pendingPurchasePrice = averagePurchase;
             // Retrieve price
             buyoutPrice = _logicConnector.GetCostOfRosterElement();
 
@@ -971,6 +1068,7 @@ namespace AutoTrader
 
             if (decision.Verdict == SellVerdict.Keep)
             {
+                ReportKept(decision.Code, null);
                 return false;
             }
             if (decision.Verdict == SellVerdict.Sell)
@@ -988,10 +1086,12 @@ namespace AutoTrader
                     return false;
                 }
                 _pendingSellBudget = decision.Budget;
+                _pendingReason = decision.Code;
                 return true;
             }
 
 
+            ReportReason priceReason;
             if (AutoTraderConfig.SimpleTradingAI)
             {
                 // Profit taking: a good bought for less sells once it fetches the profit-taking
@@ -1002,10 +1102,11 @@ namespace AutoTrader
                     + " priceFactor: " + priceFactor.ToString()
                     + " profitTakingPercent: " + AutoTraderConfig.ProfitTakingPercentValue.ToString());
                 if (!SellRules.PriceAllowsSale(true, buyoutPrice, averagePrice, averagePurchase, 0,
-                    AutoTraderConfig.ProfitTakingPercentValue))
+                    AutoTraderConfig.ProfitTakingPercentValue, out priceReason))
                 {
                     AutoTraderHelpers.PrintDebugMessage("- do not sell because price factor is too low: " + priceFactor.ToString());
                     NotePriceBlocked();
+                    ReportPriceBlocked(buyoutPrice, averagePurchase);
                     return false;
                 }
 
@@ -1014,10 +1115,12 @@ namespace AutoTrader
             {
                 // Check threshold
                 float priceFactor = (float)buyoutPrice / averagePrice;
-                if (!SellRules.PriceAllowsSale(false, buyoutPrice, averagePrice, averagePurchase, AutoTraderConfig.SellThresholdValue))
+                if (!SellRules.PriceAllowsSale(false, buyoutPrice, averagePrice, averagePurchase, AutoTraderConfig.SellThresholdValue,
+                    SellRules.DefaultProfitTakingPercent, out priceReason))
                 {
                     AutoTraderHelpers.PrintDebugMessage("- do not sell because price factor is less than sell threshold: " + priceFactor.ToString());
                     NotePriceBlocked();
+                    ReportPriceBlocked(buyoutPrice, averagePurchase);
                     return false;
                 }
 
@@ -1030,7 +1133,16 @@ namespace AutoTrader
                 return false;
             }
 
+            _pendingReason = priceReason;
             return CheckBasicSellRequirements(amount, buyoutPrice);
+        }
+
+        // A price too poor to sell at is reported as kept only when it is below what was paid.
+        private void ReportPriceBlocked(int priceHere, int averagePurchase)
+        {
+            ReportKept(averagePurchase > 0 && priceHere < averagePurchase
+                ? ReportReason.BelowPurchasePrice
+                : ReportReason.PriceTooLow, null);
         }
 
         // The loss-floor veto (Trading.LossFloor): true when the sale must not happen because a
@@ -1057,6 +1169,7 @@ namespace AutoTrader
             }
 
             NotePriceBlocked();
+            ReportKept(ReportReason.BetterMarketNearby, best.TownName);
             string stackKey = _logicConnector.GetCurrentStackKey();
             if (!_heldStacks.Contains(stackKey))
             {

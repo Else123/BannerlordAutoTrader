@@ -1,3 +1,5 @@
+using AutoTrader.Report;
+
 namespace AutoTrader.Trading
 {
     /// <summary>The category toggles, as they apply to one direction of trade.</summary>
@@ -84,15 +86,26 @@ namespace AutoTrader.Trading
         /// <returns>True when the item must not be considered at all.</returns>
         public static bool IsFiltered(in FilterItem item, in FilterSettings s, bool isBuying, out string reason)
         {
+            ReportReason ignored;
+            return IsFiltered(in item, in s, isBuying, out reason, out ignored);
+        }
+
+        /// <summary>As above, with the reason also as a code for the trade report.</summary>
+        public static bool IsFiltered(in FilterItem item, in FilterSettings s, bool isBuying, out string reason,
+            out ReportReason code)
+        {
+            code = ReportReason.CategoryNotTraded;
             if (item.Amount <= 0)
             {
                 reason = "out of stock";
+                code = ReportReason.OutOfStock;
                 return true;
             }
 
             if (item.IsLocked)
             {
                 reason = "locked in the inventory";
+                code = ReportReason.Locked;
                 return true;
             }
 
@@ -101,12 +114,14 @@ namespace AutoTrader.Trading
             if (!isBuying && item.NeededForQuest != null)
             {
                 reason = "needed for quest: " + item.NeededForQuest;
+                code = ReportReason.QuestGoods;
                 return true;
             }
 
             if (item.AlreadyTraded)
             {
                 reason = "already traded this run";
+                code = ReportReason.AlreadyTraded;
                 return true;
             }
 
@@ -165,6 +180,7 @@ namespace AutoTrader.Trading
             }
 
             reason = "passes";
+            code = ReportReason.None;
             return false;
         }
 

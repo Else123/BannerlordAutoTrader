@@ -88,6 +88,22 @@ namespace AutoTrader
         bool IsItemFiltered(List<string> doneItems = null);
 
         /// <summary>
+        /// As <see cref="IsItemFiltered(List{string})"/>, with the reason as a code for the trade report.
+        /// A quest need is reported only when it alone keeps the item (then the detail is the quest title);
+        /// otherwise the code of the rule that filters the item anyway.
+        /// </summary>
+        bool IsItemFiltered(List<string> doneItems, out Report.ReportReason reasonCode, out string reasonDetail);
+
+        /// <summary>The main party's map speed (MobileParty.Speed), for the trade report.</summary>
+        float GetPartySpeed();
+
+        /// <summary>Name of the settlement traded in, or of the caravan party traded with; empty when neither.</summary>
+        string GetTradePlaceName();
+
+        /// <summary>The current campaign day (whole days since the campaign start).</summary>
+        int GetCampaignDay();
+
+        /// <summary>
         /// On-screen note naming the goods held back this run because an active quest needs them
         /// ("Kept for quests: A, B"), or null when nothing was held back.
         /// </summary>

@@ -1,3 +1,5 @@
+using AutoTrader.Report;
+
 namespace AutoTrader.Trading
 {
     /// <summary>
@@ -43,16 +45,45 @@ namespace AutoTrader.Trading
         public static bool PriceAllowsSale(bool simpleAi, int price, float averagePrice, int averagePurchase,
             int sellThresholdPercent, int profitTakingPercent = DefaultProfitTakingPercent)
         {
+            ReportReason ignored;
+            return PriceAllowsSale(simpleAi, price, averagePrice, averagePurchase, sellThresholdPercent,
+                profitTakingPercent, out ignored);
+        }
+
+        /// <summary>
+        /// As above, with the trigger that released the sale as a report code: the profit-taking rule
+        /// (<see cref="ReportReason.ProfitTargetReached"/>) or the market comparison
+        /// (<see cref="ReportReason.BetterPriceHere"/>); None when the price does not allow the sale.
+        /// </summary>
+        public static bool PriceAllowsSale(bool simpleAi, int price, float averagePrice, int averagePurchase,
+            int sellThresholdPercent, int profitTakingPercent, out ReportReason reason)
+        {
+            reason = ReportReason.None;
             float priceFactor = (float)price / averagePrice;
             if (simpleAi)
             {
                 // Integer comparison: a float percentage such as 1.07f is not exact and would miss a price
                 // that hits the threshold exactly.
                 bool profitTaking = averagePurchase > 0 && (long)price * 100 >= (long)averagePurchase * profitTakingPercent;
-                return profitTaking || priceFactor > 1.2f;
+                if (profitTaking)
+                {
+                    reason = ReportReason.ProfitTargetReached;
+                    return true;
+                }
+                if (priceFactor > 1.2f)
+                {
+                    reason = ReportReason.BetterPriceHere;
+                    return true;
+                }
+                return false;
             }
 
-            return priceFactor >= (float)sellThresholdPercent / 100.0f;
+            if (priceFactor >= (float)sellThresholdPercent / 100.0f)
+            {
+                reason = ReportReason.BetterPriceHere;
+                return true;
+            }
+            return false;
         }
     }
 }

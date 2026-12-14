@@ -1,3 +1,5 @@
+using AutoTrader.Report;
+
 namespace AutoTrader.Trading
 {
     /// <summary>What the buy rules decided about one item on a merchant's shelf.</summary>
@@ -31,8 +33,13 @@ namespace AutoTrader.Trading
         public readonly BuyBudget Budget;
         public readonly string Reason;
 
-        public BuyDecision(BuyVerdict verdict, string reason, BuyBudget budget = BuyBudget.None)
+        /// <summary>The reason as a code for the trade report; None for skips, which are not reported.</summary>
+        public readonly ReportReason Code;
+
+        public BuyDecision(BuyVerdict verdict, string reason, BuyBudget budget = BuyBudget.None,
+            ReportReason code = ReportReason.None)
         {
+            Code = code;
             Verdict = verdict;
             Reason = reason;
             Budget = budget;
@@ -180,7 +187,8 @@ namespace AutoTrader.Trading
                 && item.HardwoodSmeltYield > 0
                 && item.Price <= item.HardwoodSmeltYield * s.HardwoodUnitValue)
             {
-                return new BuyDecision(BuyVerdict.Buy, "cheap smelt fodder for hardwood", BuyBudget.SmeltFodder);
+                return new BuyDecision(BuyVerdict.Buy, "cheap smelt fodder for hardwood", BuyBudget.SmeltFodder,
+                    ReportReason.HardwoodForSmithing);
             }
 
             // A weapon only got this far to be considered as smelt fodder; it must not slip into
@@ -193,7 +201,7 @@ namespace AutoTrader.Trading
             // Carried fodder counts here too, so "Both" supply routes do not fill the same gap twice.
             if (s.BuyHardwoodDirectly && item.IsHardwood && s.HardwoodPending < s.HardwoodTarget)
             {
-                return new BuyDecision(BuyVerdict.Buy, "restocking hardwood");
+                return new BuyDecision(BuyVerdict.Buy, "restocking hardwood", code: ReportReason.HardwoodForSmithing);
             }
 
             if (item.IsConsumable)
@@ -205,7 +213,7 @@ namespace AutoTrader.Trading
                 }
                 if (s.RestockFood && s.FoodDaysRemaining < s.KeepFoodDays)
                 {
-                    return new BuyDecision(BuyVerdict.Buy, "restocking the food reserve");
+                    return new BuyDecision(BuyVerdict.Buy, "restocking the food reserve", code: ReportReason.FoodReserveRestock);
                 }
             }
 
@@ -226,7 +234,8 @@ namespace AutoTrader.Trading
                     return new BuyDecision(BuyVerdict.Skip, "fleet basis: pack animals only add weight at sea");
                 }
                 return budgets.PackAnimals > 0
-                    ? new BuyDecision(BuyVerdict.Buy, "pack animal needed for the cargo", BuyBudget.PackAnimal)
+                    ? new BuyDecision(BuyVerdict.Buy, "pack animal needed for the cargo", BuyBudget.PackAnimal,
+                        ReportReason.PackAnimalForCargo)
                     : new BuyDecision(BuyVerdict.Skip, "cargo fits, or the herd has no room");
             }
 
@@ -252,7 +261,8 @@ namespace AutoTrader.Trading
                 return new BuyDecision(BuyVerdict.Skip, "enough mounts for the foot soldiers");
             }
 
-            return new BuyDecision(BuyVerdict.Buy, "riding mount for the speed target", BuyBudget.RegularMount);
+            return new BuyDecision(BuyVerdict.Buy, "riding mount for the speed target", BuyBudget.RegularMount,
+                ReportReason.RidingMountForSpeed);
         }
     }
 }

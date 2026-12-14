@@ -87,6 +87,28 @@ namespace AutoTrader
             return MobileParty.MainParty.TotalWeightCarried;
         }
 
+        public float GetPartySpeed()
+        {
+            MobileParty party = MobileParty.MainParty;
+            return party != null ? party.Speed : 0f;
+        }
+
+        public string GetTradePlaceName()
+        {
+            Settlement settlement = Settlement.CurrentSettlement;
+            if (settlement != null)
+            {
+                return settlement.Name.ToString();
+            }
+            MobileParty caravan = MobileParty.ConversationParty;
+            return caravan != null && caravan.Name != null ? caravan.Name.ToString() : string.Empty;
+        }
+
+        public int GetCampaignDay()
+        {
+            return (int)CampaignTime.Now.ToDays;
+        }
+
         public float GetInventoryCapacity()
         {
             float weight;

@@ -35,6 +35,10 @@
     <Compile Include="..\..\AutoTrader\src\Trading\TradeBuffer.cs" Link="Trading\TradeBuffer.cs" />
     <Compile Include="..\..\AutoTrader\src\Menu\MenuPlacement.cs" Link="Menu\MenuPlacement.cs" />
     <Compile Include="..\..\AutoTrader\src\Menu\MenuOptionAnchors.cs" Link="Menu\MenuOptionAnchors.cs" />
+    <Compile Include="..\..\AutoTrader\src\Report\ReportReason.cs" Link="Report\ReportReason.cs" />
+    <Compile Include="..\..\AutoTrader\src\Report\TradeRunReport.cs" Link="Report\TradeRunReport.cs" />
+    <Compile Include="..\..\AutoTrader\src\Report\TradeReportRecorder.cs" Link="Report\TradeReportRecorder.cs" />
+    <Compile Include="..\..\AutoTrader\src\Report\TradeReportHistory.cs" Link="Report\TradeReportHistory.cs" />
   </ItemGroup>
 
 </Project>

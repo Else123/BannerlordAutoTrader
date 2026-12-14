@@ -30,5 +30,24 @@ namespace AutoTrader.Trading
                 + modifier.Length.ToString(CultureInfo.InvariantCulture) + ":" + modifier
                 + (isQuestItem ? "Q" : "-");
         }
+
+        /// <summary>The item's string id from a key built by <see cref="Of"/>; null when the key is malformed.</summary>
+        public static string ItemIdOf(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return null;
+            }
+
+            int colon = key.IndexOf(':');
+            int length;
+            if (colon <= 0
+                || !int.TryParse(key.Substring(0, colon), NumberStyles.None, CultureInfo.InvariantCulture, out length)
+                || length > key.Length - colon - 1)
+            {
+                return null;
+            }
+            return key.Substring(colon + 1, length);
+        }
     }
 }
