@@ -481,7 +481,8 @@ namespace AutoTraderSpeed.Scenarios
 
                         foreach (DictionaryEntry entry in _snapshot)
                         {
-                            if (!_entries.Contains(entry.Key) || !ReferenceEquals(_entries[entry.Key], entry.Value))
+                            // Vanilla's entry type is a struct: the table hands out boxed copies, so compare by value.
+                            if (!_entries.Contains(entry.Key) || !Equals(_entries[entry.Key], entry.Value))
                             {
                                 wrong++;
                             }
@@ -509,7 +510,7 @@ namespace AutoTraderSpeed.Scenarios
                         else
                         {
                             _entries[original.Key] = original.Value;
-                            if (!ReferenceEquals(_entries[original.Key], original.Value))
+                            if (!Equals(_entries[original.Key], original.Value))
                             {
                                 wrong++;
                             }
