@@ -53,6 +53,7 @@ namespace AutoTraderSpeed.Scenarios
         private const int SellThreshold = 0;
         private const int UnreachableSellThreshold = 300;
         private const int MountManagementOffIndex = 0;
+        private const int HardwoodSupplyOffIndex = 0;
 
         // The first of these that the lookup finds and IsPlainTradeGood accepts become D and C (neither may be H).
         private static readonly string[] PlainCandidates = { "pottery", "clay", "tools", "cotton", "wool", "salt" };
@@ -128,6 +129,8 @@ namespace AutoTraderSpeed.Scenarios
             bool originalReserve = settings.ReserveUpgradeMounts;
             bool originalBuyPack = settings.BuyPackAnimals;
             bool originalBuyLivestock = settings.BuyLivestock;
+            bool originalBuyConsumables = settings.BuyConsumables;
+            int originalHardwoodSupply = settings.HardwoodSupply.SelectedIndex;
 
             ItemRoster party = MobileParty.MainParty.ItemRoster;
             ItemObject held = null;
@@ -145,6 +148,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.ScanMode.SelectedIndex = NearbyTownsIndex;
                 settings.SellThreshold = SellThreshold;
                 settings.SearchRadius = LossFloorScenario.Radius;
+                ctx.Log("purchase records set aside for the scenario: " + record.IsolateFromEarlierPurchases());
                 settings.DebugMode = true;
                 settings.SellGoods = true;
                 // No purchases of trade goods: they could change the counts below.
@@ -155,6 +159,9 @@ namespace AutoTraderSpeed.Scenarios
                 settings.ReserveUpgradeMounts = false;
                 settings.BuyPackAnimals = false;
                 settings.BuyLivestock = false;
+                // Nor food, hardwood or smeltable weapons: any purchase refills the merchant's purse.
+                settings.BuyConsumables = false;
+                settings.HardwoodSupply.SelectedIndex = HardwoodSupplyOffIndex;
                 settings.NoLossSales = true;
                 settings.LossFloorMarginPercent = 0;
                 settings.TransportPercentPer100Distance = LossFloorScenario.Transport;
@@ -402,6 +409,8 @@ namespace AutoTraderSpeed.Scenarios
                 settings.ReserveUpgradeMounts = originalReserve;
                 settings.BuyPackAnimals = originalBuyPack;
                 settings.BuyLivestock = originalBuyLivestock;
+                settings.BuyConsumables = originalBuyConsumables;
+                settings.HardwoodSupply.SelectedIndex = originalHardwoodSupply;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.

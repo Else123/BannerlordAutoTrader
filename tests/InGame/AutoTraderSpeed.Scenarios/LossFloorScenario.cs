@@ -101,6 +101,7 @@ namespace AutoTraderSpeed.Scenarios
             int originalMargin = settings.LossFloorMarginPercent;
             int originalTransport = settings.TransportPercentPer100Distance;
             bool originalResupply = settings.Resupply;
+            bool originalBuyConsumables = settings.BuyConsumables;
 
             ItemObject x = null;
             FixedTroops troops = null;
@@ -116,10 +117,13 @@ namespace AutoTraderSpeed.Scenarios
                 settings.ScanMode.SelectedIndex = NearbyTownsIndex;
                 settings.SellThreshold = SellThreshold;
                 settings.SearchRadius = Radius;
+                ctx.Log("purchase records set aside for the scenario: " + record.IsolateFromEarlierPurchases());
                 settings.DebugMode = true;
                 settings.SellGoods = true;
                 // No trade-good purchases: X is a trade good, so buying could change its count and record.
                 settings.BuyGoods = false;
+                // No food purchases either: food bought in phase A would have a record in phase B and could be held there.
+                settings.BuyConsumables = false;
                 settings.NoLossSales = true;
                 settings.LossFloorMarginPercent = 0;
                 settings.TransportPercentPer100Distance = Transport;
@@ -271,6 +275,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.LossFloorMarginPercent = originalMargin;
                 settings.TransportPercentPer100Distance = originalTransport;
                 settings.Resupply = originalResupply;
+                settings.BuyConsumables = originalBuyConsumables;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
@@ -384,6 +389,7 @@ namespace AutoTraderSpeed.Scenarios
             private readonly IDictionary _entries;
             private readonly Type _entryType;
             private readonly Dictionary<ItemObject, object> _originals = new Dictionary<ItemObject, object>();
+            private List<DictionaryEntry> _snapshot;
 
             private TradeRecord(IDictionary entries, Type entryType)
             {
@@ -427,6 +433,24 @@ namespace AutoTraderSpeed.Scenarios
                 }
             }
 
+            /// <summary>
+            /// Removes every purchase record for the length of the scenario and returns how many there were.
+            /// Earlier scenarios of the same game session buy goods; their item backup restores the rosters but
+            /// not vanilla's records, so without this a good bought there counts as "bought" here and can be
+            /// held by the loss floor. <see cref="RestoreOriginal"/> puts all of them back.
+            /// </summary>
+            public int IsolateFromEarlierPurchases()
+            {
+                _snapshot = new List<DictionaryEntry>();
+                foreach (DictionaryEntry entry in _entries)
+                {
+                    _snapshot.Add(entry);
+                }
+
+                _entries.Clear();
+                return _snapshot.Count;
+            }
+
             public void Seed(ItemObject item, int averagePrice, int count)
             {
                 if (!_originals.ContainsKey(item))
@@ -441,6 +465,18 @@ namespace AutoTraderSpeed.Scenarios
             {
                 try
                 {
+                    if (_snapshot != null)
+                    {
+                        // Also drops the records of purchases made during the scenario.
+                        _entries.Clear();
+                        foreach (DictionaryEntry entry in _snapshot)
+                        {
+                            _entries[entry.Key] = entry.Value;
+                        }
+
+                        return;
+                    }
+
                     foreach (KeyValuePair<ItemObject, object> original in _originals)
                     {
                         if (original.Value == null)
