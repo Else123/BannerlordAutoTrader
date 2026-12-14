@@ -38,6 +38,7 @@ namespace AutoTraderSpeed.Scenarios
         // highest of its range (0..300): a stack that reaches the price check is sold only at 3 times the
         // average price, which no market offers, so the ordinary price path can neither sell the livestock in
         // run 2 nor, with the loss floor off, hold it back. Only the herd rule can remove it from the party.
+        // With "Buy livestock" on, the sell gate keeps livestock inside the herd room before any price check.
         private const int BuyThreshold = 200;
         private const int SellThreshold = 300;
 
@@ -48,10 +49,9 @@ namespace AutoTraderSpeed.Scenarios
 
         private const string CrashLogMarker = "Something terrible happened";
         private const string HerdSurplusMarker = "livestock herd surplus";
-        private const string SellCheckPriceMarker = "[sell] CheckPrice";
+        private const string HerdRoomKeepMarker = "[sell] Keep: livestock within the herd room";
         private const string SellPassMarker = "##### Selling #####";
         private const string BlockStartPrefix = "Found by key: ";
-        private const string PriceBlockedMarker = "do not sell because price factor is less than sell threshold";
 
         public string Id => "autotrader.budget-damping";
 
@@ -190,22 +190,20 @@ namespace AutoTraderSpeed.Scenarios
                 ctx.Check("run2.within-cap", livestock2 <= cap, "livestock <= " + cap, "livestock " + livestock2);
 
                 // The herd rule in isolation: run 2 never judged any livestock as surplus, and the price path
-                // (threshold 300 %, loss floor off) was the one that turned the livestock down, so it cannot
-                // have sold or held it. Without the second check the first would be vacuous if the stack
-                // had never reached the sell decision.
+                // (threshold 300 %, loss floor off) is closed too. Without the second check the first would be
+                // vacuous if the stack had never reached the sell decision.
                 bool surplusLine = run2.Log.IndexOf(HerdSurplusMarker, StringComparison.Ordinal) >= 0;
                 ctx.Check("run2.no-herd-surplus-line", !surplusLine, "no '" + HerdSurplusMarker + "' in run 2's log lines",
                     surplusLine ? "found" : "none");
                 // The marker line carries no item name, so it is read per stack: the mod log prints one block per
                 // item, from "Found by key: <name> == <key>" to a line of dashes. A livestock block of the sell
-                // pass must show the price check and the price-factor line.
+                // pass must carry the keep reason of the herd room, not reach the price check.
                 List<List<string>> herdBlocks = SellPassBlocks(run2.Log).Where(b => herdNames.Contains(b.Key)).Select(b => b.Value).ToList();
-                bool priceBlocked = herdBlocks.Any(b => b.Any(l => l.IndexOf(SellCheckPriceMarker, StringComparison.Ordinal) >= 0)
-                    && b.Any(l => l.IndexOf(PriceBlockedMarker, StringComparison.Ordinal) >= 0));
-                ctx.Check("run2.price-path-closed", priceBlocked,
-                    "a livestock block of run 2's sell pass has '" + SellCheckPriceMarker + "' and '" + PriceBlockedMarker + "'",
+                bool herdRoomKept = herdBlocks.Any(b => b.Any(l => l.IndexOf(HerdRoomKeepMarker, StringComparison.Ordinal) >= 0));
+                ctx.Check("run2.herd-room-kept", herdRoomKept,
+                    "a livestock block of run 2's sell pass has '" + HerdRoomKeepMarker + "'",
                     herdBlocks.Count + " livestock block(s) for [" + string.Join(", ", herdNames) + "], "
-                    + herdBlocks.Count(b => b.Any(l => l.IndexOf(PriceBlockedMarker, StringComparison.Ordinal) >= 0)) + " with the price-factor line");
+                    + herdBlocks.Count(b => b.Any(l => l.IndexOf(HerdRoomKeepMarker, StringComparison.Ordinal) >= 0)) + " with the keep line");
                 bool herdSurplusInBlock = SellPassBlocks(run2.Log).Any(b => herdNames.Contains(b.Key)
                     && b.Value.Any(l => l.IndexOf(HerdSurplusMarker, StringComparison.Ordinal) >= 0));
                 ctx.Check("run2.no-herd-surplus-in-livestock-block", !herdSurplusInBlock,
@@ -235,7 +233,7 @@ namespace AutoTraderSpeed.Scenarios
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
                 TownFixture.LeaveTownNow();
-                ctx.Log(backup.Restore());
+                backup.RestoreAndCheck(ctx);
                 if (troops != null)
                 {
                     ctx.Log(troops.Remove());

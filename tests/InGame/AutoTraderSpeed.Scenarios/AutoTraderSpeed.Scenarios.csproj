@@ -88,6 +88,7 @@
     <Compile Include="ModLogFile.cs" />
     <Compile Include="DeltaText.cs" />
     <Compile Include="TradeStateBackup.cs" />
+    <Compile Include="PurchaseRecords.cs" />
     <Compile Include="FixedTroops.cs" />
     <Compile Include="WarehouseConsignScenario.cs" />
     <Compile Include="TownTradeScenario.cs" />
@@ -99,6 +100,7 @@
     <Compile Include="WarehouseStorageScenario.cs" />
     <Compile Include="LocalizationDeScenario.cs" />
     <Compile Include="CustomPresetScenario.cs" />
+    <Compile Include="SpeedModelScenario.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The README's example preset file, embedded so the scenario writes exactly the documented text. -->

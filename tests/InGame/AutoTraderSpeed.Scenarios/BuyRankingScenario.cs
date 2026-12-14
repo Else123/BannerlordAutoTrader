@@ -174,7 +174,7 @@ namespace AutoTraderSpeed.Scenarios
                 // Cancel an open screen first: Cancel resets the rosters to its own backup. The restore
                 // also takes the ballast out of the party.
                 TownFixture.LeaveTownNow();
-                ctx.Log(backup.Restore());
+                backup.RestoreAndCheck(ctx);
                 if (troops != null)
                 {
                     ctx.Log(troops.Remove());

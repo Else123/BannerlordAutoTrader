@@ -2,12 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using AutoTrader;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Encounters;
-using TaleWorlds.CampaignSystem.Inventory;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -87,6 +85,11 @@ namespace AutoTraderSpeed.Scenarios
             ctx.Log("trade town " + town.StringId + " (gold " + town.Town.Gold + ")");
             ctx.Log("mod log " + ModLogFile.Path);
 
+            // Captured before record.IsolateFromEarlierPurchases(): both then hold the same pre-scenario purchase
+            // table, so the two restores in the finally block cannot fight. record.RestoreOriginal() runs first and
+            // cleanup.purchase-records-restored judges it alone; backup.Restore() runs later and writes the same
+            // table again (a no-op when the first restore worked, a repair when it did not). Capturing the backup
+            // after the isolation would snapshot the emptied table and wipe the records at the end.
             TradeStateBackup backup = TradeStateBackup.Capture(town);
 
             int originalPricing = settings.PricingMode.SelectedIndex;
@@ -280,7 +283,7 @@ namespace AutoTraderSpeed.Scenarios
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
                 TownFixture.LeaveTownNow();
-                ctx.Log(backup.Restore());
+                backup.RestoreAndCheck(ctx);
                 if (troops != null)
                 {
                     ctx.Log(troops.Remove());
@@ -380,74 +383,38 @@ namespace AutoTraderSpeed.Scenarios
         }
 
         /// <summary>
-        /// Vanilla's purchase record (TradeSkillCampaignBehavior.ItemsTradeData: a private
-        /// Dictionary of ItemObject to the internal struct ItemTradeData(float averagePrice, int numItemsPurchased)),
-        /// reached by reflection. Remembers the first entry it replaced per item and puts it back.
+        /// The loss-floor scenarios' view of vanilla's purchase records (<see cref="PurchaseRecords"/>, reached by
+        /// reflection): sets all records aside for the scenario, seeds single entries and puts everything back.
+        /// Remembers the first entry it replaced per item and puts it back.
         /// </summary>
         internal sealed class TradeRecord
         {
-            private readonly IDictionary _entries;
-            private readonly Type _entryType;
+            private readonly PurchaseRecords _records;
             private readonly Dictionary<ItemObject, object> _originals = new Dictionary<ItemObject, object>();
             private List<DictionaryEntry> _snapshot;
 
-            private TradeRecord(IDictionary entries, Type entryType)
+            private TradeRecord(PurchaseRecords records)
             {
-                _entries = entries;
-                _entryType = entryType;
+                _records = records;
             }
 
             public static TradeRecord Open(out string problem)
             {
-                problem = null;
-                try
-                {
-                    object behavior = Campaign.Current.GetCampaignBehavior<IPlayerTradeBehavior>();
-                    if (behavior == null)
-                    {
-                        problem = "IPlayerTradeBehavior not registered";
-                        return null;
-                    }
-
-                    FieldInfo field = behavior.GetType().GetField("ItemsTradeData", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-                    IDictionary entries = field == null ? null : field.GetValue(behavior) as IDictionary;
-                    if (entries == null)
-                    {
-                        problem = "no ItemsTradeData dictionary on " + behavior.GetType().Name;
-                        return null;
-                    }
-
-                    Type[] arguments = entries.GetType().GetGenericArguments();
-                    if (arguments.Length != 2)
-                    {
-                        problem = "ItemsTradeData is not a two-argument dictionary";
-                        return null;
-                    }
-
-                    return new TradeRecord(entries, arguments[1]);
-                }
-                catch (Exception e)
-                {
-                    problem = e.GetType().Name + ": " + e.Message;
-                    return null;
-                }
+                PurchaseRecords records = PurchaseRecords.Open(out problem);
+                return records == null ? null : new TradeRecord(records);
             }
 
             /// <summary>
             /// Removes every purchase record for the length of the scenario and returns how many there were.
-            /// Earlier scenarios of the same game session buy goods; their item backup restores the rosters but
-            /// not vanilla's records, so without this a good bought there counts as "bought" here and can be
-            /// held by the loss floor. <see cref="RestoreOriginal"/> puts all of them back.
+            /// <see cref="TradeStateBackup"/> puts the table back after each scenario, but the table this
+            /// scenario starts with still holds the savegame's own records, and with them a good bought there
+            /// would count as "bought" here and could be held by the loss floor. <see cref="RestoreOriginal"/>
+            /// puts all of them back.
             /// </summary>
             public int IsolateFromEarlierPurchases()
             {
-                _snapshot = new List<DictionaryEntry>();
-                foreach (DictionaryEntry entry in _entries)
-                {
-                    _snapshot.Add(entry);
-                }
-
-                _entries.Clear();
+                _snapshot = _records.Snapshot();
+                _records.Clear();
                 return _snapshot.Count;
             }
 
@@ -455,10 +422,10 @@ namespace AutoTraderSpeed.Scenarios
             {
                 if (!_originals.ContainsKey(item))
                 {
-                    _originals[item] = _entries.Contains(item) ? _entries[item] : null;
+                    _originals[item] = _records.Get(item);
                 }
 
-                _entries[item] = Activator.CreateInstance(_entryType, (float)averagePrice, count);
+                _records.Set(item, averagePrice, count);
             }
 
             /// <summary>
@@ -467,53 +434,21 @@ namespace AutoTraderSpeed.Scenarios
             /// </summary>
             public bool RestoreOriginal(out string detail)
             {
+                if (_snapshot != null)
+                {
+                    // Also drops the records of purchases made during the scenario.
+                    return _records.RestoreSnapshot(_snapshot, out detail);
+                }
+
                 try
                 {
                     int wrong = 0;
-                    if (_snapshot != null)
-                    {
-                        // Also drops the records of purchases made during the scenario.
-                        _entries.Clear();
-                        foreach (DictionaryEntry entry in _snapshot)
-                        {
-                            _entries[entry.Key] = entry.Value;
-                        }
-
-                        foreach (DictionaryEntry entry in _snapshot)
-                        {
-                            // Vanilla's entry type is a struct: the table hands out boxed copies, so compare by value.
-                            if (!_entries.Contains(entry.Key) || !Equals(_entries[entry.Key], entry.Value))
-                            {
-                                wrong++;
-                            }
-                        }
-
-                        if (_entries.Count != _snapshot.Count)
-                        {
-                            wrong += Math.Abs(_entries.Count - _snapshot.Count);
-                        }
-
-                        detail = _snapshot.Count + " records expected, " + _entries.Count + " in the table, " + wrong + " wrong";
-                        return wrong == 0;
-                    }
-
                     foreach (KeyValuePair<ItemObject, object> original in _originals)
                     {
-                        if (original.Value == null)
+                        _records.Put(original.Key, original.Value);
+                        if (!Equals(_records.Get(original.Key), original.Value))
                         {
-                            _entries.Remove(original.Key);
-                            if (_entries.Contains(original.Key))
-                            {
-                                wrong++;
-                            }
-                        }
-                        else
-                        {
-                            _entries[original.Key] = original.Value;
-                            if (!Equals(_entries[original.Key], original.Value))
-                            {
-                                wrong++;
-                            }
+                            wrong++;
                         }
                     }
 

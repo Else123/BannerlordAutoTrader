@@ -108,6 +108,9 @@ namespace AutoTraderSpeed.Scenarios
             ctx.Log("trade town " + town.StringId + " (owner " + town.OwnerClan.StringId + ", gold " + town.Town.Gold + "), quest giver " + giver.StringId);
             ctx.Log("mod log " + ModLogFile.Path);
 
+            // Captured before record.IsolateFromEarlierPurchases(), for the same reason as in LossFloorScenario: the
+            // scenario's own restore runs first and is the one cleanup.purchase-records-restored checks; the backup
+            // restores the identical pre-scenario table afterwards.
             TradeStateBackup backup = TradeStateBackup.Capture(town);
             Clan originalOwner = town.Town.OwnerClan;
 
@@ -425,7 +428,7 @@ namespace AutoTraderSpeed.Scenarios
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
                 TownFixture.LeaveTownNow();
                 RestoreOwner(ctx, town, originalOwner);
-                ctx.Log(backup.Restore());
+                backup.RestoreAndCheck(ctx);
                 if (troops != null)
                 {
                     ctx.Log(troops.Remove());

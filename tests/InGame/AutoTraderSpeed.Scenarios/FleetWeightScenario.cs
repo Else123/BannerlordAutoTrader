@@ -18,7 +18,9 @@ namespace AutoTraderSpeed.Scenarios
     /// (<see cref="WarsailsHelper.GetFleetTotalWeightCarried"/>) follows the sea rules, like the capacity.
     /// AC1: it equals InventoryCapacityModel.CalculateTotalWeightCarried(party, true, false). AC2: adding N
     /// spare mounts raises it by the same amount the model's sea weight rises, and by more than 0 (a
-    /// sea-weighted animal; on land it would add 0, which is what the scenario shows before the fix). The
+    /// sea-weighted animal; on land it would add 0, which is what the scenario shows before the fix).
+    /// SPEC-SEA-ANIMALS AC3: <see cref="WarsailsHelper.GetItemSeaWeight"/> returns 50/30/20 for a riding
+    /// mount, a pack animal and a livestock item (the naval model's values without the Boatswain perks). The
     /// main party gets a ship if it has none; the ship, the added mounts and the changed MCM value are
     /// removed or restored at the end. The campaign is never saved.
     /// </summary>
@@ -92,6 +94,12 @@ namespace AutoTraderSpeed.Scenarios
                 ctx.Check("ac2.mounts-add-weight", expectedRise > 0f && Math.Abs((helperAfter - helperBefore) - expectedRise) <= Tolerance,
                     "helper weight rises by the model's sea rise " + expectedRise + " (> 0)",
                     "rise " + (helperAfter - helperBefore) + " (" + helperBefore + " -> " + helperAfter + ")");
+
+                CheckSeaWeight(ctx, party, "ac3.sea-weight-mount", mount, 50f);
+                CheckSeaWeight(ctx, party, "ac3.sea-weight-pack", MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                    .FirstOrDefault(i => i.HasHorseComponent && i.HorseComponent.IsPackAnimal), 30f);
+                CheckSeaWeight(ctx, party, "ac3.sea-weight-livestock", MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                    .FirstOrDefault(i => i.HasHorseComponent && i.HorseComponent.IsLiveStock), 20f);
             }
             finally
             {
@@ -111,6 +119,20 @@ namespace AutoTraderSpeed.Scenarios
                 ctx.Log("restored cargo basis " + originalBasis + ", removed " + (mountsAdded ? MountCount : 0) + " mounts"
                     + (addedShip != null ? " and the added ship" : ""));
             }
+        }
+
+        // Expected values without perks; a party with NavalHorde/Optimization would read less.
+        private static void CheckSeaWeight(IScenarioContext ctx, MobileParty party, string id, ItemObject item, float expected)
+        {
+            if (item == null)
+            {
+                ctx.Check(id, false, "an item of this kind exists", "none");
+                return;
+            }
+
+            float seaWeight = WarsailsHelper.GetItemSeaWeight(new EquipmentElement(item), party);
+            ctx.Check(id, Math.Abs(seaWeight - expected) <= Tolerance,
+                item.StringId + " sea weight == " + expected + " (no naval perks)", seaWeight.ToString());
         }
 
         private static float SeaWeight(MobileParty party)

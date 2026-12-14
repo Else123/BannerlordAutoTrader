@@ -134,7 +134,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.ConsignmentMinPrice = originalMinPrice;
                 AutoTraderMcmSettings.Apply();
                 TownFixture.LeaveTownNow();
-                ctx.Log(backup.Restore());
+                backup.RestoreAndCheck(ctx);
             }
 
             string mcmStateAtEnd = CaptureFileState(mcmPath);

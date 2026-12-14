@@ -205,7 +205,7 @@ namespace AutoTraderSpeed.Scenarios
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
                 TownFixture.LeaveTownNow();
-                ctx.Log(backup.Restore());
+                backup.RestoreAndCheck(ctx);
             }
         }
 
