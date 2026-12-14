@@ -39,6 +39,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Xml" />
     <!-- Staged by the runner's earlier build steps (same BannerlordModulesPath). -->
     <Reference Include="AutoTrader">
       <HintPath>$(BannerlordModulesPath)\AutoTraderSpeed\bin\Win64_Shipping_Client\AutoTrader.dll</HintPath>
@@ -96,6 +97,7 @@
     <Compile Include="LossFloorScenario.cs" />
     <Compile Include="BudgetDampingScenario.cs" />
     <Compile Include="WarehouseStorageScenario.cs" />
+    <Compile Include="LocalizationDeScenario.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="SubModule.xml">
