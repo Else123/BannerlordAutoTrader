@@ -200,6 +200,9 @@
     <Compile Include="Report\ReportTexts.cs" />
     <Compile Include="Report\TradeReportView.cs" />
     <Compile Include="Report\TradeReportPresenter.cs" />
+    <Compile Include="UI\TradeReportRowVM.cs" />
+    <Compile Include="UI\TradeReportVM.cs" />
+    <Compile Include="UI\TradeReportScreen.cs" />
     <Compile Include="Trading\SellGate.cs" />
     <Compile Include="Trading\BuyGate.cs" />
     <Compile Include="Trading\BuyRanking.cs" />
@@ -243,6 +246,11 @@
       <ModuleDataFiles Include="$(ProjectDir)..\ModuleData\**\*.*" />
     </ItemGroup>
     <Copy SourceFiles="@(ModuleDataFiles)" DestinationFiles="@(ModuleDataFiles->'$(ModOutputPath)\ModuleData\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <!-- Gauntlet prefabs live outside src and must ship alongside the assembly. -->
+    <ItemGroup>
+      <GuiFiles Include="$(ProjectDir)..\GUI\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(GuiFiles)" DestinationFiles="@(GuiFiles->'$(ModOutputPath)\GUI\%(RecursiveDir)%(Filename)%(Extension)')" />
     <Message Text="Deployed AutoTrader mod to $(ModOutputPath)" Importance="high" />
   </Target>
 </Project>

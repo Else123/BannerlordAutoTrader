@@ -54,7 +54,25 @@ namespace AutoTrader
 
         public void AutoTradeGoodsConsequence(MenuCallbackArgs args)
         {
+            TradeRunReport newest = _reportHistory.Reports.FirstOrDefault();
             _reportHistory.Add(_autoTraderLogic.PerformAutoTrade(false));
+            // Only a run that really added a report opens the window (A2: an empty run adds none).
+            if (AutoTraderConfig.ShowTradeReport && !ReferenceEquals(newest, _reportHistory.Reports.FirstOrDefault()))
+            {
+                AutoTrader.UI.TradeReportScreen.Open(_reportHistory.Reports);
+            }
+        }
+
+        private void TradeReportConsequence(MenuCallbackArgs args)
+        {
+            AutoTrader.UI.TradeReportScreen.Open(_reportHistory.Reports);
+        }
+
+        // Always enabled: with no run yet the window shows its empty state.
+        private bool TradeReportCondition(MenuCallbackArgs args)
+        {
+            args.optionLeaveType = GameMenuOption.LeaveType.Submenu;
+            return true;
         }
 
 
@@ -134,6 +152,11 @@ namespace AutoTrader
             int index = MenuPlacement.IndexAfter(menu.MenuOptions.Select(option => option.IdString), anchor.AnchorOptionId, anchor.FallbackBeforeOptionId);
             campaignGameStarter.AddGameMenuOption(anchor.MenuId, anchor.OptionId, new TextObject("{=AutoTrader_Menu_TradeOption}Automatically trade wares", null).ToString(),
                 condition, new GameMenuOption.OnConsequenceDelegate(this.AutoTradeGoodsConsequence), false, index, false);
+
+            // "Trade report" goes directly behind the option just added.
+            int reportIndex = MenuPlacement.IndexAfter(menu.MenuOptions.Select(option => option.IdString), anchor.OptionId, anchor.FallbackBeforeOptionId);
+            campaignGameStarter.AddGameMenuOption(anchor.MenuId, anchor.OptionId + "_report", new TextObject(ReportTexts.MenuOption, null).ToString(),
+                this.TradeReportCondition, new GameMenuOption.OnConsequenceDelegate(this.TradeReportConsequence), false, reportIndex, false);
         }
 
         private bool AutoTradeNavalCampaignCondition(MenuCallbackArgs args)

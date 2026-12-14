@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AutoTrader.Report;
 using MCM.Abstractions;
 using MCM.Abstractions.Attributes;
 using MCM.Abstractions.Attributes.v2;
@@ -53,6 +54,7 @@ namespace AutoTrader
         private const string AnimalsGroup = "{=AutoTrader_Mcm_Group_Animals}5. Animals";
         private const string WarehouseGroup = "{=AutoTrader_Mcm_Group_Warehouse}6. Warehouse";
         private const string DiagnosticsGroup = "{=AutoTrader_Mcm_Group_Diagnostics}7. Diagnostics";
+        private const string ReportGroup = "{=AutoTrader_Mcm_Group_Report}8. Trade report";
 
         // Mode option lists. Mapping uses SelectedIndex, so the labels can be reworded freely.
         private static readonly string[] PricingModes = { "{=AutoTrader_Mcm_PricingMode_Opt0}Trade rumours (smart)", "{=AutoTrader_Mcm_PricingMode_Opt1}Fixed thresholds" };
@@ -335,6 +337,13 @@ namespace AutoTrader
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 6)]
         public bool DebugMode { get; set; } = false;
 
+        // --- 8. Trade report -------------------------------------------------
+
+        [SettingPropertyBool(ReportTexts.McmShowAfterRunName, Order = 0, RequireRestart = false,
+            HintText = ReportTexts.McmShowAfterRunHint)]
+        [SettingPropertyGroup(ReportGroup, GroupOrder = 7)]
+        public bool ShowTradeReport { get; set; } = true;
+
         /// <summary>
         /// Translates this page into the effective <see cref="AutoTraderConfig"/> the logic reads.
         /// Safe no-op when MCM has not registered the settings yet.
@@ -424,6 +433,7 @@ namespace AutoTrader
             AutoTraderConfig.CaravanCommissionPercentValue = s.CaravanCommission;
 
             AutoTraderConfig.DebugMode = s.DebugMode;
+            AutoTraderConfig.ShowTradeReport = s.ShowTradeReport;
         }
 
         // Built-in presets tuned for common playstyles. The player picks one from the preset

@@ -201,5 +201,9 @@
     <string id="AutoTrader_Report_Reason_HardwoodReserve" text="Hartholzreserve" />
     <string id="AutoTrader_Report_Reason_MerchantOutOfGold" text="Händler ohne Gold" />
     <string id="AutoTrader_Report_Reason_OverCargoQuota" text="Über der Laderaumquote" />
+    <string id="AutoTrader_Report_TabEmpty" text="In dieser Liste gibt es nichts anzuzeigen." />
+    <string id="AutoTrader_Report_HintNetGold" text="Gold, das dieser Lauf eingenommen oder ausgegeben hat, aus den gebuchten Geschäften." />
+    <string id="AutoTrader_Report_HintRealisedProfit" text="Verkaufspreis minus Euer durchschnittlicher Einkaufspreis, summiert über die verkauften Zeilen mit Einkaufsnachweis." />
+    <string id="AutoTrader_Mcm_Group_Report" text="8. Handelsbericht" />
   </strings>
 </base>

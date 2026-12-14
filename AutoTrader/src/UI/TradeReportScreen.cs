@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+using AutoTrader.Report;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.Engine.GauntletUI;
+using TaleWorlds.InputSystem;
+using TaleWorlds.Library;
+using TaleWorlds.MountAndBlade;
+using TaleWorlds.MountAndBlade.GauntletUI;
+using TaleWorlds.ScreenSystem;
+using TaleWorlds.TwoDimension;
+
+namespace AutoTrader.UI
+{
+    /// <summary>
+    /// Opens and closes the trade report window: an own GauntletLayer on top of the current screen (the map
+    /// screen, which shows the town menu), the way vanilla's clan screen builds a modal layer. Everything
+    /// that can fail is caught and logged; the game never sees an exception from here.
+    /// </summary>
+    public static class TradeReportScreen
+    {
+        private const string MovieName = "AutoTraderSpeedTradeReport";
+
+        // Above every vanilla map layer, below nothing we know of.
+        private const int LayerOrder = 4100;
+
+        // Sprite categories the prefab needs that are not always loaded (ui_clan: fill bar, ui_inventory: weight icon).
+        private static readonly string[] SpriteCategoryNames = { "ui_clan", "ui_inventory" };
+
+        private static ScreenBase _screen;
+        private static GauntletLayer _layer;
+        private static GauntletMovieIdentifier _movie;
+        private static TradeReportVM _viewModel;
+        private static readonly List<SpriteCategory> _loadedCategories = new List<SpriteCategory>();
+
+        private static bool _timeTouched;
+        private static bool _previousTimeLock;
+        private static CampaignTimeControlMode _previousTimeMode;
+
+        public static bool IsOpen
+        {
+            get { return _layer != null; }
+        }
+
+        /// <summary>Opens the window for the given history (newest first); does nothing while it is already open.</summary>
+        public static void Open(IReadOnlyList<TradeRunReport> history)
+        {
+            if (IsOpen)
+            {
+                return;
+            }
+            try
+            {
+                ScreenBase screen = ScreenManager.TopScreen;
+                if (screen == null)
+                {
+                    return;
+                }
+
+                LoadSpriteCategories();
+                StopTime();
+
+                _viewModel = new TradeReportVM(history, Close);
+                _layer = new GauntletLayer("AutoTraderSpeedTradeReport", LayerOrder, false);
+                _screen = screen;
+                _movie = _layer.LoadMovie(MovieName, _viewModel);
+                _layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All);
+                _layer.Input.RegisterHotKeyCategory(HotKeyManager.GetCategory(GenericPanelGameKeyCategory.CategoryId));
+                _layer.IsFocusLayer = true;
+                ScreenManager.TrySetFocus(_layer);
+                screen.AddLayer(_layer);
+            }
+            catch (Exception e)
+            {
+                AutoTraderHelpers.PrintDebugMessage("ERROR: could not open the trade report: " + e.ToString());
+                Cleanup();
+            }
+        }
+
+        public static void Close()
+        {
+            if (!IsOpen)
+            {
+                return;
+            }
+            Cleanup();
+        }
+
+        /// <summary>Per frame, from the sub module: Esc closes the window; a changed top screen closes it too.</summary>
+        public static void Tick()
+        {
+            if (!IsOpen)
+            {
+                return;
+            }
+            try
+            {
+                if (Campaign.Current == null || ScreenManager.TopScreen != _screen
+                    || _layer.Input.IsHotKeyReleased(GenericPanelGameKeyCategory.Exit))
+                {
+                    Cleanup();
+                }
+            }
+            catch (Exception e)
+            {
+                AutoTraderHelpers.PrintDebugMessage("ERROR: trade report tick failed: " + e.ToString());
+                Cleanup();
+            }
+        }
+
+        // Each step on its own try, so one failure does not leave the layer or the time lock behind.
+        private static void Cleanup()
+        {
+            GauntletLayer layer = _layer;
+            ScreenBase screen = _screen;
+            GauntletMovieIdentifier movie = _movie;
+            TradeReportVM viewModel = _viewModel;
+            _layer = null;
+            _screen = null;
+            _movie = null;
+            _viewModel = null;
+
+            Guard(() => { if (layer != null && screen != null) { screen.RemoveLayer(layer); } });
+            Guard(() => { if (layer != null) { layer.IsFocusLayer = false; ScreenManager.TryLoseFocus(layer); } });
+            Guard(() => { if (layer != null && movie != null) { layer.ReleaseMovie(movie); } });
+            Guard(() => { if (viewModel != null) { viewModel.OnFinalize(); } });
+            Guard(RestoreTime);
+            Guard(UnloadSpriteCategories);
+        }
+
+        private static void Guard(Action step)
+        {
+            try
+            {
+                step();
+            }
+            catch (Exception e)
+            {
+                AutoTraderHelpers.PrintDebugMessage("ERROR: closing the trade report: " + e.ToString());
+            }
+        }
+
+        private static void LoadSpriteCategories()
+        {
+            foreach (string name in SpriteCategoryNames)
+            {
+                SpriteCategory category = UIResourceManager.GetSpriteCategory(name);
+                if (category != null && !category.IsLoaded)
+                {
+                    UIResourceManager.LoadSpriteCategory(name);
+                    _loadedCategories.Add(category);
+                }
+            }
+        }
+
+        // Only what this window loaded is unloaded again.
+        private static void UnloadSpriteCategories()
+        {
+            foreach (SpriteCategory category in _loadedCategories)
+            {
+                category.Unload();
+            }
+            _loadedCategories.Clear();
+        }
+
+        private static void StopTime()
+        {
+            Campaign campaign = Campaign.Current;
+            if (campaign == null)
+            {
+                return;
+            }
+            _previousTimeLock = campaign.TimeControlModeLock;
+            _previousTimeMode = campaign.TimeControlMode;
+            campaign.TimeControlMode = CampaignTimeControlMode.Stop;
+            campaign.SetTimeControlModeLock(true);
+            _timeTouched = true;
+        }
+
+        private static void RestoreTime()
+        {
+            if (!_timeTouched)
+            {
+                return;
+            }
+            _timeTouched = false;
+            Campaign campaign = Campaign.Current;
+            if (campaign == null)
+            {
+                return;
+            }
+            campaign.SetTimeControlModeLock(_previousTimeLock);
+            campaign.TimeControlMode = _previousTimeMode;
+        }
+    }
+}

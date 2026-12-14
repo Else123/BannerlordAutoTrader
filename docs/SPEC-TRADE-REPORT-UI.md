@@ -72,7 +72,7 @@ inventory, and at most once per item.
 ### Window
 
 A mid-size popup on its own `GauntletLayer` over the town menu (no UIExtenderEx needed), built from the vanilla
-popup canvas like SmithingSuite's `AdvisorPopup`. Movie `AutoTraderSpeed.TradeReport`.
+popup canvas like SmithingSuite's `AdvisorPopup`. Movie `AutoTraderSpeedTradeReport`.
 
 ```text
 +--------------------------------------------------------------------------------+
@@ -178,6 +178,7 @@ CompanionSuite/SmithingSuite/CoherentWarAI windows.
 - A4 Nearby prices show "town price" ordered by distance; "(n days)" only where the travel-time formula is
   verified against vanilla code, otherwise no distance figure.
 - A5 "Gold after" is the run's own ledger (same figure as the chat summary), not a re-read of live gold.
+- A6 Auto-open (D1 b) applies to runs started from the town/village/port MENU only. Caravan dialog runs do not open the window: they leave the encounter right after the run. Their report is in the history and opens from the menu option.
 
 ## Open points
 

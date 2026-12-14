@@ -113,5 +113,8 @@
         // behaviour diagnosable afterwards.
         public static bool DebugMode { get; set; } = false;
 
+        // Open the trade report window after a menu-started run (MCM, default on).
+        public static bool ShowTradeReport { get; set; } = true;
+
     }
 }

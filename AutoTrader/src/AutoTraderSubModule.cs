@@ -58,6 +58,7 @@ namespace AutoTrader
 			if (Game.Current != null)
 			{
 				_autoTraderLogic.OnApplicationTick();
+				AutoTrader.UI.TradeReportScreen.Tick();
 			}
 		}
 

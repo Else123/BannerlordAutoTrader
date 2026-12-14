@@ -704,6 +704,8 @@ namespace AutoTrader
                 summary += " " + new TextObject("{=AutoTrader_Msg_TradeSummaryStored}Stored {COUNT} in the warehouse (merchant out of gold).")
                     .SetTextVariable("COUNT", _storedUnits.ToString()).ToString();
             }
+            // Points to the window that holds the details (rubric 8).
+            summary += " " + new TextObject(AutoTrader.Report.ReportTexts.ChatSuffix).ToString();
             AutoTraderHelpers.PrintMessage(summary);
         }
 

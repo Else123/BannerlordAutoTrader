@@ -1,0 +1,277 @@
+<!--
+  AutoTraderSpeed trade report window. Movie name = file name = AutoTraderSpeedTradeReport,
+  loaded by AutoTrader.UI.TradeReportScreen with TradeReportVM as the data source.
+
+  Everything is vanilla: brushes and sprites were looked up in Native/SandBox GUI (v1.5.7), see the
+  source file named in each comment. No literal display text (all strings come from the VM, EN/DE).
+  Colours: none in this file except the dim overlay below; the profit/status colours are bound from the
+  VM (Brush.FontColor="@...Color"), which takes them from ReportColors. PrefabPrinciplesTests guards this.
+-->
+<Prefab>
+  <Constants>
+    <!-- Sizes read from the vanilla brushes, as ClanScreen.xml / OverlayPopup.xml do. -->
+    <Constant Name="Popup.CloseButton.Width" BrushName="Popup.CloseButton" BrushLayer="Default" BrushValueType="Width" />
+    <Constant Name="Popup.CloseButton.Height" BrushName="Popup.CloseButton" BrushLayer="Default" BrushValueType="Height" />
+
+    <Constant Name="Header.Tab.Center.Width" BrushLayer="Default" BrushName="Header.Tab.Center" BrushValueType="Width" />
+    <Constant Name="Header.Tab.Center.Height" BrushLayer="Default" BrushName="Header.Tab.Center" BrushValueType="Height" />
+    <Constant Name="Header.Tab.Center.Width.Scaled" MultiplyResult="0.90" Value="!Header.Tab.Center.Width" />
+    <Constant Name="Header.Tab.Center.Height.Scaled" MultiplyResult="0.90" Value="!Header.Tab.Center.Height" />
+
+    <Constant Name="Arrow.Width" BrushLayer="Default" BrushName="ButtonLeftArrowBrush1" BrushValueType="Width" />
+    <Constant Name="Arrow.Height" BrushLayer="Default" BrushName="ButtonLeftArrowBrush1" BrushValueType="Height" />
+
+    <!--
+      Column widths. About 30 percent of room for German is planned in the text columns
+      (item stretches, reason 300). Numbers are right-aligned.
+    -->
+    <Constant Name="Col.Icon" Value="90" />
+    <Constant Name="Col.Qty" Value="80" />
+    <Constant Name="Col.Price" Value="100" />
+    <Constant Name="Col.Total" Value="120" />
+    <Constant Name="Col.Profit" Value="110" />
+    <Constant Name="Col.Reason" Value="300" />
+    <!-- Reason column plus its 25 left margin: the profit hint sits left of it. -->
+    <Constant Name="Col.ReasonBlock" Value="325" />
+    <Constant Name="Row.Height" Value="50" />
+  </Constants>
+  <Window>
+
+    <!--
+      Dim overlay behind the popup, copied from the vanilla popup SandBox/GUI/Prefabs/Map/OverlayPopup.xml line 15
+      (BlankWhiteSquare_9, Color #000000DD). The only literal colour in this file; allowlisted in PrefabPrinciplesTests.
+    -->
+    <Widget Id="TradeReportRoot" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteSquare_9" Color="#000000DD">
+      <Children>
+
+        <!--Popup container; the close button sits in its top right corner (pattern of the SmithingSuite AdvisorPopup / CraftingHeroPopup).-->
+        <Widget Id="PopupContainer" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="1200" SuggestedHeight="860" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Children>
+
+            <Widget Id="PopupContent" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginTop="35" MarginRight="35">
+              <Children>
+
+                <!--Canvas, gradient and border: vanilla popup skeleton (OverlayPopup.xml).-->
+                <ImageWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="StdAssets\Popup\canvas" />
+                <ImageWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="StdAssets\Popup\canvas_gradient" />
+
+                <ListPanel Id="Body" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="30" MarginRight="30" MarginBottom="25" StackLayout.LayoutMethod="VerticalTopToBottom">
+                  <Children>
+
+                    <!--1. Title and context line-->
+                    <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="65" MarginTop="5" Brush="Popup.Title.Text" Text="@TitleText" />
+
+                    <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="40" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight" IsVisible="@HasRuns">
+                      <Children>
+                        <ButtonWidget Id="NewerButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Arrow.Width" SuggestedHeight="!Arrow.Height" VerticalAlignment="Center" Brush="ButtonLeftArrowBrush1" Command.Click="ExecuteShowNewer" IsEnabled="@CanShowNewer" />
+                        <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginLeft="15" MarginRight="15" VerticalAlignment="Center" Brush="Popup.Description.Text" Text="@ContextText" />
+                        <ButtonWidget Id="OlderButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Arrow.Width" SuggestedHeight="!Arrow.Height" VerticalAlignment="Center" Brush="ButtonRightArrowBrush1" Command.Click="ExecuteShowOlder" IsEnabled="@CanShowOlder" />
+                      </Children>
+                    </ListPanel>
+
+                    <!--Divider under the header, as in the SmithingSuite AdvisorPopup (Native sprite StdAssets\Popup\divider).-->
+                    <ImageWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="26" MarginLeft="-10" MarginRight="-10" Sprite="StdAssets\Popup\divider" />
+
+                    <!--Empty state: a sentence, not a blank area.-->
+                    <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="60" MarginRight="60" Brush="Popup.Description.Text" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@EmptyText" IsVisible="@IsEmpty" />
+
+                    <!--2. Summary block (only with a run)-->
+                    <ListPanel Id="Report" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="VerticalTopToBottom" IsVisible="@HasRuns">
+                      <Children>
+
+                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="10" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                          <Children>
+
+                            <!--Net gold-->
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="560" SuggestedHeight="40">
+                              <Children>
+                                <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="220" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@NetGoldLabel" />
+                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.FontColor="@NetGoldColor" Text="@NetGoldText" />
+                                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="30" SuggestedHeight="30" MarginLeft="8" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
+                                  </Children>
+                                </ListPanel>
+                                <HintWidget DataSource="{NetGoldHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                              </Children>
+                            </Widget>
+
+                            <!--Realised profit-->
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="520" SuggestedHeight="40">
+                              <Children>
+                                <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="260" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@ProfitLabel" />
+                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.FontColor="@ProfitColor" Text="@ProfitText" />
+                                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="30" SuggestedHeight="30" MarginLeft="8" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
+                                  </Children>
+                                </ListPanel>
+                                <HintWidget DataSource="{ProfitHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                              </Children>
+                            </Widget>
+
+                          </Children>
+                        </ListPanel>
+
+                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                          <Children>
+
+                            <!--Cargo: label, fill bar (ClanScreen.xml 179-199), weight icon and "before -> after / capacity"; over capacity the text turns to the vanilla Warned state.-->
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="560" SuggestedHeight="40">
+                              <Children>
+                                <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="110" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@CargoLabel" />
+                                    <FillBarWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="190" SuggestedHeight="27" VerticalAlignment="Center" ContainerWidget="ContainerWidget" FillWidget="FillBarParent\FillWidget" InitialAmountAsFloat="@CargoFill" MaxAmountAsFloat="1">
+                                      <Children>
+                                        <Widget Id="FillBarParent" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="174" SuggestedHeight="14" HorizontalAlignment="Center" VerticalAlignment="Center" MarginLeft="13" MarginRight="14">
+                                          <Children>
+                                            <Widget Id="FillWidget" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="174" SuggestedHeight="14" Sprite="Clan\progress_bar">
+                                              <Children>
+                                                <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" Sprite="Clan\progress_bar_glow" />
+                                              </Children>
+                                            </Widget>
+                                          </Children>
+                                        </Widget>
+                                        <Widget Id="ContainerWidget" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="Clan\progress_bar_frame" />
+                                      </Children>
+                                    </FillBarWidget>
+                                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="30" SuggestedHeight="30" MarginLeft="10" VerticalAlignment="Center" Sprite="Inventory\WeightIcon" />
+                                    <WarningTextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginLeft="6" VerticalAlignment="Center" Brush="InventoryWeightFont" Text="@CargoText" IsWarned="@CargoOver" />
+                                  </Children>
+                                </ListPanel>
+                                <HintWidget DataSource="{CargoHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                              </Children>
+                            </Widget>
+
+                            <!--Speed-->
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="520" SuggestedHeight="40">
+                              <Children>
+                                <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="260" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@SpeedLabel" />
+                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.FontColor="@SpeedColor" Text="@SpeedText" />
+                                  </Children>
+                                </ListPanel>
+                                <HintWidget DataSource="{SpeedHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                              </Children>
+                            </Widget>
+
+                          </Children>
+                        </ListPanel>
+
+                        <!--Aborted note-->
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="6" Brush="Popup.Description.Text" Text="@AbortedText" IsVisible="@IsAborted" />
+
+                        <!--3. Tabs (ClanScreen.xml line 135 pattern)-->
+                        <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginTop="10" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                          <Children>
+                            <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Header.Tab.Center.Width.Scaled" SuggestedHeight="!Header.Tab.Center.Height.Scaled" Brush="Header.Tab.Center" Command.Click="ExecuteSelectBought" IsSelected="@IsBoughtSelected" UpdateChildrenStates="true">
+                              <Children>
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Clan.TabControl.Text" Text="@BoughtTabText" />
+                              </Children>
+                            </ButtonWidget>
+                            <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Header.Tab.Center.Width.Scaled" SuggestedHeight="!Header.Tab.Center.Height.Scaled" Brush="Header.Tab.Center" Command.Click="ExecuteSelectSold" IsSelected="@IsSoldSelected" UpdateChildrenStates="true">
+                              <Children>
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Clan.TabControl.Text" Text="@SoldTabText" />
+                              </Children>
+                            </ButtonWidget>
+                            <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Header.Tab.Center.Width.Scaled" SuggestedHeight="!Header.Tab.Center.Height.Scaled" Brush="Header.Tab.Center" Command.Click="ExecuteSelectKept" IsSelected="@IsKeptSelected" UpdateChildrenStates="true">
+                              <Children>
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Clan.TabControl.Text" Text="@KeptTabText" />
+                              </Children>
+                            </ButtonWidget>
+                          </Children>
+                        </ListPanel>
+
+                        <!--4. Column headers; margins match the scroll panel's inner margins (25 + 15 left, 15 right).-->
+                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="36" MarginLeft="40" MarginRight="15" MarginTop="6" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Icon" />
+                            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="InventoryHeaderFontBrush" Brush.TextVerticalAlignment="Center" Text="@ColumnItem" />
+                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Qty" Brush="InventoryHeaderFontBrush" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ColumnQuantity" />
+                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Price" Brush="InventoryHeaderFontBrush" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ColumnPrice" />
+                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Total" Brush="InventoryHeaderFontBrush" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ColumnTotal" />
+                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Profit" Brush="InventoryHeaderFontBrush" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ColumnProfit" />
+                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Reason" MarginLeft="25" Brush="InventoryHeaderFontBrush" Brush.TextVerticalAlignment="Center" Text="@ColumnReason" />
+                          </Children>
+                        </ListPanel>
+
+                        <!--5. Scrolling list (Tournament.xml line 65 pattern)-->
+                        <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent">
+                          <Children>
+                            <Standard.ScrollablePanel Id="RowsPanel" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent">
+                              <Children>
+                                <ListPanel Id="RowsList" DataSource="{Rows}" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalTopToBottom">
+                                  <ItemTemplate>
+
+                                    <!--One row: icon, name, quantity, unit price, total, profit, reason. HintWidgets: whole row, profit cell on top.-->
+                                    <Widget Id="RowTemplate" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="!Row.Height">
+                                      <Children>
+                                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                          <Children>
+                                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Icon">
+                                              <Children>
+                                                <!--Item icon as in InventoryItemTuple.xml line 114; hidden for an item the game no longer knows.-->
+                                                <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" IsVisible="@HasImage">
+                                                  <Children>
+                                                    <ImageIdentifierWidget DataSource="{ImageIdentifier}" ImageId="@Id" AdditionalArgs="@AdditionalArgs" TextureProviderName="@TextureProviderName" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="76" SuggestedHeight="42" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                                  </Children>
+                                                </Widget>
+                                              </Children>
+                                            </Widget>
+                                            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Description.Text" Brush.TextVerticalAlignment="Center" Text="@ItemName" />
+                                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Qty" Brush="Popup.Description.Text" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@QuantityText" />
+                                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Price" Brush="Popup.Description.Text" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@PriceText" />
+                                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Total" Brush="Popup.Description.Text" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@TotalText" />
+                                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Profit" Brush="Popup.Description.Text" Brush.FontColor="@ProfitColor" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ProfitText" />
+                                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Reason" MarginLeft="25" Brush="Popup.Description.Text" Brush.TextVerticalAlignment="Center" Text="@ReasonText" />
+                                          </Children>
+                                        </ListPanel>
+                                        <HintWidget DataSource="{RowHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                                        <HintWidget DataSource="{ProfitHint}" WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Profit" HorizontalAlignment="Right" MarginRight="!Col.ReasonBlock" IsVisible="@ProfitUnknown" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                                      </Children>
+                                    </Widget>
+
+                                  </ItemTemplate>
+                                </ListPanel>
+                              </Children>
+                            </Standard.ScrollablePanel>
+                            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="80" MarginLeft="60" MarginRight="60" MarginTop="20" Brush="Popup.Description.Text" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@TabEmptyText" IsVisible="@IsListEmpty" />
+                          </Children>
+                        </Widget>
+
+                      </Children>
+                    </ListPanel>
+
+                    <!--Footer: exactly one primary button (Popup.Done.Button.NineGrid, as EducationScreen.xml / HeirSelectionPopup.xml).-->
+                    <ButtonWidget Id="DoneButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="400" SuggestedHeight="64" HorizontalAlignment="Center" MarginTop="10" Brush="Popup.Done.Button.NineGrid" Command.Click="ExecuteClose" UpdateChildrenStates="true">
+                      <Children>
+                        <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="35" HorizontalAlignment="Center" VerticalAlignment="Center" Brush="Popup.Button.Text" Text="@DoneText" />
+                      </Children>
+                    </ButtonWidget>
+
+                  </Children>
+                </ListPanel>
+
+                <!--Frame last so it draws over the content edges.-->
+                <BrushWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Frame" />
+
+              </Children>
+            </Widget>
+
+            <!--Corner close button (same arrangement as CraftingHeroPopup.xml line 171).-->
+            <ButtonWidget Id="CloseButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Popup.CloseButton.Width" SuggestedHeight="!Popup.CloseButton.Height" HorizontalAlignment="Right" VerticalAlignment="Top" Brush="Popup.CloseButton" Command.Click="ExecuteClose">
+              <Children>
+                <HintWidget DataSource="{CloseHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+              </Children>
+            </ButtonWidget>
+
+          </Children>
+        </Widget>
+
+      </Children>
+    </Widget>
+
+  </Window>
+</Prefab>
