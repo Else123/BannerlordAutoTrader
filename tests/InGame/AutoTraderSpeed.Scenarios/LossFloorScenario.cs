@@ -258,10 +258,10 @@ namespace AutoTraderSpeed.Scenarios
             }
             finally
             {
-                if (x != null)
-                {
-                    record.RestoreOriginal();
-                }
+                // Unconditional: the records are set aside before the good is picked, so a failed pick must restore them too.
+                string recordDetail;
+                bool recordsBack = record.RestoreOriginal(out recordDetail);
+                ctx.Check("cleanup.purchase-records-restored", recordsBack, "vanilla purchase records back as before the scenario", recordDetail);
 
                 settings.PricingMode.SelectedIndex = originalPricing;
                 settings.ScanMode.SelectedIndex = originalScan;
@@ -461,10 +461,15 @@ namespace AutoTraderSpeed.Scenarios
                 _entries[item] = Activator.CreateInstance(_entryType, (float)averagePrice, count);
             }
 
-            public void RestoreOriginal()
+            /// <summary>
+            /// Puts the records back. Never throws (cleanup must not hide the scenario's own outcome); returns false and
+            /// names the problem when the table is not exactly the original one afterwards.
+            /// </summary>
+            public bool RestoreOriginal(out string detail)
             {
                 try
                 {
+                    int wrong = 0;
                     if (_snapshot != null)
                     {
                         // Also drops the records of purchases made during the scenario.
@@ -474,7 +479,21 @@ namespace AutoTraderSpeed.Scenarios
                             _entries[entry.Key] = entry.Value;
                         }
 
-                        return;
+                        foreach (DictionaryEntry entry in _snapshot)
+                        {
+                            if (!_entries.Contains(entry.Key) || !ReferenceEquals(_entries[entry.Key], entry.Value))
+                            {
+                                wrong++;
+                            }
+                        }
+
+                        if (_entries.Count != _snapshot.Count)
+                        {
+                            wrong += Math.Abs(_entries.Count - _snapshot.Count);
+                        }
+
+                        detail = _snapshot.Count + " records expected, " + _entries.Count + " in the table, " + wrong + " wrong";
+                        return wrong == 0;
                     }
 
                     foreach (KeyValuePair<ItemObject, object> original in _originals)
@@ -482,16 +501,28 @@ namespace AutoTraderSpeed.Scenarios
                         if (original.Value == null)
                         {
                             _entries.Remove(original.Key);
+                            if (_entries.Contains(original.Key))
+                            {
+                                wrong++;
+                            }
                         }
                         else
                         {
                             _entries[original.Key] = original.Value;
+                            if (!ReferenceEquals(_entries[original.Key], original.Value))
+                            {
+                                wrong++;
+                            }
                         }
                     }
+
+                    detail = _originals.Count + " seeded records handled, " + wrong + " wrong";
+                    return wrong == 0;
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    // Cleanup must not hide the scenario's own outcome.
+                    detail = ex.GetType().Name + ": " + ex.Message;
+                    return false;
                 }
             }
         }

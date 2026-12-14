@@ -89,8 +89,8 @@ namespace AutoTraderSpeed.Scenarios
                 yield break;
             }
 
-            // Foreign and at peace now; the scenario makes it the player's. An owner clan with a leader is
-            // needed to hand it back.
+            // Foreign and at peace now; the scenario makes it the player's and hands it back to this owner clan
+            // (RestoreOwner uses the clan only; the Leader filter just skips towns of leaderless clans).
             Settlement town = TownFixture.FindTown(s => s.OwnerClan != null && s.OwnerClan != Clan.PlayerClan && s.OwnerClan.Leader != null
                 && TownFixture.IsAtPeaceWithPlayer(s));
             ctx.Check("setup.town", town != null, "a foreign town at peace with the player", town != null ? town.StringId : "none");
@@ -130,6 +130,8 @@ namespace AutoTraderSpeed.Scenarios
             bool originalBuyPack = settings.BuyPackAnimals;
             bool originalBuyLivestock = settings.BuyLivestock;
             bool originalBuyConsumables = settings.BuyConsumables;
+            bool originalBuyWeapons = settings.BuyWeapons;
+            bool originalBuyArmor = settings.BuyArmor;
             int originalHardwoodSupply = settings.HardwoodSupply.SelectedIndex;
 
             ItemRoster party = MobileParty.MainParty.ItemRoster;
@@ -159,7 +161,10 @@ namespace AutoTraderSpeed.Scenarios
                 settings.ReserveUpgradeMounts = false;
                 settings.BuyPackAnimals = false;
                 settings.BuyLivestock = false;
-                // Nor food, hardwood or smeltable weapons: any purchase refills the merchant's purse.
+                // Nor weapons, armor, food, hardwood or smelt fodder: any purchase refills the merchant's purse.
+                // Supply index 0 ("Off") switches off both hardwood and the smeltable weapons.
+                settings.BuyWeapons = false;
+                settings.BuyArmor = false;
                 settings.BuyConsumables = false;
                 settings.HardwoodSupply.SelectedIndex = HardwoodSupplyOffIndex;
                 settings.NoLossSales = true;
@@ -389,7 +394,9 @@ namespace AutoTraderSpeed.Scenarios
             {
                 // The quest first: nothing may keep a reference to the unregistered quest type.
                 QuestGoodsScenario.EndQuest(ctx, quest, giver, logsBefore, "cleanup.quest-gone");
-                record.RestoreOriginal();
+                string recordDetail;
+                bool recordsBack = record.RestoreOriginal(out recordDetail);
+                ctx.Check("cleanup.purchase-records-restored", recordsBack, "vanilla purchase records back as before the scenario", recordDetail);
 
                 settings.PricingMode.SelectedIndex = originalPricing;
                 settings.ScanMode.SelectedIndex = originalScan;
@@ -410,6 +417,8 @@ namespace AutoTraderSpeed.Scenarios
                 settings.BuyPackAnimals = originalBuyPack;
                 settings.BuyLivestock = originalBuyLivestock;
                 settings.BuyConsumables = originalBuyConsumables;
+                settings.BuyWeapons = originalBuyWeapons;
+                settings.BuyArmor = originalBuyArmor;
                 settings.HardwoodSupply.SelectedIndex = originalHardwoodSupply;
                 AutoTraderMcmSettings.Apply();
 

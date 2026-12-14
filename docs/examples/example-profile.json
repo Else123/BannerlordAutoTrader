@@ -4,6 +4,7 @@
   "Settings": {
     "PricingMode": 1,
     "BuyThreshold": 70,
-    "SellThreshold": 130
+    "SellThreshold": 130,
+    "ProtectQuestGoods": true
   }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Xml;
 using AutoTrader;
 using TaleWorlds.Localization;
@@ -13,10 +14,13 @@ namespace AutoTraderSpeed.Scenarios
     /// strings. Switches the active text language to "Deutsch" with MBTextManager.ChangeLanguage (the call the
     /// options screen makes through BannerlordConfig.Language), resolves a sample of the mod's keys the way the
     /// mod does (<c>new TextObject("{=key}English").ToString()</c>) and compares them with the German text read
-    /// from the deployed std_autotrader_strings_de.xml. Back in English the same keys must give the English
-    /// literals. The original language is restored in finally and checked. Proves: folder, language_data.xml,
-    /// language id and string ids are wired so the game finds the texts. Does not prove: layout, text length,
-    /// the other 130 texts, or how MCM renders a label (a human looks at the options screen in German).
+    /// from the deployed std_autotrader_strings_de.xml; for the samples with variables it also requires each
+    /// {VAR} of the English literal in the German XML text and no {...} left in the result. Back in English the same
+    /// keys must give the English literals. The original language is restored in finally and checked. Proves: folder,
+    /// language_data.xml, language id and that the ids typed in this scenario resolve to the German XML texts. Does
+    /// not prove: that the mod's own source uses these ids (the unit tests in LocalizationKeysTests compare the source
+    /// ids with the XML), layout, text length, the other 130 texts, or how MCM renders a label (a human looks at the
+    /// options screen in German).
     /// </summary>
     public sealed class LocalizationDeScenario : IScenario
     {
@@ -87,6 +91,25 @@ namespace AutoTraderSpeed.Scenarios
                         string actual = Resolve(s);
                         ctx.Check("de." + s.Key, actual == expected && actual != english,
                             "German XML text '" + Cut(expected) + "' (not the English literal)", "'" + Cut(actual) + "'");
+                        if (s.Vars != null)
+                        {
+                            // Expected is the XML text with the variables substituted, so a defect in the XML (a renamed or
+                            // dropped variable) would sit in both sides: check the XML text and the result separately.
+                            var missing = new List<string>();
+                            for (int i = 0; i + 1 < s.Vars.Length; i += 2)
+                            {
+                                if (de.IndexOf("{" + s.Vars[i] + "}", StringComparison.Ordinal) < 0)
+                                {
+                                    missing.Add(s.Vars[i]);
+                                }
+                            }
+
+                            Match leftover = Regex.Match(actual, "\\{[^{}]*\\}");
+                            ctx.Check("de." + s.Key + ".variables", missing.Count == 0 && !leftover.Success,
+                                "every {VAR} of the English literal is in the German XML text, and no {...} is left in the resolved text",
+                                (missing.Count == 0 ? "all variables present" : "missing in XML: " + string.Join(", ", missing))
+                                + "; " + (leftover.Success ? "left over: " + leftover.Value : "no placeholder left"));
+                        }
                     }
                 }
             }

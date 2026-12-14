@@ -37,18 +37,19 @@ To make your own profile as an MCM preset:
      "Settings": {
        "PricingMode": 1,
        "BuyThreshold": 70,
-       "SellThreshold": 130
+       "SellThreshold": 130,
+       "ProtectQuestGoods": true
      }
    }
    ```
 
-   `Id` must be unique among the presets, `Name` is what the dropdown shows. Under `Settings` list the options
+   Give every preset file its own `Id`; `Name` is what the dropdown shows. Under `Settings` list the options
    by their property name (the keys in the active-values file `AutoTraderSpeed_v3.json`). Numbers are written
    as numbers, on/off options as `true`/`false`, a dropdown option as the position of the entry in its list,
    counted from 0 (`"PricingMode": 1` is the second entry, "Fixed thresholds"). Options you leave out are set
-   to their default when the preset is chosen, not kept as they are.
-3. Open Mod Options, select AutoTrader Speed and pick the preset in the preset dropdown (restart the game
-   first if it is not listed).
+   to their default when the preset is chosen, not kept as they are (MCM starts from a fresh settings object).
+3. MCM reads this folder for the presets of AutoTrader Speed, so the preset should show up in the preset
+   dropdown of its page in Mod Options (restart the game if it does not).
 
 Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for detailed setup instructions.
 

@@ -48,6 +48,9 @@ namespace AutoTraderSpeed.Scenarios
 
         private const string CrashLogMarker = "Something terrible happened";
         private const string HerdSurplusMarker = "livestock herd surplus";
+        private const string SellCheckPriceMarker = "[sell] CheckPrice";
+        private const string SellPassMarker = "##### Selling #####";
+        private const string BlockStartPrefix = "Found by key: ";
         private const string PriceBlockedMarker = "do not sell because price factor is less than sell threshold";
 
         public string Id => "autotrader.budget-damping";
@@ -169,6 +172,7 @@ namespace AutoTraderSpeed.Scenarios
                 ctx.Check("run1.within-cap", livestock1 <= cap, "livestock <= members - band - pack = " + cap,
                     "livestock " + livestock1);
 
+                List<string> herdNames = LivestockNames();
                 var run2 = new RunResult();
                 foreach (ScenarioStep step in RunTrade(ctx, trade, "run2", run2))
                 {
@@ -192,9 +196,20 @@ namespace AutoTraderSpeed.Scenarios
                 bool surplusLine = run2.Log.IndexOf(HerdSurplusMarker, StringComparison.Ordinal) >= 0;
                 ctx.Check("run2.no-herd-surplus-line", !surplusLine, "no '" + HerdSurplusMarker + "' in run 2's log lines",
                     surplusLine ? "found" : "none");
-                bool priceBlocked = run2.Log.IndexOf(PriceBlockedMarker, StringComparison.Ordinal) >= 0;
-                ctx.Check("run2.price-path-closed", priceBlocked, "'" + PriceBlockedMarker + "' in run 2's log lines",
-                    priceBlocked ? "found" : "missing");
+                // The marker line carries no item name, so it is read per stack: the mod log prints one block per
+                // item, from "Found by key: <name> == <key>" to a line of dashes. A livestock block of the sell
+                // pass must show the price check and the price-factor line.
+                List<List<string>> herdBlocks = SellPassBlocks(run2.Log).Where(b => herdNames.Contains(b.Key)).Select(b => b.Value).ToList();
+                bool priceBlocked = herdBlocks.Any(b => b.Any(l => l.IndexOf(SellCheckPriceMarker, StringComparison.Ordinal) >= 0)
+                    && b.Any(l => l.IndexOf(PriceBlockedMarker, StringComparison.Ordinal) >= 0));
+                ctx.Check("run2.price-path-closed", priceBlocked,
+                    "a livestock block of run 2's sell pass has '" + SellCheckPriceMarker + "' and '" + PriceBlockedMarker + "'",
+                    herdBlocks.Count + " livestock block(s) for [" + string.Join(", ", herdNames) + "], "
+                    + herdBlocks.Count(b => b.Any(l => l.IndexOf(PriceBlockedMarker, StringComparison.Ordinal) >= 0)) + " with the price-factor line");
+                bool herdSurplusInBlock = SellPassBlocks(run2.Log).Any(b => herdNames.Contains(b.Key)
+                    && b.Value.Any(l => l.IndexOf(HerdSurplusMarker, StringComparison.Ordinal) >= 0));
+                ctx.Check("run2.no-herd-surplus-in-livestock-block", !herdSurplusInBlock,
+                    "no '" + HerdSurplusMarker + "' inside a livestock block of the sell pass", herdSurplusInBlock ? "found" : "none");
 
                 foreach (ScenarioStep step in TownFixture.LeaveTown())
                 {
@@ -226,6 +241,59 @@ namespace AutoTraderSpeed.Scenarios
                     ctx.Log(troops.Remove());
                 }
             }
+        }
+
+        // Names of the livestock stacks in the party (the log prints the item name in "Found by key: <name> == ...").
+        private static List<string> LivestockNames()
+        {
+            var names = new List<string>();
+            foreach (ItemRosterElement element in MobileParty.MainParty.ItemRoster)
+            {
+                ItemObject item = element.EquipmentElement.Item;
+                if (item != null && item.HasHorseComponent && item.HorseComponent.IsLiveStock && element.Amount > 0)
+                {
+                    names.Add(item.Name.ToString());
+                }
+            }
+
+            return names;
+        }
+
+        // The per-stack blocks after the "##### Selling #####" line: item name -> the block's lines. A block starts at
+        // "Found by key: <name> == <key>" and ends at the next line of dashes (or the next start).
+        private static List<KeyValuePair<string, List<string>>> SellPassBlocks(string log)
+        {
+            var blocks = new List<KeyValuePair<string, List<string>>>();
+            int sell = log.IndexOf(SellPassMarker, StringComparison.Ordinal);
+            if (sell < 0)
+            {
+                return blocks;
+            }
+
+            string name = null;
+            List<string> lines = null;
+            foreach (string raw in log.Substring(sell).Split('\n'))
+            {
+                string line = raw.TrimEnd('\r');
+                if (line.StartsWith(BlockStartPrefix, StringComparison.Ordinal))
+                {
+                    int end = line.LastIndexOf(" == ", StringComparison.Ordinal);
+                    name = line.Substring(BlockStartPrefix.Length, (end > BlockStartPrefix.Length ? end : line.Length) - BlockStartPrefix.Length);
+                    lines = new List<string>();
+                    blocks.Add(new KeyValuePair<string, List<string>>(name, lines));
+                }
+                else if (line.Length >= 10 && line.All(c => c == '-'))
+                {
+                    name = null;
+                    lines = null;
+                }
+                else if (lines != null)
+                {
+                    lines.Add(line);
+                }
+            }
+
+            return blocks;
         }
 
         // Removes all livestock, pack animals and riding mounts (they would count as kept spares or
