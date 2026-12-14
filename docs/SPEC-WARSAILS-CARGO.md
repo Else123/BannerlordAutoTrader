@@ -144,12 +144,24 @@ new, the scenarios `csproj`).
       `20261214-044529-7434` every `[config]` line has `fleet=False` (12 of 12), `AutoTrader.log` has 0 lines
       `Using FleetCargoCapacity`/`Using FleetTotalWeightCarried` and 468 lines ` - InventoryCapacity:`, and
       `buy-ranking` reports `members 51, capacity 1030` = 10 + 51 * 20.)
-- [ ] AC5 `README.md` has an English section "Custom profiles" with the verified folder, a verified example
+- [x] AC5 `README.md` has an English section "Custom profiles" with the verified folder, a verified example
       file and the statement that MCM has no "save as preset" button.
-      Open: the folder and the example file body are not verified in game (step 3 open, see Notes).
+      (`README.md` section "Custom profiles" names `...\Configs\ModSettings\Presets\AutoTraderSpeed_v3\`, shows the body of
+      `docs/examples/example-profile.json` and says that MCM has no save button; in-game scenario
+      `autotrader.custom-preset`, job `20261214-052222-7a3e`: the scenario writes that very file, embedded from
+      `docs/examples/example-profile.json`, to `Configs\ModSettings\Presets\<settings id>\` (the folder of the README; the
+      settings id `AutoTraderSpeed_v3` is the one of `setup.snapshot`) and MCM lists it: `setup.example-body`,
+      `list.preset-listed`, `list.name`, `list.next-to-builtin`; the body works: `apply.PricingMode`, `apply.BuyThreshold`,
+      `apply.SellThreshold`; "options you leave out are set to their default": `apply.omitted-falls-back-to-default`.
+      The README text next to the file is a visual match with the example file, not compared by the scenario. The "no save
+      button" statement rests on the MCM decompile, not on a game check.)
 - [ ] AC6 A preset file made by following the README appears in the preset dropdown after a restart and
       loads its values (manual check).
-      Open: manual check, no evidence.
+      (in game, job `20261214-052222-7a3e`, `autotrader.custom-preset`: the file made as in the README is listed by MCM's
+      provider API `BaseSettingsProvider.GetPresets` without a restart (`list.preset-listed`, `list.next-to-builtin`: the
+      source the dropdown is built from) and applying it loads its values (`apply.*`, `restore.*` put everything back))
+      Open: the look at the preset dropdown widget on the Mod Options page, after a restart of the game, and picking the preset there
+      (the scenario neither restarts the game nor renders the widget nor clicks it; the API is the same call, but the widget is unseen).
 - [x] AC7 No Harmony patch, no savegame data, no change to the four built-in presets; all 125 existing unit
       tests stay green.
 
@@ -166,6 +178,7 @@ new, the scenarios `csproj`).
    `{ mobileParty, true, false }` and the comment `:151`; no other change.
 3. [P] haengt ab von: - | betrifft: - | In game, create a preset JSON by hand (copy of the current settings as
    `{ "Id", "Name", "Settings" }`), record the real folder and the working body (Pre for step 4).
+   (done by scenario `autotrader.custom-preset`, job `20261214-052222-7a3e`)
 4. [S] haengt ab von: 3 | betrifft: `README.md` | Add "Custom profiles": steps with the verified path,
    a short example body, the limits (no save button, global not per save).
 5. [S] haengt ab von: 2,4 | betrifft: - | Build, unit tests, rig suite `AT`, AC6 manual check.
@@ -213,22 +226,23 @@ saved profiles; the game has no ship cargo roster, and MCM presets already cover
 - Gate1: 2026-12-13 - problem confirmed by design analysis (T-0577)
 - Gate2: 2026-12-13 - "Gerne alle deine vorschlaege uebernehmen" (all decisions as recommended)
 - Mode: normal
-- Welle 1: [x] #1 (scenario written, built and run green in game; red run on the unfixed code not done) [ ] #3 (open, see Notes)
-- Welle 2: [x] #2 [ ] #4 (README section written without the folder/body; see Notes)
-- Welle 3: [ ] #5 (build, unit tests and rig suite `AT` done; AC6 manual check not run)
+- Welle 1: [x] #1 (scenario written, built and run green in game; red run on the unfixed code not done) [x] #3 (folder and body proven by `autotrader.custom-preset`)
+- Welle 2: [x] #2 [x] #4 (README section with folder, example body and the no-save-button statement)
+- Welle 3: [ ] #5 (build, unit tests and rig suite `AT` done; AC6 look at the dropdown widget not done)
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
-- AC: AC1, AC3, AC7 done; AC2, AC4, AC5, AC6 open (see the `Open:` lines)
+- 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped.
+- AC: AC1-AC5, AC7 done; AC6 open (see the `Open:` line)
 - Notes:
   - 2026-12-13 impl: flag change verified by decompile (`NavalDLCInventoryCapacityModel` and
     `DefaultInventoryCapacityModel.CalculateTotalWeightCarried`: 2nd parameter is `isCurrentlyAtSea`).
-  - Step 3 stays open. MCM decompile (`MCMv5.dll`, workshop 2859238197): external presets are
+  - Step 3 (closed 2026-12-14, see AC5). MCM decompile (`MCMv5.dll`, workshop 2859238197): external presets are
     `<ModSettings dir>\Presets\<settings Id>\*.json` (`BaseSettingsContainer.GetPresets`), with
     `<ModSettings dir>` = `Documents\Mount and Blade II Bannerlord\Configs\ModSettings` (the real
     `Global\AutoTraderSpeed\` folder sits there). File body `{ "Id", "Name", "Settings" }`; `Settings` is a flat
     object keyed by setting property id, dropdowns as integer index, only listed keys override the defaults
-    (`BaseSettingsJsonConverter`, `JsonSettingsPreset.LoadPreset`). NOT confirmed on this install: no
-    `Presets` folder and no `AutoTraderSpeed_v3.json` exist yet (only `AutoTraderSpeed_v2.json`). The README
-    therefore omits the folder and body until a preset file is proven in game (AC5, AC6).
+    (`BaseSettingsJsonConverter`, `JsonSettingsPreset.LoadPreset`). On 2026-12-13 this was not confirmed on the
+    install (no `Presets` folder, no `AutoTraderSpeed_v3.json`), so the README then omitted the folder and body;
+    since 2026-12-14 the scenario `autotrader.custom-preset` proves folder and body in game and the README has both.
   - Scenario `autotrader.fleet-weight` runs in the `AT` suite (job `20261214-044529-7434`, 8 checks, all passed).
   - The helper is called only under the fleet basis; the land path is not touched.
   - Animal policy at sea and the advisor/`BuyGate` assumptions are listed in Kontext as follow-up work,

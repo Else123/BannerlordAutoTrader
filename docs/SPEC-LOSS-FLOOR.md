@@ -198,13 +198,16 @@ MCM and csproj changes are one- or two-line touches.
 
 ## Akzeptanzkriterien
 
-- [ ] AC1 A stack with average purchase price P, a price here below P and a town within the search
+- [x] AC1 A stack with average purchase price P, a price here below P and a town within the search
       radius paying at least P after the transport discount is not sold; it is recorded as
       price-blocked, and the debug log shows `[floor] Hold` with the best town price and distance.
       (unit test `LossFloorTests.Hold_WhenNearbyMarketCoversCost`; in-game scenario
       `autotrader.loss-floor` phase A, job `20261214-044529-7434`: `a.good-kept`, `a.log-hold`, log line
       `[floor] Hold here=207 paid=653 best=1236@219.9733`)
-      Open: "recorded as price-blocked" (`NotePriceBlocked`, engine-bound) has no test and no log line.
+      (recorded as price-blocked: in-game scenario `autotrader.warehouse-storage` run A, job `20261214-052222-7a3e`:
+      `a.log-hold` (`[floor] Hold ... paid=170`), `a.held-in-party` (10 hides stay, 0 added to the stash), and
+      `a.price-blocked` (the `[warehouse] owned town:` line reports `priceBlocked 1`, the count `NotePriceBlocked`
+      feeds; `a.log-owned-town`, `a.within-quota`: not over the cargo quota))
 - [x] AC2 The same stack is not vetoed when no town in the radius pays at least P after the
       discount; the mode's trigger decides.
       (unit tests `LossFloorTests.NoBetterMarket_WhenTransportEatsMargin`, `NoBetterMarket_WhenOffersEmpty`;
@@ -241,7 +244,7 @@ MCM and csproj changes are one- or two-line touches.
       `SellBudget.None` and not armor or weapon), `Veto_NeverForBudgetedAnimalSales`; unit tests only)
 - [x] AC9 With "Never sell below purchase price" off, no veto is applied anywhere.
       (unit tests `SellRulesTests.Veto_NotWhenOptionOff`, `LossFloorTests.Disabled_NeverHolds`; unit tests
-      only, not run in game)
+      only)
 - [x] AC10 No Harmony patch, no savegame data written by the mod, at most one town scan per stack
       with a record, all existing unit tests stay green.
 - [x] AC11 When the veto held at least one stack, the run prints one on-screen line after the trade
@@ -345,7 +348,8 @@ improvement A ("no sale below purchase price while a known market pays more").
 - Welle 3: [x] #5 (scenario built and run in game)
 - Welle 4: [x] #6
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
-- AC: AC1 and AC4 stay open (one clause each without evidence, see the `Open:` lines); all others ticked.
+- 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped.
+- AC: all ticked (AC1's last clause "recorded as price-blocked" by `autotrader.warehouse-storage`, job `20261214-052222-7a3e`).
 - Notes:
   - Closed `[OPEN]` before #5 (ilspy, v1.5.7): `TradeSkillCampaignBehavior` has the private field
     `Dictionary<ItemObject, ItemTradeData> ItemsTradeData`; `ItemTradeData` is an internal struct with the

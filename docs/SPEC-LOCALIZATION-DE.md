@@ -210,6 +210,22 @@ because eight of them are small touches of existing strings; D1 (b) removes five
 - [ ] AC6 With the game language set to Deutsch, the MCM page shows German option names, hints, group
       names, dropdown values and preset names, and each of the 17 messages/menu texts appears in German
       (manual check list below).
+      (in game, job `20261214-052222-7a3e`, `autotrader.localization-de`, game language switched at runtime with
+      `MBTextManager.ChangeLanguage("Deutsch")`: `setup.german-installed`, `setup.xml-read` (141 texts),
+      `setup.switch-to-german`; 11 keys resolve to the German text of the deployed XML and not to the English literal:
+      `de.AutoTrader_Mcm_PricingMode_Name`, `de.AutoTrader_Mcm_BuyThreshold_Name`, `de.AutoTrader_Mcm_SearchRadius_Name`
+      (names), `de.AutoTrader_Mcm_PricingMode_Hint` (hint), `de.AutoTrader_Mcm_Group_Pricing` (group),
+      `de.AutoTrader_Mcm_PricingMode_Opt1` (dropdown value), `de.AutoTrader_Mcm_Preset_merchant` (preset),
+      `de.AutoTrader_Menu_TradeOption`, `de.AutoTrader_Msg_RunFailed`, `de.AutoTrader_Msg_HeldForMarket`,
+      `de.AutoTrader_Msg_TradeSummary` (menu/messages, the last with variables); `restore.language` and `en.<key>` for the
+      same 11 keys: English returns afterwards. This shows that the folder, `language_data.xml`, language id and string ids
+      are wired and that the mod's file is merged into `Deutsch`.)
+      Open: the look at the screen in German, which the scenario does not cover: (1) how the MCM page renders the labels
+      (names, hints, groups, dropdown values, preset names) and whether layout/text length fit; (2) the other 130 of the
+      141 texts, among them 13 of the 17 messages/menu texts (only `Menu_TradeOption`, `Msg_RunFailed`, `Msg_HeldForMarket`,
+      `Msg_TradeSummary` were resolved); (3) the messages as they appear in a real run (summary, mounts, stored, warehouse
+      lines, version mismatch, no fleet, debug warning) per the manual check list; (4) a language switch through the
+      options screen and a restart, not the runtime call.
 - [x] AC7 With the game language English, every text reads exactly as before (diff review: the English
       literals changed only by the added `{=key}` prefix).
       (mechanical diff review `9cd3ed4` -> `HEAD`: all string literals of the 9 touched `AutoTrader/src` files
@@ -274,7 +290,7 @@ dotnet test tests\SpeedTradingTests\SpeedTradingTests.csproj
 & "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\MSBuild.exe" AutoTrader\src\AutoTrader.csproj /p:Configuration=Debug /p:Platform=x64
 ```
 
-Manual German check (once, language switch needs a restart; the rig cannot switch the language):
+Manual German check (once, language switch needs a restart; the rig switches the language at runtime for 11 sample keys only, `autotrader.localization-de`, see AC6; the rest stays a look at the screen):
 
 - Options -> Language -> Deutsch, restart, load a campaign: welcome line, MCM page (name, hint, group,
   one dropdown, preset dropdown), town menu option "Automatically trade wares", a trade run (summary,
@@ -299,7 +315,8 @@ file is never loaded, and a German translation needs a key scheme and a test.
 - Welle 2: [x] #2 [x] #3 [x] #4 [x] #5 [x] #6
 - Welle 3: [~] #7 (test green, build green; manual German check open)
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped. The rig runs in English and cannot cover AC6.
-- AC: AC1-5, AC8, AC9 done; AC6 (German UI) and AC7 (English unchanged in game) need the game, see Verification
+- 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped. `autotrader.localization-de` covers 11 sample keys in German and back in English (26 checks); the rest of AC6 stays a look at the screen.
+- AC: AC1-5, AC7-AC9 done; AC6 open (German UI on screen, see the `Open:` line and Verification)
 - Notes:
   - `DE/language_data.xml` deliberately carries no `name` and no `text_processor` attribute: `LanguageData.Deserialize`
     would otherwise overwrite the German text processor that Native defines.

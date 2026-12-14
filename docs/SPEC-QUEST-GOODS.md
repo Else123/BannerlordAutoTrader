@@ -161,12 +161,17 @@ one- or two-line touches; no sensible split.
 
 ## Akzeptanzkriterien
 
-- [ ] AC1 An item referenced by an `ItemObject` field of an ongoing quest is neither sold nor
+- [x] AC1 An item referenced by an `ItemObject` field of an ongoing quest is neither sold nor
       stored in the warehouse; the debug log names the quest.
       (unit tests `QuestDemandsTests.TryMatch_ItemDemand_MatchesSameId`, `ItemFilterTests.Sell_NeededForQuest_IsFiltered`,
       `Sell_NeededForQuest_ReasonNamesQuest`; in-game scenario `autotrader.quest-goods` phase A, job
       `20261214-044529-7434`: `a.requested-kept`, `a.control-sold`, `a.log-protecting`, `a.log-filter-quest`)
-      Open: "not stored in the warehouse" has no test and no in-game check (no scenario deposits goods while a quest runs).
+      (not stored: in-game scenario `autotrader.warehouse-storage`, job `20261214-052222-7a3e`, player-owned town with 0 gold and
+      warehouse mode "store what the merchant cannot afford", quest demanding `pottery` ongoing: the control good is stored
+      (`a.control-stored`: 20 clay added to the stash, `a.control-left-party`, `a.log-stored`: `[warehouse] stored 20x Clay`), so the
+      deposit path was live; `a.demanded-in-party` (10 pottery stay), `a.demanded-not-stored` (0 added to the stash),
+      `a.log-demanded-protected` (`needed for quest: AutoTrader scenario delivery`), `a.log-no-store-demanded`; and with the
+      party over its cargo quota, when the deposit also takes held goods (`b.held-stored`): `b.demanded-kept`)
 - [x] AC2 With `HeadmanNeedsGrainIssueQuest` ongoing, grain is kept; with
       `ArmyNeedsSuppliesIssueQuest` ongoing, grain, wine and all livestock are kept.
       (unit tests `QuestDemandsTests.Implicit_HeadmanNeedsGrain_DemandsGrain`,
@@ -175,10 +180,13 @@ one- or two-line touches; no sensible split.
 - [x] AC3 With a weapon-class demand, weapons of that class are kept, other weapons are not.
       (unit tests `QuestDemandsTests.TryMatch_WeaponClass_MatchesClass`, `TryMatch_WeaponClass_NullWeaponClassMatchesNothing`;
       unit tests only)
-- [ ] AC4 Roster elements flagged `IsQuestItem` are never sold or stored.
+- [x] AC4 Roster elements flagged `IsQuestItem` are never sold or stored.
       (in-game, job `20261214-044529-7434`: `setup.quest-item-flagged`, `a.quest-item-kept`, `b.quest-item-kept`:
       3 flagged linen stay in the party, also with protection off)
-      Open: "stored" (warehouse deposit) has no test and no in-game check.
+      (stored: in-game scenario `autotrader.warehouse-storage`, job `20261214-052222-7a3e`, same set-up as AC1 with the
+      deposit live: `setup.quest-item-flagged`, `a.quest-item-in-party` (3 flagged linen stay), `a.quest-item-not-stored`
+      (0 added to the stash), `a.log-quest-item-protected` (`needed for quest: quest item`), `a.log-no-store-quest-item`,
+      and over the cargo quota: `b.quest-item-kept`)
 - [x] AC5 Buying behaves exactly as before (same decisions with and without an ongoing quest).
       (unit tests `ItemFilterTests.Buy_NeededForQuest_IsNotFiltered`; the quest need is evaluated on the sell side
       only; not exercised in game, the scenario runs with goods buying off)
@@ -269,7 +277,7 @@ dotnet test tests\SpeedTradingTests\SpeedTradingTests.csproj
 ```
 
 AC1, AC4-AC9 are proven in game by the scenario (AC4 and AC8 by unit test where the scenario
-cannot produce the state); AC2 and AC3 by unit tests on `Implicit` / `TryMatch` plus the decompiled
+cannot produce the state; the warehouse clauses of AC1 and AC4 by `autotrader.warehouse-storage`); AC2 and AC3 by unit tests on `Implicit` / `TryMatch` plus the decompiled
 type names above.
 
 ## Original request
@@ -293,6 +301,7 @@ Finding that led here (T-0577): Redux protects quest goods, our fork has no ques
 - Welle 4: [x] #6 (written, built and run in game)
 - Welle 5: [x] #7 (build, unit tests and in-game suite `AT` done)
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
+- 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped.
 - AC: see above
 - Notes: Design credit - the reflection idea follows AutoTrader Redux (Unknown-Won, MIT); no code
   copied.

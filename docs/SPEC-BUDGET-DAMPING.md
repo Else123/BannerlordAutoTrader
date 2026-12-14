@@ -172,7 +172,7 @@ touch the same files three times.
 
 ## Akzeptanzkriterien
 
-- [x] AC1 (unit tests; in-game scenario `autotrader.budget-damping` passed, job `20261214-044529-7434`, 14/14 checks: `run1.within-cap`, `run2.no-livestock-sold`; see the caveat in Status) Livestock, buffer 10 %, 50 members, 10 pack animals, 0 livestock, `BuyLivestock` on: one
+- [x] AC1 (unit tests; in-game scenario `autotrader.budget-damping` passed, job `20261214-052222-7a3e`, 16/16 checks: `run1.bought-livestock` (24), `run1.within-cap` (24 of 35), `run2.no-livestock-sold` (24), `run2.within-cap`, `run2.no-herd-surplus-line`, `run2.price-path-closed`; see the note in Status) Livestock, buffer 10 %, 50 members, 10 pack animals, 0 livestock, `BuyLivestock` on: one
       run buys at most 35 livestock; the next run with the same party sells none.
 - [x] AC2 Buying livestock never raises `pack + livestock + kept spare mounts` above
       `members - band`.
@@ -282,16 +282,17 @@ improvement C ("damping of the budgets").
 - Welle 4: [x] #6 (built and run in game, see the 2026-12-14 line)
 - Welle 5: [x] #7 (build, unit tests and rig run done)
 - 2026-12-14: rig suite AT job 20261214-044529-7434 on 556864e: 7/7 scenarios, 143/143 checks; unit tests 230 passed, 2 skipped.
+- 2026-12-14: rig suite AT job 20261214-052222-7a3e on a59ed88: 10/10 scenarios, 232/232 checks; unit tests 230 passed, 2 skipped.
 - AC: see above
 - Notes:
-  - Caveat on the in-game evidence for AC1: the town offered only 16 livestock (cap was 35), so run 1
-    bought 16 (`run1.bought-livestock`, `run1.within-cap`: the cap itself was not reached in game; the
-    35 limit is proven by the unit tests). In run 2 the mount plan had no livestock sale and the sell
-    gate returned `CheckPrice: no rule applies` for sheep (0 log lines `livestock herd surplus`), but
-    the scenario runs with sell threshold 0, so the sheep reached the price path and were kept there by
-    the loss floor (`[floor] Hold here=46 paid=50`). So `run2.no-livestock-sold` shows the absence of
-    the herd-surplus sale only together with that log evidence. Livestock inside the herd room remains
-    subject to ordinary price selling (existing behaviour, out of scope of this spec).
+  - In-game evidence for AC1 (job `20261214-052222-7a3e`): the scenario now runs with the loss floor off and
+    sell threshold 300, so the ordinary price path never sells and the loss floor holds nothing. Run 1 bought
+    24 livestock (`run1.bought-livestock`, `run1.within-cap`); the town offered fewer than the cap of 35, so
+    the cap itself is still proven by the unit tests only. Run 2 sold none (`run2.no-livestock-sold`: 24),
+    stayed within the cap, and its log has no `livestock herd surplus` line (`run2.no-herd-surplus-line`) but has
+    `do not sell because price factor is less than sell threshold` (`run2.price-path-closed`), so the livestock
+    reached the price check and was turned down there, not by the loss floor. Livestock inside the herd room
+    remains subject to ordinary price selling (existing behaviour, out of scope of this spec).
   - Found during the analysis (not in scope): smelt-fodder weapons may be bought without limit.
     `BuyGate.cs:114` buys cheap fodder while the hardwood count is below the target. The count rises
     only when the player actually smelts, so every run in every town buys all cheap fodder again,
