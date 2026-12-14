@@ -106,7 +106,9 @@ Rules inside `BuyRanking`:
 - Gates are untouched: `CanBuy` still decides whether and how many units are bought.
 - Log: one line per candidate (`[rank] score=<s> dominant=<Gold|Capacity> purpose=<p>`). After each
   pass, one line `[rank] pass end: gold left=<g> capacity left=<c> skipped profitable=<n>`; this
-  line is also what shows whether the order mattered at all.
+  line is also what shows whether the order mattered at all. `skipped profitable` counts only
+  profitable candidates of which no unit was bought and that the buy rules did not reject
+  outright (first `CanBuy` verdict not `Skip`), so it shows goods that lost out to gold, cargo or price.
 
 Rejected alternatives:
 

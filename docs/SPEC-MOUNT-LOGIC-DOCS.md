@@ -134,10 +134,10 @@ plus 2 for the optional scenario (new `SpeedModelScenario.cs`, the scenarios csp
 - [x] AC6 Test `Recommend_SparesAboveHerdLimit_AreSold` (60 pack, 50 livestock, 90 regular, same men ->
       `SellRegular == 20`) is green; both tests cite the vanilla numbers in a comment.
 - [x] AC7 No behaviour change: all existing unit tests stay green unmodified.
-- [ ] AC8 (optional) Scenario `autotrader.speed-model` passes on the rig: with herd `<= men`, speed with
+- [x] AC8 (optional) Scenario `autotrader.speed-model` passes on the rig: with herd `<= men`, speed with
       `foot + 20` spare mounts equals speed with `foot`; with herd `> men` it is lower; speed with `foot`
       is higher than with `foot - 10`.
-      Open: the optional scenario `autotrader.speed-model` was deliberately not built, so no evidence exists.
+      (rig job `20261214-183024-11ef`: `ac8.herd-within-men-equal`, `ac8.herd-above-men-lower`, `ac8.mounted-footmen-faster` green; first green run in job `20261214-182456-d55f`)
 
 ## Umsetzungs-Schritte (TODOs)
 

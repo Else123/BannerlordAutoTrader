@@ -308,7 +308,12 @@ Pre (close before the step that depends on it):
 - `[OPEN]` before #4: whether prices on the open trade screen change after each unit sold (affects
   only how often the veto is re-evaluated per stack, not its result for the first unit).
 - `[A]` calibrate the transport default (5 % per 100 distance) in play; it is a setting, not a
-  constant.
+  constant. Reviewed for T-0588 item 5 (2026-12-14): kept as a heuristic, no single calibrated value
+  exists. The real cost of carrying a good on is travel time, i.e. the party's daily wages and food per
+  day of travel, measured against the value of the cargo that waits; a 50-man party carrying 2,000
+  denars of goods pays a far larger share than a lone trader carrying 20,000. A percentage of the
+  offer price can only approximate this for one kind of party, so the default stays a conservative
+  guess (a nearby town must clearly beat the purchase price) and the player tunes it in the settings.
 
 Post:
 

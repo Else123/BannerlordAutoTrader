@@ -286,6 +286,9 @@ improvement C ("damping of the budgets").
 - 2026-12-14: rig suite AT job 20261214-053956-6f98 on ac16583 (after the review follow-ups a1bb79e and the fix ac16583): 10/10 scenarios, 238/238 checks; unit tests 231 passed, 2 skipped.
 - AC: see above
 - Notes:
+  - 2026-12-14 (SPEC-HERD-KEEP): the sell gate now keeps livestock inside the herd room while "Buy livestock" is on,
+    so in run 2 the livestock blocks carry `[sell] Keep: livestock within the herd room` instead of reaching the
+    price check; the scenario check `run2.price-path-closed` became `run2.herd-room-kept` (not yet run in game).
   - In-game evidence for AC1 (job `20261214-052222-7a3e`): the scenario now runs with the loss floor off and
     sell threshold 300, so the ordinary price path never sells and the loss floor holds nothing. Run 1 bought
     24 livestock (`run1.bought-livestock`, `run1.within-cap`); the town offered fewer than the cap of 35, so

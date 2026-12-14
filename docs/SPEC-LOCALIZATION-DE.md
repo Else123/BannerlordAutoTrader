@@ -26,6 +26,10 @@ Counts, re-counted at `9cd3ed4` (the first draft said 116 + 16 = 132; the tradin
 | On-screen messages and menu texts | table below (15 messages + 2 menu texts) | 17 |
 | Total | | 141 |
 
+Update T-0588 (2026-12-14): three more texts - name and hint of "Take profit at (% of purchase price)"
+(`docs/SPEC-PROFIT-TAKING.md`) and a hint for "Buy livestock" (`docs/SPEC-HERD-KEEP.md`): 49 names, 43 hints,
+127 MCM texts, 17 messages and menu texts, 144 in total (`<string>` entries in the DE XML).
+
 `DisplayName` (`:37`, "AutoTrader Speed") is a proper name and is not localized by MCM (see below).
 
 Messages and menu texts (current literals; keys and variables are fixed in the design section):
@@ -41,8 +45,8 @@ Messages and menu texts (current literals; keys and variables are fixed in the d
   ("Kept for quests: ...", " and N more").
 - `Warehouse/WarehouseBehavior.cs:151` loaded, `:215` consigned.
 - `AutoTraderBehavior.cs:78` caravan dialogue option (`ATCaravan`), `:114` menu option (`ATTrade`).
-- Stay English (diagnostics): everything through `PrintDebugMessage`, `AutoTraderLogicConnector.Items.cs:74`
-  ("GetItemAmount crashed"), exception texts, the quest reason strings (`QuestItemNote`, `needed for
+- Stay English (diagnostics): everything through `PrintDebugMessage`, exception texts (the
+  "GetItemAmount crashed" catch in `AutoTraderLogicConnector.Items.cs` was removed, T-0588 item 7), the quest reason strings (`QuestItemNote`, `needed for
   quest: ...`), log files.
 
 How the game loads texts `[V-SRC]` (`TaleWorlds.Localization.dll`):
@@ -164,9 +168,9 @@ Rejected alternatives:
 ## Decisions
 
 - **D1 - Scope of the translation.** (status: decided 2026-12-13 - recommended option)
-  - (a) MCM page and messages, 132 texts (**recommended**). One scheme, one test; cost is the 16 extra
-    strings.
-  - (b) MCM page only, 116 texts. German players read the settings in German but still get English
+  - (a) MCM page and messages, 132 texts at the time of the decision (**recommended**). One scheme, one
+    test; cost is the 16 extra strings. (Counts at `9cd3ed4`: 141 texts, 17 messages; see Kontext.)
+  - (b) MCM page only, 116 texts at the time of the decision. German players read the settings in German but still get English
     on-screen messages.
   - The spec is written for (a); with (b) steps 4 and 5 shrink to nothing, the message table and
     `Msg_*` keys are dropped from the XML and from test rule 1-2, `module_strings.xml` is still deleted.
@@ -241,6 +245,9 @@ because eight of them are small touches of existing strings; D1 (b) removes five
       (`Options -> Mod Options (MCM)` was already there). The rig (English UI, job `20261214-044529-7434`)
       shows `Kept for quests: ...`, `Held for a better market: ...`, `Performing AutoTrade` as expected.)
 - [x] AC8 Debug log and diagnostic output are unchanged and English.
+      Note (T-0588 item 8, 2026-12-14): `AutoTraderHelpers.PrintMessage` also appends every on-screen
+      message to `AutoTrader.log`, so with German active those lines are German among the English debug
+      lines. Kept on purpose: the log records what the player saw; the debug lines around them stay English.
 - [x] AC9 Saved settings are unaffected by the label change (same `Id`, same indices); all 219 existing unit
       tests stay green (228 with the 9 new ones).
 
@@ -251,7 +258,7 @@ because eight of them are small touches of existing strings; D1 (b) removes five
    table in Kontext before writing the expected numbers.
 2. [P] haengt ab von: 1 | betrifft: `AutoTrader/ModuleData/Languages/DE/language_data.xml` (new),
    `AutoTrader/ModuleData/Languages/DE/std_autotrader_strings_de.xml` (new) | Write both files; translate
-   all 132 texts; keep every `{VARIABLE}` verbatim.
+   all texts (132 when the step was written, 141 at `9cd3ed4`); keep every `{VARIABLE}` verbatim.
 3. [P] haengt ab von: 1 | betrifft: `AutoTrader/src/AutoTraderMcmSettings.cs` | Prefix every attribute string,
    group constant, array value and preset name with its key; add the trap comment block. After
    `SPEC-MOUNT-LOGIC-DOCS.md` step 4 (D2 a).
@@ -326,4 +333,4 @@ file is never loaded, and a German translation needs a key scheme and a test.
   - Runs after `SPEC-MOUNT-LOGIC-DOCS.md` (shared `AutoTraderMcmSettings.cs`, new label).
   - Step 5 touches `AutoTraderLogic.cs`, which is edited in parallel for the trading core: schedule it after
     that work is merged and re-read the current line numbers.
-  - The count of 16 messages counts the three trade-summary parts and the shared "and N more" once each.
+  - The count of 16 messages (17 at `9cd3ed4`) counts the three trade-summary parts and the shared "and N more" once each.
