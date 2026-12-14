@@ -52,6 +52,7 @@ namespace AutoTraderSpeed.Scenarios
         private const int NearbyTownsIndex = 0;
         private const int SellThreshold = 0;
         private const int UnreachableSellThreshold = 300;
+        private const int MountManagementOffIndex = 0;
 
         // The first of these that the lookup finds and IsPlainTradeGood accepts become D and C (neither may be H).
         private static readonly string[] PlainCandidates = { "pottery", "clay", "tools", "cotton", "wool", "salt" };
@@ -123,6 +124,10 @@ namespace AutoTraderSpeed.Scenarios
             bool originalResupply = settings.Resupply;
             bool originalProtect = settings.ProtectQuestGoods;
             int originalWarehouse = settings.WarehouseMode.SelectedIndex;
+            int originalMountMode = settings.MountManagement.SelectedIndex;
+            bool originalReserve = settings.ReserveUpgradeMounts;
+            bool originalBuyPack = settings.BuyPackAnimals;
+            bool originalBuyLivestock = settings.BuyLivestock;
 
             ItemRoster party = MobileParty.MainParty.ItemRoster;
             ItemObject held = null;
@@ -144,6 +149,12 @@ namespace AutoTraderSpeed.Scenarios
                 settings.SellGoods = true;
                 // No purchases of trade goods: they could change the counts below.
                 settings.BuyGoods = false;
+                // No animal purchases either: with 50 foot troops the mount plan buys riding mounts
+                // before the sell pass, the merchant then has gold again and nothing is gold-blocked.
+                settings.MountManagement.SelectedIndex = MountManagementOffIndex;
+                settings.ReserveUpgradeMounts = false;
+                settings.BuyPackAnimals = false;
+                settings.BuyLivestock = false;
                 settings.NoLossSales = true;
                 settings.LossFloorMarginPercent = 0;
                 settings.TransportPercentPer100Distance = LossFloorScenario.Transport;
@@ -387,6 +398,10 @@ namespace AutoTraderSpeed.Scenarios
                 settings.Resupply = originalResupply;
                 settings.ProtectQuestGoods = originalProtect;
                 settings.WarehouseMode.SelectedIndex = originalWarehouse;
+                settings.MountManagement.SelectedIndex = originalMountMode;
+                settings.ReserveUpgradeMounts = originalReserve;
+                settings.BuyPackAnimals = originalBuyPack;
+                settings.BuyLivestock = originalBuyLivestock;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
