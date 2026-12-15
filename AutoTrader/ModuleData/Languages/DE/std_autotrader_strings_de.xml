@@ -62,6 +62,10 @@
     <string id="AutoTrader_Mcm_NoLossSales_Hint" text="Eine Ware, die teurer gekauft wurde, als sie hier einbringt, wird zurückgehalten, solange eine Stadt im Suchradius nach Abzug der Transportkosten mindestens den Einkaufspreis zahlt. Waren ohne eine solche Stadt werden wie gewohnt verkauft." />
     <string id="AutoTrader_Mcm_ProfitTakingPercent_Name" text="Gewinn mitnehmen ab (% des Einkaufspreises)" />
     <string id="AutoTrader_Mcm_ProfitTakingPercent_Hint" text="Nur im Modus „Handelsgerüchte“: Eine gekaufte Ware wird verkauft, sobald eine Stadt diesen Prozentsatz ihres Einkaufspreises zahlt. 125 heißt 25 % Gewinn; niedrigere Werte nehmen kleinere Gewinne früher mit." />
+    <string id="AutoTrader_Mcm_MinResaleProfitGold_Name" text="Mindestgewinn beim Weiterverkauf (Gold)" />
+    <string id="AutoTrader_Mcm_MinResaleProfitGold_Hint" text="Ein Stapel wird nur zum Weiterverkauf gekauft, wenn er insgesamt mindestens so viel einbringen dürfte (Preisabstand mal die Stückzahl, die passt). Zusammen mit der Prozent-Einstellung zählt die größere Untergrenze; 0 und 0 schalten die Regel ab." />
+    <string id="AutoTrader_Mcm_MinResaleProfitPercent_Name" text="Mindestgewinn beim Weiterverkauf (% des Goldes)" />
+    <string id="AutoTrader_Mcm_MinResaleProfitPercent_Hint" text="Dieselbe Untergrenze als Anteil deines verfügbaren Goldes, damit eine reiche Gruppe kleine Geschäfte auslässt. Standardmäßig aus (0); die größere der beiden Untergrenzen zählt, 0 und 0 schalten die Regel ab." />
     <string id="AutoTrader_Mcm_LossFloorMarginPercent_Name" text="Aufschlag auf den Einkaufspreis (%)" />
     <string id="AutoTrader_Mcm_LossFloorMarginPercent_Hint" text="Nur mit „Nie unter Einkaufspreis verkaufen“: Der Preis, den eine Ware einbringen muss (in Prozent über dem Einkaufspreis), damit sie hier verkauft wird, ohne andere Städte zu prüfen." />
     <string id="AutoTrader_Mcm_TransportPercentPer100Distance_Name" text="Transportkosten (% pro 100 Entfernung)" />

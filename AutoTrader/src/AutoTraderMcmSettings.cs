@@ -119,6 +119,16 @@ namespace AutoTrader
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int ProfitTakingPercent { get; set; } = 125;
 
+        [SettingPropertyInteger("{=AutoTrader_Mcm_MinResaleProfitGold_Name}Minimum resale profit (gold)", 0, 1000, "0", Order = 9, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_MinResaleProfitGold_Hint}A stack is only bought for resale if it should earn at least this much in total (price gap times the units that fit). Together with the percent setting the larger floor counts; 0 and 0 turn the rule off.")]
+        [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
+        public int MinResaleProfitGold { get; set; } = Trading.MinResaleProfit.DefaultMinGold;
+
+        [SettingPropertyInteger("{=AutoTrader_Mcm_MinResaleProfitPercent_Name}Minimum resale profit (% of gold)", 0, 10, "0", Order = 10, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_MinResaleProfitPercent_Hint}The same floor as a share of your available gold, so a rich party skips small deals. Off (0) by default; the larger of the two floors counts, and 0 and 0 turn the rule off.")]
+        [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
+        public int MinResaleProfitPercent { get; set; } = Trading.MinResaleProfit.DefaultMinPercent;
+
         // --- 2. Budget & Capacity -------------------------------------------
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_KeepWages_Name}Keep wages (days)", 0, 30, "0", Order = 0, RequireRestart = false,
@@ -361,6 +371,8 @@ namespace AutoTrader
             AutoTraderConfig.BuyThresholdValue = s.BuyThreshold;
             AutoTraderConfig.SellThresholdValue = s.SellThreshold;
             AutoTraderConfig.ProfitTakingPercentValue = s.ProfitTakingPercent;
+            AutoTraderConfig.MinResaleProfitGoldValue = s.MinResaleProfitGold;
+            AutoTraderConfig.MinResaleProfitPercentValue = s.MinResaleProfitPercent;
             AutoTraderConfig.UseWeightedValue = s.ScanMode.SelectedIndex == 1;
             AutoTraderConfig.SearchRadiusValue = s.SearchRadius;
             AutoTraderConfig.NoLossSalesValue = s.NoLossSales;

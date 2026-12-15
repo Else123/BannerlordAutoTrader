@@ -557,7 +557,7 @@ namespace AutoTrader
                 do
                 {
                     int buyout_price = 0;
-                    canBuy = CanBuy(averagePrice, amount, ownAmount, out buyout_price);
+                    canBuy = CanBuy(averagePrice, amount, ownAmount, firstCall, out buyout_price);
                     if (firstCall)
                     {
                         firstVerdict = _lastBuyVerdict;
@@ -836,7 +836,7 @@ namespace AutoTrader
             return "regular";
         }
 
-        private bool CanBuy(float averagePrice, int amount, int ownAmount, out int buyoutPrice)
+        private bool CanBuy(float averagePrice, int amount, int ownAmount, bool firstUnitOfStack, out int buyoutPrice)
         {
             AutoTraderHelpers.PrintDebugMessage("### Can buy check ###");
             _pendingBuyBudget = BuyBudget.None;
@@ -940,15 +940,49 @@ namespace AutoTrader
             // Check weight
             if (AutoTraderSpecialRules.CheckBuyMaxCapacityRule(_logicConnector, (int)_logicConnector.GetInventoryCapacity(), ownAmount))
             {
-                // Booked only if the basic requirements pass; the next CanBuy resets it either way.
+                // A stack the party cannot buy anyway (gold, cargo, stock) is not a floor skip.
+                if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+                {
+                    return false;
+                }
+
+                // A resale stack must be worth the gold and the trade report. Decided once per stack, on
+                // its first unit: later units see a smaller remainder and must not cut the stack short.
+                if (firstUnitOfStack && IsBelowMinResaleProfit(averagePrice, buyoutPrice, amount, ownAmount))
+                {
+                    // A deliberate rule rejection, not a missed opportunity: keep it out of "skipped profitable".
+                    _lastBuyVerdict = BuyVerdict.Skip;
+                    return false;
+                }
+
+                // Booked only once the unit is approved; the next CanBuy resets it either way.
                 _pendingReason = ReportReason.ResaleProfit;
-                return CheckBasicBuyRequirements(amount, buyoutPrice);
+                return true;
             }
             else
             {
                 AutoTraderHelpers.PrintDebugMessage("- do not buy because we are at capacity");
                 return false;
             }
+        }
+
+        // The minimum-profit rule for a plain resale stack (Trading.MinResaleProfit); logs each skipped stack.
+        private bool IsBelowMinResaleProfit(float averagePrice, int buyoutPrice, int amount, int ownAmount)
+        {
+            float unitWeight = CurrentCargoWeight();
+            int shareRoom = MinResaleProfit.ShareRoomUnits(unitWeight, _logicConnector.GetInventoryCapacity(),
+                AutoTraderConfig.MaxCapacityValue, ownAmount);
+            MinProfitCheck check = MinResaleProfit.Check(ReportReason.ResaleProfit,
+                AutoTraderConfig.MinResaleProfitGoldValue, AutoTraderConfig.MinResaleProfitPercentValue,
+                averagePrice, buyoutPrice, amount, _availablePlayerGold, unitWeight,
+                _availableInventoryCapacity, shareRoom);
+            if (check.Skip)
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - [buy] skip " + _logicConnector.GetItemName()
+                    + ": expected profit " + check.ExpectedProfit + " below floor " + check.Floor
+                    + " [stack " + _logicConnector.GetCurrentStackKey() + "]");
+            }
+            return check.Skip;
         }
 
         // Snapshots the item on offer for the engine-free sell rules.

@@ -18,6 +18,10 @@
         public static int SellThresholdValue { get; set; } = 100;
         // Trade rumours mode: a bought good sells once it fetches this percent of its purchase price.
         public static int ProfitTakingPercentValue { get; set; } = 125;
+        // Minimum profit of a resale stack (Trading.MinResaleProfit): the floor is the larger of the gold
+        // amount and the percent of the available gold. Both 0 = rule off.
+        public static int MinResaleProfitGoldValue { get; set; } = Trading.MinResaleProfit.DefaultMinGold;
+        public static int MinResaleProfitPercentValue { get; set; } = Trading.MinResaleProfit.DefaultMinPercent;
         public static bool SimpleTradingAI { get; set; } = true;
         public static bool UseWeightedValue { get; set; } = false;
         public static int MaxCapacityValue { get; set; } = 15;

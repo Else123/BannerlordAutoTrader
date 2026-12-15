@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using AutoTrader;
+using AutoTrader.Trading;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
@@ -22,7 +24,11 @@ namespace AutoTraderSpeed.Scenarios
     /// be listed by descending score. The party gets <see cref="FixedTroops"/> first: the savegame's lone
     /// hero has a cargo capacity of 30, where every trade good (weight 10) is capacity-bound whatever the
     /// gold. Food restocking is off: with a large party the food days drop below the reserve, and the
-    /// restock pass would spend the phase's gold and cargo room before the pass under test. Runs the trade
+    /// restock pass would spend the phase's gold and cargo room before the pass under test. Phases A and B
+    /// switch the minimum resale profit off (it does not change the candidate list, but keeps the phases
+    /// free of it); phase C (T-0623, docs/SPEC-MIN-RESALE-PROFIT.md) seeds a market of its own (a small stack
+    /// of a cheap good, a large stack of a dear one), reads their expected profit from the mod's skip lines
+    /// and checks at a floor between them that the small stack is skipped and the large one bought. Runs the trade
     /// through TradeBehavior directly (the menu wiring is covered by autotrader.town-trade). MCM values,
     /// gold, party items, troops and the town's gold, market and stash are restored at the end; the
     /// campaign is never saved.
@@ -40,6 +46,22 @@ namespace AutoTraderSpeed.Scenarios
         private const int FixedThresholdsIndex = 1;
         private const int BuyThreshold = 150;
         private const int MinResaleCandidates = 3;
+
+        // Phase C (minimum resale profit) does not depend on what the town offers: the scenario empties the
+        // market and seeds two stacks of its own, a small one of a cheap good and a large one of a dear good.
+        // The mod's own "[buy] skip" lines report the expected profit of each, so the floor is taken from
+        // those figures: a probe pass at the highest floor the MCM slider allows, then the real pass at the
+        // large stack's expected profit (the exact boundary, which must still buy) - above the small stack's.
+        private const string SmallItemId = "clay";
+        private const string LargeItemId = "jewelry";
+        private const int SmallStock = 30;
+        private const int LargeStock = 200;
+        // Generous, so both stacks reach the floor check whatever the price level of the seeded stock.
+        private const int MinProfitBuyThreshold = 200;
+        private const int ProbeFloorGold = 1000;
+        private static readonly Regex SkipLine = new Regex(
+            @"\[buy\] skip [^\r\n]*?: expected profit (-?\d+) below floor (\d+) \[stack ([^\]\r\n]+)\]",
+            RegexOptions.CultureInvariant);
 
         // Weight left below the quota in phase B; small against the capacity, large against one unit.
         private const float QuotaMargin = 5f;
@@ -90,6 +112,8 @@ namespace AutoTraderSpeed.Scenarios
             bool originalDebug = settings.DebugMode;
             bool originalNoLoss = settings.NoLossSales;
             bool originalResupply = settings.Resupply;
+            int originalMinProfitGold = settings.MinResaleProfitGold;
+            int originalMinProfitPercent = settings.MinResaleProfitPercent;
             FixedTroops troops = null;
             try
             {
@@ -108,6 +132,8 @@ namespace AutoTraderSpeed.Scenarios
                 // The pass may sell between its buy rounds; keep the loss floor out of the way.
                 settings.NoLossSales = false;
                 settings.Resupply = false;
+                settings.MinResaleProfitGold = 0;
+                settings.MinResaleProfitPercent = 0;
                 AutoTraderMcmSettings.Apply();
 
                 foreach (ScenarioStep step in TownFixture.EnterTown(town))
@@ -156,6 +182,17 @@ namespace AutoTraderSpeed.Scenarios
                     yield return step;
                 }
 
+                // Phase C: plenty of gold, an empty cargo and a market of the scenario's own (restored by the
+                // backup at the end), the minimum resale profit on.
+                ClearCargoGoods(MobileParty.MainParty.ItemRoster);
+                Hero.MainHero.ChangeHeroGold(CapacityBoundGold - Hero.MainHero.Gold);
+                settings.BuyThreshold = MinProfitBuyThreshold;
+                settings.MinResaleProfitPercent = 0;
+                foreach (ScenarioStep step in RunMinProfitPhase(ctx, trade, settings, town))
+                {
+                    yield return step;
+                }
+
                 foreach (ScenarioStep step in TownFixture.LeaveTown())
                 {
                     yield return step;
@@ -169,6 +206,8 @@ namespace AutoTraderSpeed.Scenarios
                 settings.DebugMode = originalDebug;
                 settings.NoLossSales = originalNoLoss;
                 settings.Resupply = originalResupply;
+                settings.MinResaleProfitGold = originalMinProfitGold;
+                settings.MinResaleProfitPercent = originalMinProfitPercent;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup. The restore
@@ -257,6 +296,176 @@ namespace AutoTraderSpeed.Scenarios
 
             ctx.Check(phase + ".pass-end", log.IndexOf(PassEndMarker, StringComparison.Ordinal) >= 0,
                 "'" + PassEndMarker + "' line logged", "see mod log");
+        }
+
+        // Phase C. The two seeded stacks are told apart by the mod's stack key (item id, modifier id, quest flag)
+        // in the skip line and by item id and modifier in the party delta, never by display name.
+        private static IEnumerable<ScenarioStep> RunMinProfitPhase(IScenarioContext ctx, TradeBehavior trade,
+            AutoTraderMcmSettings settings, Settlement town)
+        {
+            ItemObject small = MBObjectManager.Instance.GetObject<ItemObject>(SmallItemId);
+            ItemObject large = MBObjectManager.Instance.GetObject<ItemObject>(LargeItemId);
+            if (small == null || large == null)
+            {
+                FailMinProfit(ctx, "seed item missing: " + SmallItemId + " " + (small != null ? "ok" : "not found") + ", "
+                    + LargeItemId + " " + (large != null ? "ok" : "not found"));
+                yield break;
+            }
+
+            // Only the two seeded stacks are on the shelf, so nothing else competes for gold and cargo.
+            town.ItemRoster.Clear();
+            town.ItemRoster.AddToCounts(small, SmallStock);
+            town.ItemRoster.AddToCounts(large, LargeStock);
+            ctx.Log("phase C market: " + SmallStock + " x " + SmallItemId + ", " + LargeStock + " x " + LargeItemId);
+
+            string smallKey = StackKey.Of(small.StringId, null, false);
+            string largeKey = StackKey.Of(large.StringId, null, false);
+
+            // Probe at the highest floor: every stack below it is logged with its expected profit.
+            settings.MinResaleProfitGold = ProbeFloorGold;
+            AutoTraderMcmSettings.Apply();
+            var probe = new PassResult();
+            foreach (ScenarioStep step in RunPass(ctx, trade, town, "C-probe", probe))
+            {
+                yield return step;
+            }
+            if (!probe.Ran)
+            {
+                FailMinProfit(ctx, "probe pass did not run");
+                yield break;
+            }
+
+            KeyValuePair<long, long> smallSkip;
+            if (!probe.Skips.TryGetValue(smallKey, out smallSkip))
+            {
+                FailMinProfit(ctx, "the small stack " + smallKey + " has no skip line in the probe pass; skips: " + DescribeSkips(probe));
+                yield break;
+            }
+
+            KeyValuePair<long, long> largeSkip;
+            long floor;
+            if (probe.Skips.TryGetValue(largeKey, out largeSkip))
+            {
+                floor = largeSkip.Key;
+            }
+            else if (BoughtUnits(probe.Delta, large) > 0)
+            {
+                floor = ProbeFloorGold;
+            }
+            else
+            {
+                FailMinProfit(ctx, "the large stack " + largeKey + " was neither skipped nor bought in the probe pass; skips: "
+                    + DescribeSkips(probe) + "; party delta " + DeltaText.Describe(probe.Delta));
+                yield break;
+            }
+
+            if (floor < 1 || floor > ProbeFloorGold || smallSkip.Key >= floor)
+            {
+                FailMinProfit(ctx, "no floor separates the stacks: small profit " + smallSkip.Key + ", large profit "
+                    + (probe.Skips.ContainsKey(largeKey) ? largeSkip.Key.ToString() : ">= " + ProbeFloorGold)
+                    + " (a floor must lie in 1.." + ProbeFloorGold + ")");
+                yield break;
+            }
+
+            settings.MinResaleProfitGold = (int)floor;
+            AutoTraderMcmSettings.Apply();
+            var pass = new PassResult();
+            foreach (ScenarioStep step in RunPass(ctx, trade, town, "C", pass))
+            {
+                yield return step;
+            }
+            if (!pass.Ran)
+            {
+                FailMinProfit(ctx, "the pass at floor " + floor + " did not run");
+                yield break;
+            }
+
+            KeyValuePair<long, long> skip;
+            bool smallLogged = pass.Skips.TryGetValue(smallKey, out skip);
+            int smallBought = BoughtUnits(pass.Delta, small);
+            ctx.Check("min-profit.small-skipped", smallLogged && skip.Key < floor && skip.Value == floor && smallBought == 0,
+                "small stack " + SmallItemId + " logged as skipped with expected profit below the floor " + floor + " and not bought",
+                smallLogged ? "skipped, profit " + skip.Key + ", floor " + skip.Value + ", bought " + smallBought : "no skip line, bought " + smallBought);
+
+            int largeBought = BoughtUnits(pass.Delta, large);
+            ctx.Check("min-profit.large-bought", largeBought > 0 && !pass.Skips.ContainsKey(largeKey),
+                "large stack " + LargeItemId + " bought at floor " + floor + " (its expected profit "
+                + (probe.Skips.ContainsKey(largeKey) ? "is exactly the floor" : "is at least the floor, it was not skipped at " + ProbeFloorGold) + ") and not skipped",
+                "bought " + largeBought + (pass.Skips.ContainsKey(largeKey) ? ", skipped with profit " + pass.Skips[largeKey].Key : ", not skipped")
+                + "; party delta " + DeltaText.Describe(pass.Delta));
+        }
+
+        private static void FailMinProfit(IScenarioContext ctx, string why)
+        {
+            ctx.Check("min-profit.small-skipped", false, "small stack skipped below the floor", why);
+            ctx.Check("min-profit.large-bought", false, "large stack bought at or above the floor", why);
+        }
+
+        private static string DescribeSkips(PassResult pass)
+        {
+            return pass.Skips.Count == 0 ? "none"
+                : string.Join(", ", pass.Skips.Select(p => p.Key + " profit " + p.Value.Key + " floor " + p.Value.Value));
+        }
+
+        // Units of this item, with any modifier, the pass added to the party (the goods are already moved while
+        // the screen is open); the stack key and delta key both carry the modifier id, so a modified copy
+        // of the good counts as that good, a different good never does.
+        private static int BoughtUnits(IReadOnlyDictionary<string, int> delta, ItemObject item)
+        {
+            int units = 0;
+            foreach (KeyValuePair<string, int> change in delta)
+            {
+                if (change.Value > 0 && string.Equals(change.Key.Split('#')[0], item.StringId, StringComparison.Ordinal))
+                {
+                    units += change.Value;
+                }
+            }
+            return units;
+        }
+
+        // One buy pass through the trade screen, cancelled at the end. Fills the stacks the mod logged as skipped
+        // (stack key -> expected profit, floor) and what the pass moved into the party.
+        private static IEnumerable<ScenarioStep> RunPass(IScenarioContext ctx, TradeBehavior trade, Settlement town,
+            string phase, PassResult result)
+        {
+            InventorySnapshot before = InventorySnapshot.Capture(town);
+            long logOffset = ModLogFile.Length();
+            trade.AutoTradeGoodsConsequence(null);
+
+            yield return ScenarioStep.Until(() => ScreenFixture.IsInventoryOpen || HasCrashSince(logOffset), OpenTimeoutSeconds,
+                "inventory screen open or '" + CrashLogMarker + "' logged");
+
+            bool crashed = HasCrashSince(logOffset);
+            ctx.Check(phase + ".no-crash", !crashed, "no '" + CrashLogMarker + "'", crashed ? "found" : "none");
+            bool opened = ScreenFixture.IsInventoryOpen;
+            ctx.Check(phase + ".screen-opened", opened, "inventory state active", opened ? "open" : "not open");
+            if (!opened)
+            {
+                yield break;
+            }
+
+            yield return ScenarioStep.Ticks(ScreenTicks);
+            InventorySnapshot open = InventorySnapshot.Capture(town);
+            foreach (ScenarioStep step in ScreenFixture.CloseInventory(true))
+            {
+                yield return step;
+            }
+
+            foreach (Match m in SkipLine.Matches(ModLogFile.ReadSince(logOffset)))
+            {
+                result.Skips[m.Groups[3].Value] = new KeyValuePair<long, long>(
+                    long.Parse(m.Groups[1].Value), long.Parse(m.Groups[2].Value));
+            }
+            result.Delta = SnapshotDiff.CountDelta(before.PartyItems, open.PartyItems);
+            result.Ran = true;
+        }
+
+        private sealed class PassResult
+        {
+            public bool Ran;
+            public readonly Dictionary<string, KeyValuePair<long, long>> Skips =
+                new Dictionary<string, KeyValuePair<long, long>>(StringComparer.Ordinal);
+            public IReadOnlyDictionary<string, int> Delta = new Dictionary<string, int>();
         }
 
         // The mod writes the ranked candidates of one pass, then the pass-end line. The first pass with

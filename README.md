@@ -41,6 +41,10 @@ Each item links to its spec, which has the details and the acceptance results.
   carried weapons would yield reaches the target. [SPEC-SMELT-FODDER-CAP](docs/SPEC-SMELT-FODDER-CAP.md).
 - **Adjustable profit taking**: in the trade-rumours mode a bought good sells once it fetches the set
   percentage over its purchase price ("Take profit at", default 125 %). [SPEC-PROFIT-TAKING](docs/SPEC-PROFIT-TAKING.md).
+- **Minimum resale profit**: a stack is only bought for resale if it should earn at least a floor in total
+  ("Minimum resale profit": 25 gold by default, plus an optional percent of your gold that is off by default;
+  the larger floor counts, 0 and 0 turn the rule off), so single cheap units no longer produce a trade report.
+  Upgrading players get this rule with a 25-gold floor. [SPEC-MIN-RESALE-PROFIT](docs/SPEC-MIN-RESALE-PROFIT.md).
 - **The herd stays**: livestock within the herd room is not sold for price while the trader buys livestock
   or the livestock policy is "Keep". [SPEC-HERD-KEEP](docs/SPEC-HERD-KEEP.md).
 - **German translation** of the MCM page and the on-screen messages (the game language selects it).

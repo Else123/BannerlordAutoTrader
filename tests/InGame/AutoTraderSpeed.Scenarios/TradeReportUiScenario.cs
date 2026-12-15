@@ -144,6 +144,8 @@ namespace AutoTraderSpeed.Scenarios
             bool originalDebug = settings.DebugMode;
             bool originalNoLoss = settings.NoLossSales;
             bool originalShowReport = settings.ShowTradeReport;
+            int originalMinProfitGold = settings.MinResaleProfitGold;
+            int originalMinProfitPercent = settings.MinResaleProfitPercent;
             bool languageChanged = false;
             try
             {
@@ -153,6 +155,9 @@ namespace AutoTraderSpeed.Scenarios
                 settings.DebugMode = true;
                 settings.NoLossSales = false;
                 settings.ShowTradeReport = true;
+                // The minimum resale profit would skip small stacks; the report window is checked with bought rows.
+                settings.MinResaleProfitGold = 0;
+                settings.MinResaleProfitPercent = 0;
                 AutoTraderMcmSettings.Apply();
                 ctx.Check("setup.show-report", AutoTraderConfig.ShowTradeReport && AutoTraderConfig.SellThresholdValue == SellThreshold
                     && !AutoTraderConfig.SimpleTradingAI,
@@ -489,6 +494,8 @@ namespace AutoTraderSpeed.Scenarios
                 settings.DebugMode = originalDebug;
                 settings.NoLossSales = originalNoLoss;
                 settings.ShowTradeReport = originalShowReport;
+                settings.MinResaleProfitGold = originalMinProfitGold;
+                settings.MinResaleProfitPercent = originalMinProfitPercent;
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.

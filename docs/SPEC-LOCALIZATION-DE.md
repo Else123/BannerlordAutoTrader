@@ -30,6 +30,9 @@ Update T-0588 (2026-12-14): three more texts - name and hint of "Take profit at 
 (`docs/SPEC-PROFIT-TAKING.md`) and a hint for "Buy livestock" (`docs/SPEC-HERD-KEEP.md`): 49 names, 43 hints,
 127 MCM texts, 17 messages and menu texts, 144 in total (`<string>` entries in the DE XML).
 
+Update T-0623: name and hint of the two "Minimum resale profit" sliders (`docs/SPEC-MIN-RESALE-PROFIT.md`) add
+2 names and 2 hints, 4 `<string>` entries in the DE XML (the counts above are not re-counted).
+
 `DisplayName` (`:37`, "AutoTrader Speed") is a proper name and is not localized by MCM (see below).
 
 Messages and menu texts (current literals; keys and variables are fixed in the design section):
