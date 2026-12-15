@@ -23,17 +23,19 @@ namespace AutoTrader.Report
         /// lines is ignored, aborted or not (A2, A7): repeated clicks must not push real runs out, and an aborted
         /// run without lines has nothing to show (its chat message says it failed).
         /// </summary>
-        public void Add(TradeRunReport report)
+        /// <returns>True when the report was added.</returns>
+        public bool Add(TradeRunReport report)
         {
             if (report == null || report.Lines.Count == 0)
             {
-                return;
+                return false;
             }
             _reports.Insert(0, report);
             if (_reports.Count > MaxReports)
             {
                 _reports.RemoveRange(MaxReports, _reports.Count - MaxReports);
             }
+            return true;
         }
 
         public string Serialize()

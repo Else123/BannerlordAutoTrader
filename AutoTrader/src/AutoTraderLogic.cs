@@ -140,12 +140,15 @@ namespace AutoTrader
             _reportGuard.Run("begin", () => _report.Begin(_logicConnector.GetTradePlaceName(), _logicConnector.GetCampaignDay(),
                 _fleetFiguresActive, initialGold, weightBefore, _logicConnector.GetPartySpeed()));
             bool aborted = false;
+            // Warehouse moves bypass InventoryLogic, so Cancel does not revert them and the history does not show them (W2).
+            int storedAtClose = 0;
+            Action<bool> tradeClosed = inventoryBooked => onTradeClosed?.Invoke(PendingTradeReport.WasBooked(inventoryBooked, storedAtClose));
 
             // Set trading state
             IsTradingActive = true;
             try
             {
-                if (!_logicConnector.InitInventory(onTradeClosed ?? (_ => { })))
+                if (!_logicConnector.InitInventory(tradeClosed))
                 {
                     AutoTraderHelpers.PrintDebugMessage("Failed to initialize the inventory!");
                     aborted = true;
@@ -183,6 +186,7 @@ namespace AutoTrader
             {
                 // Unset trading state
                 IsTradingActive = false;
+                storedAtClose = _storedUnits;
                 _logicConnector.ReleaseRunCaches();
             }
             return CloseReport(initialGold, startAvailableGold, aborted);

@@ -60,10 +60,17 @@ namespace AutoTrader.Report
                 _log("Trade report discarded: the trade screen was cancelled");
                 return false;
             }
-            int before = _history.Reports.Count;
-            TradeRunReport newest = before > 0 ? _history.Reports[0] : null;
-            _history.Add(report);
-            return !ReferenceEquals(newest, _history.Reports.Count > 0 ? _history.Reports[0] : null);
+            // History.Add ignores a report without lines; only a really added report counts.
+            return _history.Add(report);
+        }
+
+        /// <summary>
+        /// Done or Cancel as the report sees it: the inventory logic saw bookings, or the run stored units in the
+        /// warehouse (those moves bypass InventoryLogic and are not reverted by Cancel).
+        /// </summary>
+        public static bool WasBooked(bool inventoryBooked, int storedUnits)
+        {
+            return inventoryBooked || storedUnits > 0;
         }
     }
 }

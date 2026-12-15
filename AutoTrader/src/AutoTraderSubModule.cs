@@ -53,6 +53,11 @@ namespace AutoTrader
 			}
 		}
 
+		public override void OnGameEnd(Game game)
+		{
+			AutoTrader.UI.TradeReportScreen.CancelRequest();
+		}
+
 		protected override void OnApplicationTick(float dt)
 		{
 			if (Game.Current != null)

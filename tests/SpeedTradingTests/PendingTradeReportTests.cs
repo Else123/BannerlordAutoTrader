@@ -75,6 +75,16 @@ namespace SpeedTradingTests
             Assert.Single(history.Reports);
         }
 
+        // W2: a Done with only warehouse moves has an empty transaction history but is still a Done.
+        [Theory]
+        [InlineData(false, 0, false)]
+        [InlineData(true, 0, true)]
+        [InlineData(false, 3, true)]
+        public void WasBooked_CountsStoredUnits(bool inventoryBooked, int stored, bool expected)
+        {
+            Assert.Equal(expected, PendingTradeReport.WasBooked(inventoryBooked, stored));
+        }
+
         [Fact]
         public void RunWithoutLines_IsNotCommitted()
         {

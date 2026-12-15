@@ -140,7 +140,15 @@ namespace AutoTrader
             {
                 AutoTraderHelpers.PrintDebugMessage("Could not tell Done from Cancel, keeping the report: " + e.Message);
             }
-            onTradeClosed?.Invoke(booked);
+            try
+            {
+                onTradeClosed?.Invoke(booked);
+            }
+            catch (Exception e)
+            {
+                // Never interrupt vanilla's close path: a throw here would skip PopState and a second Done would book twice.
+                AutoTraderHelpers.PrintDebugMessage("ERROR: trade report close handler failed: " + e);
+            }
         }
 
         /// <summary>

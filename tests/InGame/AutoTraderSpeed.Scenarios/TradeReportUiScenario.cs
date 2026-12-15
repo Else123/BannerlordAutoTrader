@@ -249,8 +249,10 @@ namespace AutoTraderSpeed.Scenarios
 
                 // Long enough for the three stable frames a window would need, plus the pop of the trade screen.
                 yield return ScenarioStep.Ticks(ScreenTicks);
-                ctx.Check("cancel.discarded", trade.TradeReports.Count == countBeforeCancel, "history unchanged (" + countBeforeCancel + ")",
-                    trade.TradeReports.Count + " entries");
+                bool discardLogged = ModLogFile.ReadSince(cancel.LogOffset).IndexOf("Trade report discarded", StringComparison.Ordinal) >= 0;
+                ctx.Check("cancel.discarded", trade.TradeReports.Count == countBeforeCancel && discardLogged,
+                    "history unchanged (" + countBeforeCancel + ") and log line \"Trade report discarded\"",
+                    trade.TradeReports.Count + " entries, log line " + (discardLogged ? "found" : "missing"));
                 ctx.Check("cancel.no-window", !TradeReportScreen.IsOpen, "no report window after Cancel",
                     TradeReportScreen.IsOpen ? "open" : "not open");
 
@@ -667,9 +669,40 @@ namespace AutoTraderSpeed.Scenarios
                 yield break;
             }
 
-            foreach (ScenarioStep step in steps)
+            // yield cannot sit in a try block, so the enumeration steps by hand; a failing step only ends the shot.
+            IEnumerator<ScenarioStep> enumerator = null;
+            try
             {
-                yield return step;
+                enumerator = steps.GetEnumerator();
+            }
+            catch (Exception e)
+            {
+                ctx.Log("screenshot " + name + " failed: " + e.GetType().Name + ": " + e.Message);
+            }
+            while (enumerator != null)
+            {
+                ScenarioStep current = null;
+                try
+                {
+                    if (enumerator.MoveNext())
+                    {
+                        current = enumerator.Current;
+                    }
+                    else
+                    {
+                        enumerator.Dispose();
+                        enumerator = null;
+                    }
+                }
+                catch (Exception e)
+                {
+                    ctx.Log("screenshot " + name + " failed: " + e.GetType().Name + ": " + e.Message);
+                    enumerator = null;
+                }
+                if (current != null)
+                {
+                    yield return current;
+                }
             }
         }
 

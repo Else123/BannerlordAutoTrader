@@ -88,6 +88,7 @@ namespace AutoTrader.UI
 
         // A8: an auto-open waits here until the vanilla trade screen is gone.
         private static IReadOnlyList<TradeRunReport> _requestedHistory;
+        private static Campaign _requestedCampaign;
         private static int _stableFrames;
         private static ScreenBase _stableScreen;
 
@@ -99,6 +100,7 @@ namespace AutoTrader.UI
         public static void RequestOpen(IReadOnlyList<TradeRunReport> history)
         {
             _requestedHistory = history;
+            _requestedCampaign = Campaign.Current;
             _stableFrames = 0;
             _stableScreen = null;
         }
@@ -107,6 +109,7 @@ namespace AutoTrader.UI
         public static void CancelRequest()
         {
             _requestedHistory = null;
+            _requestedCampaign = null;
             _stableFrames = 0;
             _stableScreen = null;
         }
@@ -117,13 +120,13 @@ namespace AutoTrader.UI
             {
                 return;
             }
-            if (Campaign.Current == null || Game.Current == null)
+            if (Campaign.Current == null || Campaign.Current != _requestedCampaign || Game.Current == null)
             {
                 CancelRequest();
                 return;
             }
             ScreenBase top = ScreenManager.TopScreen;
-            if (Game.Current.GameStateManager.ActiveState is InventoryState || top == null)
+            if (Game.Current.GameStateManager.ActiveState is InventoryState || !(Game.Current.GameStateManager.ActiveState is MapState) || top == null)
             {
                 _stableFrames = 0;
                 _stableScreen = null;
