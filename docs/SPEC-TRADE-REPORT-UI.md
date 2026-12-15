@@ -180,6 +180,9 @@ CompanionSuite/SmithingSuite/CoherentWarAI windows.
 - A5 "Gold after" is the run's own ledger (same figure as the chat summary), not a re-read of live gold.
 - A6 Auto-open (D1 b) applies to runs started from the town/village/port MENU only. Caravan dialog runs do not open the window: they leave the encounter right after the run. Their report is in the history and opens from the menu option.
 
+- A7 A run without lines is never added to the history, aborted or not (supersedes the aborted exception of A2):
+  the chat message already says the run failed, and an empty window would only push a real run out of the five slots.
+
 ## Open points
 
 - `[V-BIN]` closed: `StdAssets\Popup\canvas` and `General\Icons\Coin@2x` are in `ui_group1` (always loaded);

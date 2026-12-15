@@ -123,6 +123,11 @@ namespace AutoTrader
         /// (same radius convention as the average-price scan).
         /// </summary>
         IReadOnlyList<Trading.MarketOffer> GetNearbySellOffers();
+        /// <summary>
+        /// The same offers for the trade report: null-safe, without the per-town debug lines of the loss-floor scan,
+        /// and with one distance per town per run. Never used for a trade decision.
+        /// </summary>
+        IReadOnlyList<Trading.MarketOffer> GetNearbyReportOffers();
         int GetItemPrice();
         float GetAveragePriceFallback();
         int GetCostOfRosterElement();

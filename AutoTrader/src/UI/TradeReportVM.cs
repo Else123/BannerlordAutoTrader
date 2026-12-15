@@ -20,6 +20,7 @@ namespace AutoTrader.UI
 
         private readonly IReadOnlyList<TradeRunReport> _history;
         private readonly Action _close;
+        private readonly CultureInfo _culture = GameCulture();
         private readonly MBBindingList<TradeReportRowVM> _rows = new MBBindingList<TradeReportRowVM>();
 
         private TradeReportView _view;
@@ -92,7 +93,7 @@ namespace AutoTrader.UI
             _runIndex = runIndex;
             if (_hasRuns)
             {
-                _view = TradeReportPresenter.Present(_history[runIndex], runIndex + 1, _history.Count, CultureInfo.CurrentCulture);
+                _view = TradeReportPresenter.Present(_history[runIndex], runIndex + 1, _history.Count, _culture);
             }
             else
             {
@@ -103,11 +104,11 @@ namespace AutoTrader.UI
             {
                 ContextText = new TextObject(ReportTexts.TownAndDay)
                     .SetTextVariable("TOWN", AutoTraderHelpers.TextSafe(_view.Town))
-                    .SetTextVariable("DAY", _view.Day.ToString(CultureInfo.CurrentCulture)).ToString()
+                    .SetTextVariable("DAY", _view.Day.ToString(_culture)).ToString()
                     + "  -  "
                     + new TextObject(ReportTexts.RunOf)
-                        .SetTextVariable("I", _view.RunIndex.ToString(CultureInfo.CurrentCulture))
-                        .SetTextVariable("N", _view.RunCount.ToString(CultureInfo.CurrentCulture)).ToString();
+                        .SetTextVariable("I", _view.RunIndex.ToString(_culture))
+                        .SetTextVariable("N", _view.RunCount.ToString(_culture)).ToString();
                 NetGoldText = _view.NetGold.Text;
                 NetGoldColor = ColorOf(_view.NetGold.Status);
                 ProfitText = _view.RealisedProfit.Text;
@@ -127,9 +128,23 @@ namespace AutoTrader.UI
             SelectTab(_tab);
         }
 
-        private static string TabText(string raw, int count)
+        private string TabText(string raw, int count)
         {
-            return new TextObject(raw).SetTextVariable("N", count.ToString(CultureInfo.CurrentCulture)).ToString();
+            return new TextObject(raw).SetTextVariable("N", count.ToString(_culture)).ToString();
+        }
+
+        // The game's text language decides the number format, not the Windows culture.
+        private static CultureInfo GameCulture()
+        {
+            try
+            {
+                return ReportCulture.FromLanguageId(MBTextManager.ActiveTextLanguage);
+            }
+            catch (Exception e)
+            {
+                AutoTraderHelpers.PrintDebugMessage("Trade report: language lookup failed, using invariant numbers: " + e.Message);
+                return CultureInfo.InvariantCulture;
+            }
         }
 
         private void SelectTab(int tab)

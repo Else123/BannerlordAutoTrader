@@ -66,9 +66,10 @@ namespace AutoTrader.UI
                 _movie = _layer.LoadMovie(MovieName, _viewModel);
                 _layer.InputRestrictions.SetInputRestrictions(true, InputUsageMask.All);
                 _layer.Input.RegisterHotKeyCategory(HotKeyManager.GetCategory(GenericPanelGameKeyCategory.CategoryId));
+                // Vanilla order (e.g. ClanScreen): the layer joins the screen first, then takes focus.
+                screen.AddLayer(_layer);
                 _layer.IsFocusLayer = true;
                 ScreenManager.TrySetFocus(_layer);
-                screen.AddLayer(_layer);
             }
             catch (Exception e)
             {
@@ -120,12 +121,16 @@ namespace AutoTrader.UI
             _movie = null;
             _viewModel = null;
 
-            Guard(() => { if (layer != null && screen != null) { screen.RemoveLayer(layer); } });
+            // Reverse of Open: lose focus, leave the screen, release the movie, finalize the VM.
             Guard(() => { if (layer != null) { layer.IsFocusLayer = false; ScreenManager.TryLoseFocus(layer); } });
+            Guard(() => { if (layer != null && screen != null) { screen.RemoveLayer(layer); } });
             Guard(() => { if (layer != null && movie != null) { layer.ReleaseMovie(movie); } });
             Guard(() => { if (viewModel != null) { viewModel.OnFinalize(); } });
             Guard(RestoreTime);
-            Guard(UnloadSpriteCategories);
+            // The sprite categories are shared with whichever screen is on top now; only unload them while
+            // our screen still is the top one (otherwise a new screen may already draw from them).
+            bool screenStillOnTop = screen != null && ScreenManager.TopScreen == screen;
+            Guard(() => UnloadSpriteCategories(screenStillOnTop));
         }
 
         private static void Guard(Action step)
@@ -154,8 +159,14 @@ namespace AutoTrader.UI
         }
 
         // Only what this window loaded is unloaded again.
-        private static void UnloadSpriteCategories()
+        private static void UnloadSpriteCategories(bool screenStillOnTop)
         {
+            if (!screenStillOnTop)
+            {
+                AutoTraderHelpers.PrintDebugMessage("Trade report: another screen is on top, sprite categories stay loaded");
+                _loadedCategories.Clear();
+                return;
+            }
             foreach (SpriteCategory category in _loadedCategories)
             {
                 category.Unload();

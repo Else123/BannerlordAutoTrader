@@ -108,6 +108,45 @@ namespace AutoTrader
             return offers;
         }
 
+        public IReadOnlyList<MarketOffer> GetNearbyReportOffers()
+        {
+            var offers = new List<MarketOffer>();
+            Settlement current = _isCaravan ? null : Settlement.CurrentSettlement;
+            Town currentTown = current != null && current.IsTown ? current.Town : null;
+            bool unlimitedRadius = AutoTraderConfig.UseWeightedValue || AutoTraderConfig.SearchRadiusValue > 999;
+            foreach (Town town in Town.AllTowns)
+            {
+                if (town == null || town == currentTown)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    float distance;
+                    if (!_reportTownDistances.TryGetValue(town, out distance))
+                    {
+                        float estimatedLandRatio;
+                        distance = Campaign.Current.Models.MapDistanceModel.GetDistance(MobileParty.MainParty, town.Settlement, false,
+                            MobileParty.NavigationType.Default, out estimatedLandRatio);
+                        _reportTownDistances[town] = distance;
+                    }
+                    if (distance >= (float)AutoTraderConfig.SearchRadiusValue && !unlimitedRadius)
+                    {
+                        continue;
+                    }
+
+                    float price = town.MarketData.GetPrice(_currentItemRosterElement.EquipmentElement.Item, PartyBase.MainParty.MobileParty, true);
+                    offers.Add(new MarketOffer((int)price, distance, town.Name.ToString()));
+                }
+                catch (Exception)
+                {
+                    // One unreadable town only drops its own offer; the report is a courtesy, not a trade input.
+                }
+            }
+            return offers;
+        }
+
         public int GetItemPrice()
         {
             var result = _inventoryLogic.GetItemPrice(_currentItemRosterElement.EquipmentElement, _isBuying);

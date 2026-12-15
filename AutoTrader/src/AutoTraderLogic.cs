@@ -76,6 +76,8 @@ namespace AutoTrader
         // Trade report of the running run (Report.TradeReportRecorder): fed where units are booked
         // (ProcessTransaction), where the sell pass holds goods back, and by the warehouse.
         private readonly TradeReportRecorder _report = new TradeReportRecorder();
+        // Every recorder call goes through this: a failing report switches itself off, never the run.
+        private readonly TradeReportGuard _reportGuard = new TradeReportGuard(AutoTraderHelpers.PrintDebugMessage);
         // Report reason and purchase record of the unit CanBuy/CanSell just approved; booked with it.
         private ReportReason _pendingReason;
         private int _pendingPurchasePrice;
@@ -125,8 +127,10 @@ namespace AutoTrader
             AutoTraderMcmSettings.Apply();
             LogEffectiveSettings();
             ComputeMountBudgets();
-            _report.Begin(_logicConnector.GetTradePlaceName(), _logicConnector.GetCampaignDay(), _fleetFiguresActive,
-                initialGold, _lastWeight, _logicConnector.GetPartySpeed());
+            _reportGuard.Reset();
+            float weightBefore = _lastWeight;
+            _reportGuard.Run("begin", () => _report.Begin(_logicConnector.GetTradePlaceName(), _logicConnector.GetCampaignDay(),
+                _fleetFiguresActive, initialGold, weightBefore, _logicConnector.GetPartySpeed()));
             bool aborted = false;
 
             // Set trading state
@@ -179,7 +183,8 @@ namespace AutoTrader
         // warehouse took goods after the last booking; otherwise the latest figures still hold.
         private TradeRunReport CloseReport(int initialGold, int startAvailableGold, bool aborted)
         {
-            try
+            // A report that switched itself off mid-run is dropped whole rather than shown incomplete.
+            return _reportGuard.Run("close", () =>
             {
                 float weightAfter = _lastWeight;
                 float capacity = _lastCapacity;
@@ -190,13 +195,7 @@ namespace AutoTrader
                 }
                 return _report.Close(initialGold + (_availablePlayerGold - startAvailableGold), weightAfter, capacity,
                     _logicConnector.GetPartySpeed(), aborted);
-            }
-            catch (Exception e)
-            {
-                // The report must never break the trade run it describes.
-                AutoTraderHelpers.PrintDebugMessage("ERROR: could not close the trade report: " + e.ToString());
-                return null;
-            }
+            }, (TradeRunReport)null);
         }
 
         private void UpdateAvailableInventoryCapacity()
@@ -352,7 +351,7 @@ namespace AutoTrader
                 {
                     AutoTraderHelpers.PrintDebugMessage(" - Item is filtered!");
                     ReportKept(filterReason, filterDetail);
-                    AttachNearbyPrices(stackKey, _logicConnector.GetNearbySellOffers);
+                    AttachNearbyPrices(stackKey, _logicConnector.GetNearbyReportOffers);
                     continue;
                 }
 
@@ -400,36 +399,44 @@ namespace AutoTrader
 
                 } while (canSell && amount > 0);
 
-                AttachNearbyPrices(stackKey, getOffers);
+                // Reuse the loss floor's scan when it ran; otherwise the quiet report scan.
+                AttachNearbyPrices(stackKey, () => offersRead ? offers : _logicConnector.GetNearbyReportOffers());
             }
         }
 
         // Notes the current sell-pass stack as held back; the recorder keeps only rule-based holds.
         private void ReportKept(ReportReason reason, string detail)
         {
-            string stackKey = _logicConnector.GetCurrentStackKey();
-            _report.RecordKept(stackKey, StackKey.ItemIdOf(stackKey), _currentSellItemName, reason, detail);
+            string itemName = _currentSellItemName;
+            _reportGuard.Run("record kept", () =>
+            {
+                string stackKey = _logicConnector.GetCurrentStackKey();
+                _report.RecordKept(stackKey, StackKey.ItemIdOf(stackKey), itemName, reason, detail);
+            });
         }
 
         // Best nearby sell prices for a stack the report lists as sold or kept. Read at most once per
         // stack, and through the sell pass's lazy scan, so the loss floor and the report share one scan.
         private void AttachNearbyPrices(string stackKey, Func<IReadOnlyList<MarketOffer>> getOffers)
         {
-            if (!_report.NeedsNearbyPrices(stackKey))
+            _reportGuard.Run("nearby prices", () =>
             {
-                return;
-            }
-
-            var nearby = new List<NearbyPrice>();
-            IReadOnlyList<MarketOffer> offers = getOffers();
-            if (offers != null)
-            {
-                foreach (MarketOffer offer in offers)
+                if (!_report.NeedsNearbyPrices(stackKey))
                 {
-                    nearby.Add(new NearbyPrice(offer.TownName, offer.SellPrice, offer.Distance));
+                    return;
                 }
-            }
-            _report.SetNearbyPrices(stackKey, nearby);
+
+                var nearby = new List<NearbyPrice>();
+                IReadOnlyList<MarketOffer> offers = getOffers();
+                if (offers != null)
+                {
+                    foreach (MarketOffer offer in offers)
+                    {
+                        nearby.Add(new NearbyPrice(offer.TownName, offer.SellPrice, offer.Distance));
+                    }
+                }
+                _report.SetNearbyPrices(stackKey, nearby);
+            });
         }
 
         private void BuyProcess(Func<bool> filterFunc)
@@ -668,7 +675,7 @@ namespace AutoTrader
                 return;
             }
             _storedUnits += amount;
-            _report.RecordStored(stackKey, StackKey.ItemIdOf(stackKey), itemName, amount, reason);
+            _reportGuard.Run("record stored", () => _report.RecordStored(stackKey, StackKey.ItemIdOf(stackKey), itemName, amount, reason));
             stored.Add($"{amount}x {itemName}");
 
             // Stored goods are no longer held for a better market; the warehouse line names them.
@@ -756,10 +763,13 @@ namespace AutoTrader
 
             // Mark the item
             string name = _logicConnector.GetItemName();
-            string bookedKey = _logicConnector.GetCurrentStackKey();
-            _report.RecordUnit(_logicConnector.IsBuying ? ReportAction.Bought : ReportAction.Sold, bookedKey,
-                StackKey.ItemIdOf(bookedKey), name, buyoutPrice, _pendingReason,
-                _logicConnector.IsBuying ? 0 : _pendingPurchasePrice);
+            _reportGuard.Run("record unit", () =>
+            {
+                string bookedKey = _logicConnector.GetCurrentStackKey();
+                _report.RecordUnit(_logicConnector.IsBuying ? ReportAction.Bought : ReportAction.Sold, bookedKey,
+                    StackKey.ItemIdOf(bookedKey), name, buyoutPrice, _pendingReason,
+                    _logicConnector.IsBuying ? 0 : _pendingPurchasePrice);
+            });
             _pendingReason = ReportReason.None;
             if (_logicConnector.IsBuying)
             {

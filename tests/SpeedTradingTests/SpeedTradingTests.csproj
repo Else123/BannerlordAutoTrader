@@ -43,6 +43,8 @@
     <Compile Include="..\..\AutoTrader\src\Report\ReportTexts.cs" Link="Report\ReportTexts.cs" />
     <Compile Include="..\..\AutoTrader\src\Report\TradeReportView.cs" Link="Report\TradeReportView.cs" />
     <Compile Include="..\..\AutoTrader\src\Report\TradeReportPresenter.cs" Link="Report\TradeReportPresenter.cs" />
+    <Compile Include="..\..\AutoTrader\src\Report\ReportCulture.cs" Link="Report\ReportCulture.cs" />
+    <Compile Include="..\..\AutoTrader\src\Report\TradeReportGuard.cs" Link="Report\TradeReportGuard.cs" />
   </ItemGroup>
 
 </Project>

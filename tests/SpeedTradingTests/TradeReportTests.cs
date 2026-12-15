@@ -275,7 +275,7 @@ namespace SpeedTradingTests
         // ---- A2: empty runs stay out of the history ----
 
         [Fact]
-        public void History_IgnoresARunWithoutLinesButKeepsAnAbortedOne()
+        public void History_IgnoresARunWithoutLinesEvenWhenAborted_ButKeepsAnAbortedOneWithLines()
         {
             var history = new TradeReportHistory();
             var recorder = Begun();
@@ -284,7 +284,13 @@ namespace SpeedTradingTests
 
             recorder = Begun();
             history.Add(recorder.Close(10000, 400f, 600f, 5.6f, true));
+            Assert.Empty(history.Reports);
+
+            recorder = Begun();
+            recorder.RecordUnit(ReportAction.Sold, "k1", "sword", "Sword", 100, ReportReason.ResaleProfit, 80);
+            history.Add(recorder.Close(10100, 400f, 600f, 5.6f, true));
             Assert.Single(history.Reports);
+            Assert.True(history.Reports[0].Aborted);
         }
 
         // ---- A1: smithing reserves are reported as kept ----

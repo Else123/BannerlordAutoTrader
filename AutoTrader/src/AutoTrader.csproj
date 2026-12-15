@@ -200,6 +200,8 @@
     <Compile Include="Report\ReportTexts.cs" />
     <Compile Include="Report\TradeReportView.cs" />
     <Compile Include="Report\TradeReportPresenter.cs" />
+    <Compile Include="Report\ReportCulture.cs" />
+    <Compile Include="Report\TradeReportGuard.cs" />
     <Compile Include="UI\TradeReportRowVM.cs" />
     <Compile Include="UI\TradeReportVM.cs" />
     <Compile Include="UI\TradeReportScreen.cs" />

@@ -48,7 +48,7 @@ namespace AutoTrader
             if (dataStore.IsLoading)
             {
                 // Saves from before the report, or damaged data, load as an empty history.
-                _reportHistory = TradeReportHistory.Deserialize(data);
+                _reportHistory = TradeReportHistory.Deserialize(data, AutoTraderHelpers.PrintDebugMessage);
             }
         }
 

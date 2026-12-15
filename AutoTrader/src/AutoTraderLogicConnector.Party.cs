@@ -90,7 +90,8 @@ namespace AutoTrader
         public float GetPartySpeed()
         {
             MobileParty party = MobileParty.MainParty;
-            return party != null ? party.Speed : 0f;
+            // MobileParty.Speed asserts when the party is not active.
+            return party != null && party.IsActive ? party.Speed : 0f;
         }
 
         public string GetTradePlaceName()

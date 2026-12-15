@@ -19,12 +19,13 @@ namespace AutoTrader.Report
         }
 
         /// <summary>
-        /// Adds a closed report in front and drops the oldest beyond <see cref="MaxReports"/>. A run that
-        /// booked and kept nothing and did not abort is ignored (A2), so repeated clicks do not push real runs out.
+        /// Adds a closed report in front and drops the oldest beyond <see cref="MaxReports"/>. A run without
+        /// lines is ignored, aborted or not (A2, A7): repeated clicks must not push real runs out, and an aborted
+        /// run without lines has nothing to show (its chat message says it failed).
         /// </summary>
         public void Add(TradeRunReport report)
         {
-            if (report == null || (report.Lines.Count == 0 && !report.Aborted))
+            if (report == null || report.Lines.Count == 0)
             {
                 return;
             }
@@ -40,11 +41,12 @@ namespace AutoTrader.Report
             return TradeReportSerializer.Write(_reports);
         }
 
-        /// <summary>Reads a history written by <see cref="Serialize"/>. Null, empty or damaged data gives an empty history; never throws.</summary>
-        public static TradeReportHistory Deserialize(string data)
+        /// <summary>Reads a history written by <see cref="Serialize"/>. Null, empty or damaged data gives an empty history; never throws.
+        /// Non-empty data that yields nothing is reported to <paramref name="log"/> (a debug line; the data is not kept).</summary>
+        public static TradeReportHistory Deserialize(string data, Action<string> log = null)
         {
             var history = new TradeReportHistory();
-            List<TradeRunReport> reports = TradeReportSerializer.Read(data);
+            List<TradeRunReport> reports = TradeReportSerializer.Read(data, log);
             // Oldest first, so the newest ends up in front.
             for (int i = Math.Min(reports.Count, MaxReports) - 1; i >= 0; i--)
             {
@@ -108,7 +110,7 @@ namespace AutoTrader.Report
         }
 
         /// <summary>The reports in stored order; an empty list for null, empty, foreign or damaged data.</summary>
-        public static List<TradeRunReport> Read(string data)
+        public static List<TradeRunReport> Read(string data, Action<string> log = null)
         {
             if (string.IsNullOrEmpty(data))
             {
@@ -120,6 +122,7 @@ namespace AutoTrader.Report
                 var reader = new Reader(data);
                 if (reader.Next() != Header)
                 {
+                    Note(log, "unknown header");
                     return new List<TradeRunReport>();
                 }
 
@@ -152,21 +155,33 @@ namespace AutoTrader.Report
 
                 if (!reader.AtEnd)
                 {
+                    Note(log, "data after the last report");
                     return new List<TradeRunReport>();
                 }
                 return reports;
             }
-            catch (FormatException)
+            catch (FormatException e)
             {
+                Note(log, e.Message);
                 return new List<TradeRunReport>();
             }
-            catch (OverflowException)
+            catch (OverflowException e)
             {
+                Note(log, e.Message);
                 return new List<TradeRunReport>();
             }
-            catch (ArgumentException)
+            catch (ArgumentException e)
             {
+                Note(log, e.Message);
                 return new List<TradeRunReport>();
+            }
+        }
+
+        private static void Note(Action<string> log, string why)
+        {
+            if (log != null)
+            {
+                log("Trade report history: stored data could not be read and is dropped (" + why + ")");
             }
         }
 
