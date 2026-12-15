@@ -85,23 +85,30 @@ namespace AutoTrader
 
 
 
-        public bool InitInventory()
+        public bool InitInventory(Action<bool> onTradeClosed)
         {
             ReleaseRunCaches();
             RefreshQuestDemands();
             var merchantType = GetMerchantType();
+            Action doneLogicExtras = () => ReportTradeClosed(onTradeClosed);
             if (merchantType == MerchantType.Town)
             {
                 InventoryScreenHelper.OpenScreenAsTrade(Settlement.CurrentSettlement.ItemRoster, Settlement.CurrentSettlement.Town,
-                    InventoryScreenHelper.InventoryCategoryType.None, null);
+                    InventoryScreenHelper.InventoryCategoryType.None, doneLogicExtras);
             }
             else if (merchantType == MerchantType.Village)
             {
-                InventoryScreenHelper.OpenScreenAsTrade(Settlement.CurrentSettlement.ItemRoster, Settlement.CurrentSettlement.Village, InventoryScreenHelper.InventoryCategoryType.None, null);
+                InventoryScreenHelper.OpenScreenAsTrade(Settlement.CurrentSettlement.ItemRoster, Settlement.CurrentSettlement.Village, InventoryScreenHelper.InventoryCategoryType.None, doneLogicExtras);
             }
             else if (merchantType == MerchantType.Caravan)
             {
                 InventoryScreenHelper.OpenTradeWithCaravanOrAlleyParty(MobileParty.ConversationParty, InventoryScreenHelper.InventoryCategoryType.None);
+                // Vanilla's caravan overload takes no done delegate; the state's field is the same one the others fill.
+                var caravanState = InventoryScreenHelper.GetActiveInventoryState();
+                if (caravanState != null)
+                {
+                    caravanState.DoneLogicExtrasDelegate = doneLogicExtras;
+                }
             }
             else
             {
@@ -109,6 +116,31 @@ namespace AutoTrader
             }
 
             return TryPrepareInventoryLogic();
+        }
+
+        // Runs from InventoryScreenHelper.CloseInventoryPresentation after Done AND after Cancel (v1.5.7, ilspy).
+        // Cancel first calls InventoryLogic.Reset, which clears the transaction history and restores the rosters;
+        // DoneLogic does not clear the history. So "something was bought or sold" tells Done from Cancel.
+        private static void ReportTradeClosed(Action<bool> onTradeClosed)
+        {
+            bool booked = true;
+            try
+            {
+                InventoryLogic logic = InventoryScreenHelper.GetActiveInventoryState()?.InventoryLogic;
+                if (logic != null)
+                {
+                    booked = logic.GetBoughtItems().Count > 0 || logic.GetSoldItems().Count > 0;
+                }
+                else
+                {
+                    AutoTraderHelpers.PrintDebugMessage("Trade screen closed without an inventory logic; keeping the report");
+                }
+            }
+            catch (Exception e)
+            {
+                AutoTraderHelpers.PrintDebugMessage("Could not tell Done from Cancel, keeping the report: " + e.Message);
+            }
+            onTradeClosed?.Invoke(booked);
         }
 
         /// <summary>

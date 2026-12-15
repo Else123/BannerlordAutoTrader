@@ -23,6 +23,7 @@ namespace AutoTrader
 
         // Created with the behavior, so a new or loaded campaign never sees another campaign's reports.
         private TradeReportHistory _reportHistory = new TradeReportHistory();
+        private PendingTradeReport _pendingReport;
 
         /// <summary>The last trade reports of this campaign, newest first.</summary>
         public IReadOnlyList<TradeRunReport> TradeReports
@@ -33,6 +34,7 @@ namespace AutoTrader
         public TradeBehavior(AutoTraderLogic autoTraderLogic)
         {
             _autoTraderLogic = autoTraderLogic;
+            _pendingReport = new PendingTradeReport(_reportHistory, AutoTraderHelpers.PrintDebugMessage);
         }
 
         public override void RegisterEvents()
@@ -49,17 +51,42 @@ namespace AutoTrader
             {
                 // Saves from before the report, or damaged data, load as an empty history.
                 _reportHistory = TradeReportHistory.Deserialize(data, AutoTraderHelpers.PrintDebugMessage);
+                _pendingReport = new PendingTradeReport(_reportHistory, AutoTraderHelpers.PrintDebugMessage);
             }
         }
 
         public void AutoTradeGoodsConsequence(MenuCallbackArgs args)
         {
-            TradeRunReport newest = _reportHistory.Reports.FirstOrDefault();
-            _reportHistory.Add(_autoTraderLogic.PerformAutoTrade(false));
-            // Only a run that really added a report opens the window (A2: an empty run adds none).
-            if (AutoTraderConfig.ShowTradeReport && !ReferenceEquals(newest, _reportHistory.Reports.FirstOrDefault()))
+            RunAndReport(false);
+        }
+
+        // A8: the report stays pending while the trade screen is open (its transfers are only staged). Done adds
+        // it to the history, Cancel drops it. A run that opened no trade screen commits at once (A7 still drops
+        // runs without lines). Only a menu run that really added a report opens the window (A2, A6), and only
+        // after the trade screen is gone (TradeReportScreen.Tick).
+        private void RunAndReport(bool isCaravan)
+        {
+            int token = _pendingReport.Begin();
+            AutoTrader.UI.TradeReportScreen.CancelRequest();
+            TradeRunReport report = _autoTraderLogic.PerformAutoTrade(isCaravan, booked =>
             {
-                AutoTrader.UI.TradeReportScreen.Open(_reportHistory.Reports);
+                if (_pendingReport.Finish(token, booked))
+                {
+                    RequestAutoOpen(isCaravan);
+                }
+            });
+            _pendingReport.Hold(token, report);
+            if (!_autoTraderLogic.TradeScreenOpened && _pendingReport.Finish(token, true))
+            {
+                RequestAutoOpen(isCaravan);
+            }
+        }
+
+        private void RequestAutoOpen(bool isCaravan)
+        {
+            if (!isCaravan && AutoTraderConfig.ShowTradeReport)
+            {
+                AutoTrader.UI.TradeReportScreen.RequestOpen(_reportHistory.Reports);
             }
         }
 
@@ -104,7 +131,7 @@ namespace AutoTrader
 
         private void AutoTradeGoodsCaravanConsequence()
         {
-            _reportHistory.Add(_autoTraderLogic.PerformAutoTrade(true));
+            RunAndReport(true);
             PlayerEncounter.LeaveEncounter = true;
         }
 

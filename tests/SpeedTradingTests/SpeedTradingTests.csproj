@@ -39,6 +39,7 @@
     <Compile Include="..\..\AutoTrader\src\Report\TradeRunReport.cs" Link="Report\TradeRunReport.cs" />
     <Compile Include="..\..\AutoTrader\src\Report\TradeReportRecorder.cs" Link="Report\TradeReportRecorder.cs" />
     <Compile Include="..\..\AutoTrader\src\Report\TradeReportHistory.cs" Link="Report\TradeReportHistory.cs" />
+    <Compile Include="..\..\AutoTrader\src\Report\PendingTradeReport.cs" Link="Report\PendingTradeReport.cs" />
     <Compile Include="..\..\AutoTrader\src\Report\ReportColors.cs" Link="Report\ReportColors.cs" />
     <Compile Include="..\..\AutoTrader\src\Report\ReportTexts.cs" Link="Report\ReportTexts.cs" />
     <Compile Include="..\..\AutoTrader\src\Report\TradeReportView.cs" Link="Report\TradeReportView.cs" />

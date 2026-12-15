@@ -81,7 +81,11 @@ namespace AutoTrader
         /// <summary>Hold weight of one unit of the current item at sea; -1 when the naval model is not active.</summary>
         float GetItemSeaWeight();
         float GetRosterElementWeight();
-        bool InitInventory();
+        /// <summary>
+        /// Opens the trade screen. <paramref name="onTradeClosed"/> runs once when the player closes it, with
+        /// true when the staged transfers were booked (Done) and false when they were reverted (Cancel).
+        /// </summary>
+        bool InitInventory(Action<bool> onTradeClosed);
         int GetMerchantGold();
         bool IsItemTierLowerThan(ItemObject.ItemTiers tier);
 

@@ -101,9 +101,14 @@ namespace AutoTrader
             _logicConnector.TickInventoryDisplayRefresh();
         }
 
+        /// <summary>True when the last run left a trade screen open (its transfers are staged until Done or Cancel).</summary>
+        public bool TradeScreenOpened { get; private set; }
+
+        /// <param name="onTradeClosed">Runs when the player closes the trade screen of this run: true = Done, false = Cancel.</param>
         /// <returns>The report of this run (also for a failed run, flagged as aborted).</returns>
-        public TradeRunReport PerformAutoTrade(bool isCaravan = false)
+        public TradeRunReport PerformAutoTrade(bool isCaravan = false, Action<bool> onTradeClosed = null)
         {
+            TradeScreenOpened = false;
             AutoTraderHelpers.PrintDebugMessage("####### Performing AutoTrade #######");
             _logicConnector.IsCaravan = isCaravan;
             AutoTraderHelpers.PrintDebugMessage(" - isCaravan: " + isCaravan);
@@ -140,13 +145,14 @@ namespace AutoTrader
             IsTradingActive = true;
             try
             {
-                if (!_logicConnector.InitInventory())
+                if (!_logicConnector.InitInventory(onTradeClosed ?? (_ => { })))
                 {
                     AutoTraderHelpers.PrintDebugMessage("Failed to initialize the inventory!");
                     aborted = true;
                     return CloseReport(initialGold, startAvailableGold, aborted);
                 }
 
+                TradeScreenOpened = true;
                 AutoTraderHelpers.PrintDebugMessage("##### Restocking #####");
                 BuyProcess(RestockFilter);
                 BuyProcess(BuyFilter);

@@ -108,8 +108,11 @@ Empty state (no run yet in this save/session): "No trade yet. Use 'Automatically
 
 - New menu option **"Trade report"** right behind "Automatically trade wares" in the same menus (town, village, port,
   naval port), placed with the existing `MenuOptionAnchors`/`MenuPlacement`.
-- After a run: the existing summary chat line stays and gets " Details: Trade report."
+- After a run: the existing summary chat line stays and gets " Details: Trade report." (printed at staging time).
+- The run's report stays pending while the vanilla trade screen is open (A8): Done adds it to the history, Cancel
+  discards it. Nothing is reported for a cancelled trade.
 - Optional auto-open after a menu-started run: MCM switch "Show the trade report after each run", default per D1.
+  It opens only after Done and only once the trade screen is gone (`TradeReportScreen.RequestOpen`, opened from `Tick`).
 - Esc, `[X]` and Done close it; input is restricted while open; the town menu has focus again afterwards.
 
 ### Persistence (D2)
@@ -182,6 +185,17 @@ CompanionSuite/SmithingSuite/CoherentWarAI windows.
 
 - A7 A run without lines is never added to the history, aborted or not (supersedes the aborted exception of A2):
   the chat message already says the run failed, and an empty window would only push a real run out of the five slots.
+
+- A8 (adopted per standing approval, 2026-12-15) The report is committed on Done, not at the end of the run. The
+  run's report is held in `Report.PendingTradeReport` (token per run: a second run before Done replaces it, a late or
+  duplicate close is ignored). Done/Cancel signal, `[V-BIN]` ilspy v1.5.7: `InventoryScreenHelper.CloseInventoryPresentation`
+  runs `DoneLogicExtrasDelegate` after Done and after Cancel; Cancel calls `InventoryLogic.Reset(true)` first, which clears
+  the transaction history, `DoneLogic` does not. So inside the delegate `GetBoughtItems().Count + GetSoldItems().Count > 0`
+  means Done with bookings, else Cancel (or a Done that booked nothing: nothing to report either). The caravan overload has
+  no delegate parameter, so the connector sets `InventoryState.DoneLogicExtrasDelegate` itself. Runs where no trade screen
+  opens commit at once (A7 still applies). Auto-open (menu runs only, A6) waits until `GameStateManager.ActiveState` is
+  not an `InventoryState` and the top screen was unchanged for 3 frames; a new run or the end of the campaign drops the
+  request. Only the game can prove the real Done/Cancel behaviour and the screen hand-over (rig/manual check).
 
 ## Open points
 

@@ -194,6 +194,7 @@
     <Compile Include="Smithing\HardwoodTarget.cs" />
     <Compile Include="Report\ReportReason.cs" />
     <Compile Include="Report\TradeRunReport.cs" />
+    <Compile Include="Report\PendingTradeReport.cs" />
     <Compile Include="Report\TradeReportRecorder.cs" />
     <Compile Include="Report\TradeReportHistory.cs" />
     <Compile Include="Report\ReportColors.cs" />

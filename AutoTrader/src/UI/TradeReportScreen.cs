@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using AutoTrader.Report;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.GameState;
+using TaleWorlds.Core;
 using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.InputSystem;
 using TaleWorlds.Library;
@@ -78,6 +80,64 @@ namespace AutoTrader.UI
             }
         }
 
+        // A8: an auto-open waits here until the vanilla trade screen is gone.
+        private static IReadOnlyList<TradeRunReport> _requestedHistory;
+        private static int _stableFrames;
+        private static ScreenBase _stableScreen;
+
+        // The top screen must be the same for this many frames before the window opens (the pop of the trade
+        // screen and the return to the map screen need a moment).
+        private const int StableFramesNeeded = 3;
+
+        /// <summary>Asks for the window to open as soon as no trade screen is active; replaces an earlier request.</summary>
+        public static void RequestOpen(IReadOnlyList<TradeRunReport> history)
+        {
+            _requestedHistory = history;
+            _stableFrames = 0;
+            _stableScreen = null;
+        }
+
+        /// <summary>Drops a pending request (a new run starts).</summary>
+        public static void CancelRequest()
+        {
+            _requestedHistory = null;
+            _stableFrames = 0;
+            _stableScreen = null;
+        }
+
+        private static void TickRequest()
+        {
+            if (_requestedHistory == null)
+            {
+                return;
+            }
+            if (Campaign.Current == null || Game.Current == null)
+            {
+                CancelRequest();
+                return;
+            }
+            ScreenBase top = ScreenManager.TopScreen;
+            if (Game.Current.GameStateManager.ActiveState is InventoryState || top == null)
+            {
+                _stableFrames = 0;
+                _stableScreen = null;
+                return;
+            }
+            if (top != _stableScreen)
+            {
+                _stableScreen = top;
+                _stableFrames = 0;
+                return;
+            }
+            if (++_stableFrames < StableFramesNeeded)
+            {
+                return;
+            }
+            IReadOnlyList<TradeRunReport> history = _requestedHistory;
+            CancelRequest();
+            Open(history);
+        }
+
         public static void Close()
         {
             if (!IsOpen)
@@ -92,6 +152,15 @@ namespace AutoTrader.UI
         {
             if (!IsOpen)
             {
+                try
+                {
+                    TickRequest();
+                }
+                catch (Exception e)
+                {
+                    AutoTraderHelpers.PrintDebugMessage("ERROR: trade report open request failed: " + e.ToString());
+                    CancelRequest();
+                }
                 return;
             }
             try
