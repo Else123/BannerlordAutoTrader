@@ -44,6 +44,12 @@ namespace AutoTrader.UI
             get { return _layer != null; }
         }
 
+        /// <summary>The view model of the open window; null while closed (read access for the in-game test rig).</summary>
+        public static TradeReportVM ViewModel
+        {
+            get { return _viewModel; }
+        }
+
         /// <summary>Opens the window for the given history (newest first); does nothing while it is already open.</summary>
         public static void Open(IReadOnlyList<TradeRunReport> history)
         {
