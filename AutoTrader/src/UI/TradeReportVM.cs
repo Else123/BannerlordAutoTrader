@@ -81,7 +81,7 @@ namespace AutoTrader.UI
             SpeedHint = new HintViewModel(new TextObject(ReportTexts.HintSpeed), null);
             NetGoldHint = new HintViewModel(new TextObject(ReportTexts.HintNetGold), null);
             ProfitHint = new HintViewModel(new TextObject(ReportTexts.HintRealisedProfit), null);
-            // The corner close button has no text label, so it needs a hint (rubric 5).
+            // The run arrows and the corner close button have no text label, so they need a hint (rubric 5).
             NewerHint = new HintViewModel(new TextObject(ReportTexts.HintNewerRun), null);
             OlderHint = new HintViewModel(new TextObject(ReportTexts.HintOlderRun), null);
             CloseHint = new HintViewModel(new TextObject(ReportTexts.Done), null);
@@ -109,9 +109,13 @@ namespace AutoTrader.UI
 
             if (_hasRuns)
             {
-                ContextText = new TextObject(ReportTexts.TownAndDay)
-                    .SetTextVariable("TOWN", AutoTraderHelpers.TextSafe(_view.Town))
-                    .SetTextVariable("DATE", CampaignTime.Days(_view.Day).ToString()).ToString()
+                // A day from a corrupt save entry would print vanilla's "ERROR: Text with id str_season_..."; show the town only.
+                string place = _view.Day > 0
+                    ? new TextObject(ReportTexts.TownAndDay)
+                        .SetTextVariable("TOWN", AutoTraderHelpers.TextSafe(_view.Town))
+                        .SetTextVariable("DATE", CampaignTime.Days(_view.Day).ToString()).ToString()
+                    : AutoTraderHelpers.TextSafe(_view.Town);
+                ContextText = place
                     + "  -  "
                     + new TextObject(ReportTexts.RunOf)
                         .SetTextVariable("I", _view.RunIndex.ToString(_culture))
@@ -123,7 +127,7 @@ namespace AutoTrader.UI
                 CargoText = _view.CargoBeforeText + " -> " + _view.CargoAfterText + " / " + _view.CapacityText;
                 CargoFill = _view.CargoBarFill;
                 CargoOver = _view.CargoOverCapacity;
-                SpeedText = _view.SpeedBeforeText + " -> " + _view.SpeedAfterText;
+                SpeedText = _view.SpeedBeforeText + " -> " + _view.SpeedAfterText + " (" + _view.SpeedDeltaText + ")";
                 SpeedColor = ColorOf(_view.SpeedStatus);
                 IsAborted = _view.Aborted;
                 BoughtTabText = TabText(ReportTexts.TabBought, _view.Bought.Count);

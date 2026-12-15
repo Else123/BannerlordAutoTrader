@@ -68,6 +68,16 @@ namespace SpeedTradingTests
             Assert.Equal("+1.240", TradeReportPresenter.Signed(1240, new CultureInfo("de-DE")).Text);
         }
 
+        [Theory]
+        [InlineData(1.0f, 6.3f, "en-US", "+5.3")]
+        [InlineData(1.0f, 6.3f, "de-DE", "+5,3")]
+        [InlineData(5.64f, 5.61f, "en-US", "0.0")]
+        [InlineData(6.0f, 4.5f, "sv-SE", "-1,5")]
+        public void SpeedDelta_IsSignedOnTheShownDecimals(float before, float after, string culture, string expected)
+        {
+            Assert.Equal(expected, TradeReportPresenter.SpeedDelta(before, after, new CultureInfo(culture)));
+        }
+
         [Fact]
         public void Summary_FormatsGoldCargoAndSpeed()
         {
@@ -83,6 +93,8 @@ namespace SpeedTradingTests
             Assert.Equal("5.6", v.SpeedBeforeText);
             Assert.Equal("5.3", v.SpeedAfterText);
             Assert.Equal(ReportStatus.Negative, v.SpeedStatus);
+            // Colour is never the only signal (rubric 6): the change carries its sign.
+            Assert.Equal("-0.3", v.SpeedDeltaText);
             Assert.Equal("Ortysia", v.Town);
             Assert.Equal(412, v.Day);
             Assert.Equal(2, v.RunIndex);

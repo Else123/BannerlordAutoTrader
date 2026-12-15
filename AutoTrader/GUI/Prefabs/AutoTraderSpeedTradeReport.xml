@@ -25,12 +25,14 @@
     <!--
       Column widths. About 30 percent of room for German is planned in the text columns
       (item stretches, reason 370: the longest German reason fits on one line). Numbers are right-aligned.
+      Price, total and profit carry a coin in the header; 15 extra each keeps the German headers apart
+      ("Summe [coin] Gewinn" was about 10 px apart, rig job 20261215-103750-8c19).
     -->
     <Constant Name="Col.Icon" Value="80" />
     <Constant Name="Col.Qty" Value="70" />
-    <Constant Name="Col.Price" Value="90" />
-    <Constant Name="Col.Total" Value="105" />
-    <Constant Name="Col.Profit" Value="100" />
+    <Constant Name="Col.Price" Value="105" />
+    <Constant Name="Col.Total" Value="120" />
+    <Constant Name="Col.Profit" Value="115" />
     <Constant Name="Col.Reason" Value="370" />
     <!-- Reason column plus its 25 left margin: the profit hint sits left of it. -->
     <Constant Name="Col.ReasonBlock" Value="395" />

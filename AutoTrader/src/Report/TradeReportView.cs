@@ -77,6 +77,8 @@ namespace AutoTrader.Report
         public string SpeedBeforeText { get; internal set; }
         public string SpeedAfterText { get; internal set; }
         public ReportStatus SpeedStatus { get; internal set; }
+        /// <summary>Signed change on the shown decimals, e.g. "+5.3".</summary>
+        public string SpeedDeltaText { get; internal set; }
 
         public IReadOnlyList<ReportRowView> Bought { get; internal set; } = new ReportRowView[0];
         public IReadOnlyList<ReportRowView> Sold { get; internal set; } = new ReportRowView[0];

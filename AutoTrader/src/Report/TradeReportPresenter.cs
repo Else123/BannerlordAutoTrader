@@ -51,6 +51,7 @@ namespace AutoTrader.Report
                 SpeedBeforeText = report.SpeedBefore.ToString("N1", culture),
                 SpeedAfterText = report.SpeedAfter.ToString("N1", culture),
                 SpeedStatus = SpeedStatusOf(report.SpeedBefore, report.SpeedAfter),
+                SpeedDeltaText = SpeedDelta(report.SpeedBefore, report.SpeedAfter, culture),
                 Bought = Rows(report, ReportAction.Bought, culture),
                 Sold = Rows(report, ReportAction.Sold, culture),
                 Kept = Rows(report, ReportAction.Kept, culture).Concat(Rows(report, ReportAction.Stored, culture)).ToList()
@@ -76,6 +77,18 @@ namespace AutoTrader.Report
         private static string Whole(float value, CultureInfo culture)
         {
             return ((long)Math.Round(value, MidpointRounding.AwayFromZero)).ToString("N0", culture);
+        }
+
+        /// <summary>
+        /// The speed change on the decimals the player reads ("+5.3", "-0.3", "0.0"), so the colour is never the only
+        /// signal (rubric 6). The sign is always ASCII.
+        /// </summary>
+        public static string SpeedDelta(float before, float after, CultureInfo culture)
+        {
+            double delta = Math.Round(after, 1) - Math.Round(before, 1);
+            delta = Math.Round(delta, 1);
+            string digits = Math.Abs(delta).ToString("N1", culture);
+            return delta > 0 ? "+" + digits : delta < 0 ? "-" + digits : digits;
         }
 
         private static ReportStatus SpeedStatusOf(float before, float after)
