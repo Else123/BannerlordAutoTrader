@@ -7,6 +7,7 @@ using TaleWorlds.Core;
 using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.InputSystem;
 using TaleWorlds.Library;
+using TaleWorlds.Localization;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.MountAndBlade.GauntletUI;
 using TaleWorlds.ScreenSystem;
@@ -15,9 +16,10 @@ using TaleWorlds.TwoDimension;
 namespace AutoTrader.UI
 {
     /// <summary>
-    /// Opens and closes the trade report window: an own GauntletLayer on top of the current screen (the map
-    /// screen, which shows the town menu), the way vanilla's clan screen builds a modal layer. Everything
-    /// that can fail is caught and logged; the game never sees an exception from here.
+    /// Opens and closes the trade report window: an own GauntletLayer on top of the current screen (the vanilla
+    /// trade screen when opened with its "Trade report" button, else the map screen), the way vanilla's clan
+    /// screen builds a modal layer. Everything that can fail is caught and logged; the game never sees an
+    /// exception from here.
     /// </summary>
     public static class TradeReportScreen
     {
@@ -50,8 +52,12 @@ namespace AutoTrader.UI
             get { return _viewModel; }
         }
 
-        /// <summary>Opens the window for the given history (newest first); does nothing while it is already open.</summary>
-        public static void Open(IReadOnlyList<TradeRunReport> history)
+        /// <summary>
+        /// Opens the window for the given history (newest first); does nothing while it is already open.
+        /// <paramref name="firstIsPending"/>: the first run still waits for Done and is shown with a note.
+        /// A failure is printed (and written to the mod log, not only in debug mode): this is the only way to open the report.
+        /// </summary>
+        public static void Open(IReadOnlyList<TradeRunReport> history, bool firstIsPending = false)
         {
             if (IsOpen)
             {
@@ -62,13 +68,14 @@ namespace AutoTrader.UI
                 ScreenBase screen = ScreenManager.TopScreen;
                 if (screen == null)
                 {
+                    ReportOpenFailed("no top screen");
                     return;
                 }
 
                 LoadSpriteCategories();
                 StopTime();
 
-                _viewModel = new TradeReportVM(history, Close);
+                _viewModel = new TradeReportVM(history, Close, firstIsPending);
                 _layer = new GauntletLayer("AutoTraderSpeedTradeReport", LayerOrder, false);
                 _screen = screen;
                 _movie = _layer.LoadMovie(MovieName, _viewModel);
@@ -82,7 +89,21 @@ namespace AutoTrader.UI
             catch (Exception e)
             {
                 AutoTraderHelpers.PrintDebugMessage("ERROR: could not open the trade report: " + e.ToString());
+                ReportOpenFailed(e.GetType().Name + ": " + e.Message);
                 Cleanup();
+            }
+        }
+
+        // Visible to the player and in the log whatever the debug setting is (PrintMessage always writes the log line).
+        internal static void ReportOpenFailed(string reason)
+        {
+            try
+            {
+                AutoTraderHelpers.PrintMessage(new TextObject(ReportTexts.OpenFailed).ToString() + " (" + reason + ")");
+            }
+            catch (Exception)
+            {
+                // Nothing left to tell the player with.
             }
         }
 

@@ -172,6 +172,11 @@
       <HintPath>$(McmBinPath)\MCMv5.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <!-- UIExtenderEx - the trade report button in the vanilla trade screen; optional at runtime. -->
+    <Reference Include="Bannerlord.UIExtenderEx">
+      <HintPath>$(UixBinPath)\Bannerlord.UIExtenderEx.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <!-- NuGet Packages -->
   </ItemGroup>
   <ItemGroup>
@@ -206,6 +211,9 @@
     <Compile Include="UI\TradeReportRowVM.cs" />
     <Compile Include="UI\TradeReportVM.cs" />
     <Compile Include="UI\TradeReportScreen.cs" />
+    <Compile Include="UI\UiExtensionBridge.cs" />
+    <Compile Include="UI\TradeReportButtonMixin.cs" />
+    <Compile Include="UI\TradeReportButtonPatch.cs" />
     <Compile Include="Trading\SellGate.cs" />
     <Compile Include="Trading\BuyGate.cs" />
     <Compile Include="Trading\BuyRanking.cs" />

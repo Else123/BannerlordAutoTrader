@@ -45,6 +45,8 @@ namespace AutoTrader.UI
         private bool _cargoOver;
         private bool _hasRuns;
         private bool _isAborted;
+        private readonly bool _firstIsPending;
+        private bool _isPendingShown;
         private bool _isListEmpty;
         private bool _canShowNewer;
         private bool _canShowOlder;
@@ -52,16 +54,20 @@ namespace AutoTrader.UI
         private bool _isSoldSelected;
         private bool _isKeptSelected;
 
-        public TradeReportVM(IReadOnlyList<TradeRunReport> history, Action close)
+        /// <param name="firstIsPending">The first run of <paramref name="history"/> still waits for Done in the open trade
+        /// screen: it is shown with the "applied with Done" note.</param>
+        public TradeReportVM(IReadOnlyList<TradeRunReport> history, Action close, bool firstIsPending = false)
         {
             _history = history ?? new TradeRunReport[0];
             _close = close;
+            _firstIsPending = firstIsPending && _history.Count > 0;
             _hasRuns = _history.Count > 0;
 
             // Static texts and hints, created once.
             TitleText = new TextObject(ReportTexts.Title).ToString();
             EmptyText = new TextObject(ReportTexts.EmptyState).ToString();
             AbortedText = new TextObject(ReportTexts.AbortedNote).ToString();
+            PendingText = new TextObject(ReportTexts.PendingNote).ToString();
             TabEmptyText = new TextObject(ReportTexts.TabEmpty).ToString();
             SummaryHeader = new TextObject(ReportTexts.SectionSummary).ToString();
             GoodsHeader = new TextObject(ReportTexts.SectionGoods).ToString();
@@ -134,6 +140,7 @@ namespace AutoTrader.UI
                 SoldTabText = TabText(ReportTexts.TabSold, _view.Sold.Count);
                 KeptTabText = TabText(ReportTexts.TabKept, _view.Kept.Count);
             }
+            IsPendingShown = _firstIsPending && _hasRuns && _runIndex == 0;
             CanShowNewer = _runIndex > 0;
             CanShowOlder = _hasRuns && _runIndex < _history.Count - 1;
             SelectTab(_tab);
@@ -219,6 +226,7 @@ namespace AutoTrader.UI
         [DataSourceProperty] public string TitleText { get; }
         [DataSourceProperty] public string EmptyText { get; }
         [DataSourceProperty] public string AbortedText { get; }
+        [DataSourceProperty] public string PendingText { get; }
         [DataSourceProperty] public string TabEmptyText { get; }
         [DataSourceProperty] public string DoneText { get; }
         [DataSourceProperty] public string SummaryHeader { get; }
@@ -322,6 +330,14 @@ namespace AutoTrader.UI
         {
             get { return _isAborted; }
             private set { if (_isAborted != value) { _isAborted = value; OnPropertyChangedWithValue(value, "IsAborted"); } }
+        }
+
+        /// <summary>The shown run is the one that waits for Done in the open trade screen (the "applied with Done" note).</summary>
+        [DataSourceProperty]
+        public bool IsPendingShown
+        {
+            get { return _isPendingShown; }
+            private set { if (_isPendingShown != value) { _isPendingShown = value; OnPropertyChangedWithValue(value, "IsPendingShown"); } }
         }
 
         [DataSourceProperty]

@@ -1,0 +1,15 @@
+<!--
+  "Trade report" button inserted into the vanilla inventory movie (SandBox/GUI/Prefabs/Inventory/Inventory.xml)
+  as the first child of the bottom-up list WarningsAndSwapPlacesPanel (above the trade label), by
+  TradeReportButtonPatch (UIExtenderEx): it takes the bottom slot, the vanilla swap button and the capacity
+  warnings stack above it, so nothing is covered. The list lays out its children, so no margins place it.
+  Binding context: the inventory view model (SPInventoryVM); AtReportButtonText and ExecuteAtOpenTradeReport
+  come from TradeReportButtonMixin. Shown in trade mode only (IsTrading is vanilla; a hidden child takes no
+  room in the list). Native look only: the vanilla primary button brush and its text brush, as the report
+  window's own Done button. GamepadNavigationIndex 0 as the vanilla swap button next to it. Single root widget.
+-->
+<ButtonWidget Id="AutoTraderSpeedReportButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="260" SuggestedHeight="56" HorizontalAlignment="Center" MarginTop="6" Brush="Popup.Done.Button.NineGrid" Command.Click="ExecuteAtOpenTradeReport" IsVisible="@IsTrading" GamepadNavigationIndex="0" UpdateChildrenStates="true">
+  <Children>
+    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="35" HorizontalAlignment="Center" VerticalAlignment="Center" Brush="Popup.Button.Text" Text="@AtReportButtonText" />
+  </Children>
+</ButtonWidget>

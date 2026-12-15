@@ -14,6 +14,8 @@ namespace AutoTrader
 		{
 			base.OnSubModuleLoad();
 			AutoTraderHelpers.Initialize();
+			// The "Trade report" button in the vanilla trade screen: mixins must be registered before any screen is built.
+			AutoTrader.UI.UiExtensionBridge.Register();
 			_autoTraderLogic = new AutoTraderLogic(new AutoTraderLogicConnector());
 		}
 
@@ -22,8 +24,6 @@ namespace AutoTrader
 			// Pull the settings in once the game is up, so startup messages and the first trade
 			// run already reflect what the player configured rather than the bare defaults.
 			AutoTraderMcmSettings.Apply();
-
-			AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_Welcome}Thanks for using AutoTrader! Configure it in Options -> Mod Options (MCM).").ToString());
 
 			string fullVersion = ApplicationVersion.FromParametersFile(null).ToString();
 			string[] versionParts = fullVersion.Split('.');

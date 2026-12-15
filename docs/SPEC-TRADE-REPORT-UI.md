@@ -1,5 +1,8 @@
 # SPEC: Trade report window
 
+> Update T-0622: the menu option and the auto-open default described below were replaced by an on-demand button in the
+> trade screen, see [SPEC-REPORT-ON-DEMAND](SPEC-REPORT-ON-DEMAND.md). The window itself is unchanged.
+
 Status: **approved 2026-12-14: The maintainer approved all recommendations (D1 b, D2 b, D3 b, D4 b, D5 a)** (T-0594). Later recommendations in this spec are adopted per standing approval. Rubric: [docs/design/PRINZIPIEN.md](design/PRINZIPIEN.md).
 Legend: `[V-BIN]` present in the v1.5.7 DLL, `[V-SRC]` read in this repo, `[A]` assumption, `[OPEN]` to check first.
 

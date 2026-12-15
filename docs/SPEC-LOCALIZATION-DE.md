@@ -32,6 +32,10 @@ Update T-0588 (2026-12-14): three more texts - name and hint of "Take profit at 
 
 Update T-0623: name and hint of the two "Minimum resale profit" sliders (`docs/SPEC-MIN-RESALE-PROFIT.md`) add
 2 names and 2 hints, 4 `<string>` entries in the DE XML (the counts above are not re-counted).
+Update T-0622 (2026-12-15): the welcome line (`Msg_Welcome`) is gone and the report menu option became the
+button text (`AutoTrader_Report_MenuOption` -> `AutoTrader_Report_OpenButton`, same words); the chat suffix points to the
+button (same key, new wording) and two texts were added (`AutoTrader_Report_Pending`, `AutoTrader_Msg_ReportFailed`): 211 `<string>`
+entries in the DE XML now, the 4 of T-0623 included (`docs/SPEC-REPORT-ON-DEMAND.md`).
 
 `DisplayName` (`:37`, "AutoTrader Speed") is a proper name and is not localized by MCM (see below).
 
@@ -100,7 +104,6 @@ neutrally):
 
 | Key | English fallback |
 |---|---|
-| `Msg_Welcome` | Thanks for using AutoTrader! Configure it in Options -> Mod Options (MCM). |
 | `Msg_VersionMismatch` | You are using AutoTrader for {MOD_VERSION} with Bannerlord {GAME_VERSION}. If you encounter issues please check the mod page for a fitting version. |
 | `Msg_DebugActive` | WARNING: AutoTrader debug mode is active. This will make autotrading drastically slower. |
 | `Msg_NoFleet` | (existing `ATNoFleet` text, unchanged) |

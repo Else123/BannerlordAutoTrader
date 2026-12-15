@@ -26,6 +26,12 @@ namespace AutoTrader.Report
             get { return _pending != null; }
         }
 
+        /// <summary>The report of the run that waits for Done or Cancel, or null (shown provisionally by the report window).</summary>
+        public TradeRunReport Pending
+        {
+            get { return _pending; }
+        }
+
         /// <summary>Starts a run: drops any report still pending and returns the token of the new run.</summary>
         public int Begin()
         {

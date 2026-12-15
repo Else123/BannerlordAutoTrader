@@ -31,6 +31,26 @@ namespace AutoTrader
             get { return _reportHistory.Reports; }
         }
 
+        /// <summary>
+        /// What the report window shows when the player asks for it: the history, with the run that still waits for
+        /// Done in the open trade screen put in front (<paramref name="firstIsPending"/>). The pending run is not in
+        /// <see cref="TradeReports"/>: Cancel discards it, Done adds it.
+        /// </summary>
+        public IReadOnlyList<TradeRunReport> ReportsForDisplay(out bool firstIsPending)
+        {
+            TradeRunReport pending = _pendingReport.Pending;
+            firstIsPending = pending != null && pending.Lines.Count > 0;
+            if (!firstIsPending)
+            {
+                return _reportHistory.Reports;
+            }
+
+            List<TradeRunReport> shown = new List<TradeRunReport>(_reportHistory.Reports.Count + 1);
+            shown.Add(pending);
+            shown.AddRange(_reportHistory.Reports);
+            return shown;
+        }
+
         public TradeBehavior(AutoTraderLogic autoTraderLogic)
         {
             _autoTraderLogic = autoTraderLogic;
@@ -88,18 +108,6 @@ namespace AutoTrader
             {
                 AutoTrader.UI.TradeReportScreen.RequestOpen(_reportHistory.Reports);
             }
-        }
-
-        private void TradeReportConsequence(MenuCallbackArgs args)
-        {
-            AutoTrader.UI.TradeReportScreen.Open(_reportHistory.Reports);
-        }
-
-        // Always enabled: with no run yet the window shows its empty state.
-        private bool TradeReportCondition(MenuCallbackArgs args)
-        {
-            args.optionLeaveType = GameMenuOption.LeaveType.Submenu;
-            return true;
         }
 
 
@@ -179,11 +187,6 @@ namespace AutoTrader
             int index = MenuPlacement.IndexAfter(menu.MenuOptions.Select(option => option.IdString), anchor.AnchorOptionId, anchor.FallbackBeforeOptionId);
             campaignGameStarter.AddGameMenuOption(anchor.MenuId, anchor.OptionId, new TextObject("{=AutoTrader_Menu_TradeOption}Automatically trade wares", null).ToString(),
                 condition, new GameMenuOption.OnConsequenceDelegate(this.AutoTradeGoodsConsequence), false, index, false);
-
-            // "Trade report" goes directly behind the option just added.
-            int reportIndex = MenuPlacement.IndexAfter(menu.MenuOptions.Select(option => option.IdString), anchor.OptionId, anchor.FallbackBeforeOptionId);
-            campaignGameStarter.AddGameMenuOption(anchor.MenuId, anchor.OptionId + "_report", new TextObject(ReportTexts.MenuOption, null).ToString(),
-                this.TradeReportCondition, new GameMenuOption.OnConsequenceDelegate(this.TradeReportConsequence), false, reportIndex, false);
         }
 
         private bool AutoTradeNavalCampaignCondition(MenuCallbackArgs args)

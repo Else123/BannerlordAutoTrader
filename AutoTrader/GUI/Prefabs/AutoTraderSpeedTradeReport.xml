@@ -177,6 +177,9 @@
                         <!--Aborted note-->
                         <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="6" Brush="Popup.Description.Text" Text="@AbortedText" IsVisible="@IsAborted" />
 
+                        <!--Pending note: the shown run still waits for Done in the open trade screen-->
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="6" Brush="Popup.Description.Text" Text="@PendingText" IsVisible="@IsPendingShown" />
+
                         <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="12" Brush="Clan.Subtitle.Text" Brush.TextHorizontalAlignment="Left" Text="@GoodsHeader" />
 
                         <!--3. Tabs (ClanScreen.xml line 135 pattern)-->

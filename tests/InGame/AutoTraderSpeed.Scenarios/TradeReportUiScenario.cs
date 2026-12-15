@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml;
 using AutoTrader;
+using AutoTrader.Menu;
 using AutoTrader.Report;
 using AutoTrader.UI;
 using Helpers;
@@ -19,21 +20,25 @@ using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Localization;
+using TaleWorlds.Library;
 using TaleWorlds.ObjectSystem;
+using TaleWorlds.ScreenSystem;
 using TestRig.Harness.Fixtures;
 using TestRig.Harness.Logic;
 
 namespace AutoTraderSpeed.Scenarios
 {
     /// <summary>
-    /// autotrader.trade-report-ui (docs/SPEC-TRADE-REPORT-UI.md, AC1-AC4, AC6-AC9, decisions A5 and A8): the trade
-    /// report window in a real campaign. One town visit, five phases: (1) the empty state, opened the way the player
-    /// does it (the "autotrader_town_report" menu option), with campaign time stopped and restored; (2) a Cancelled
-    /// trade screen adds no history entry and opens no window (A8), and no window is open while the trade screen is
-    /// up; (3) a Done trade screen adds one entry and opens the window by itself, whose figures are compared with the
-    /// log summary line, the hero's gold, the party's cargo and speed, and whose view model rows, tabs and texts are
-    /// compared with the report lines; (4) the same window in German (title text from the deployed XML); (5) closing
-    /// through the Done command removes the layer, restores the time mode and leaves the town menu active.
+    /// autotrader.trade-report-ui (docs/SPEC-TRADE-REPORT-UI.md, AC1-AC4, AC6-AC9, decisions A5 and A8; docs/SPEC-REPORT-ON-DEMAND.md):
+    /// the trade report window in a real campaign. One town visit, five phases: (1) the town menu holds no report
+    /// option any more; (2) a Cancelled trade screen adds no history entry and opens no window (A8); in that trade
+    /// screen the injected "Trade report" button (its command, as the click runs it) opens the empty state on top of
+    /// it, with campaign time stopped and restored, and closing it returns to the trade screen with its input layer
+    /// focused; (3) a Done trade screen adds one entry and does NOT open the window by itself (default off), its
+    /// figures are compared with the log summary line, the hero's gold, the party's cargo and speed; the next trade
+    /// screen's button opens the window, whose view model rows, tabs and texts are compared with the report lines;
+    /// (4) the same window in German (title text from the deployed XML); (5) closing through the Done command removes
+    /// the layer, restores the time mode and leaves the town menu active.
     /// The report history is emptied for phase 1 and put back (same objects) at the end; MCM values, gold, items,
     /// purchase records, the town, the language and an open window are restored in finally. The campaign is never
     /// saved, so the save and load of the history (AC5) is not covered here. Screenshots are taken through
@@ -42,7 +47,14 @@ namespace AutoTraderSpeed.Scenarios
     public sealed class TradeReportUiScenario : IScenario
     {
         private const string TownOptionId = "autotrader_town";
-        private const string ReportOptionId = "autotrader_town_report";
+        private const string ReportOptionId = "autotrader_town_report"; // the menu option of earlier versions, now gone
+        private const string ButtonCommand = "ExecuteAtOpenTradeReport";
+        private const string ButtonTextProperty = "AtReportButtonText";
+        private const string InventoryLayerName = "InventoryScreen";
+        private const string ButtonWidgetId = "AutoTraderSpeedReportButton";
+
+        // The town menu fades in over about a second of frames; wait well past it before the menu screenshot.
+        private const int MenuFadeTicks = 180;
         private const int PlayerGold = 50000;
         private const string SurplusItemId = "pottery";
         private const int SurplusCount = 30;
@@ -143,7 +155,7 @@ namespace AutoTraderSpeed.Scenarios
             int originalSell = settings.SellThreshold;
             bool originalDebug = settings.DebugMode;
             bool originalNoLoss = settings.NoLossSales;
-            bool originalShowReport = settings.ShowTradeReport;
+            bool originalShowReport = settings.OpenTradeReportAfterRun;
             int originalMinProfitGold = settings.MinResaleProfitGold;
             int originalMinProfitPercent = settings.MinResaleProfitPercent;
             bool languageChanged = false;
@@ -154,14 +166,16 @@ namespace AutoTraderSpeed.Scenarios
                 settings.SellThreshold = SellThreshold;
                 settings.DebugMode = true;
                 settings.NoLossSales = false;
-                settings.ShowTradeReport = true;
+                // The default is off: the report opens only on demand. A fresh settings object is the shipped default.
+                bool defaultOff = !new AutoTraderMcmSettings().OpenTradeReportAfterRun;
+                settings.OpenTradeReportAfterRun = false;
                 // The minimum resale profit would skip small stacks; the report window is checked with bought rows.
                 settings.MinResaleProfitGold = 0;
                 settings.MinResaleProfitPercent = 0;
                 AutoTraderMcmSettings.Apply();
-                ctx.Check("setup.show-report", AutoTraderConfig.ShowTradeReport && AutoTraderConfig.SellThresholdValue == SellThreshold
+                ctx.Check("setup.default-off", defaultOff && !AutoTraderConfig.ShowTradeReport && AutoTraderConfig.SellThresholdValue == SellThreshold
                     && !AutoTraderConfig.SimpleTradingAI,
-                    "ShowTradeReport on, fixed thresholds, sell threshold " + SellThreshold,
+                    "OpenTradeReportAfterRun off by default, fixed thresholds, sell threshold " + SellThreshold,
                     "show " + AutoTraderConfig.ShowTradeReport + ", " + (AutoTraderConfig.SimpleTradingAI ? "rumours" : "thresholds")
                     + ", sell " + AutoTraderConfig.SellThresholdValue);
 
@@ -204,51 +218,30 @@ namespace AutoTraderSpeed.Scenarios
                 GameMenuOption tradeOption = FindOption(TownOptionId, out menu);
                 ctx.Check("menu.option-present", tradeOption != null, TownOptionId + " in menu '" + CurrentMenuId() + "'",
                     tradeOption != null ? "ok" : "missing");
+                // ---- 1. the town menu holds only the trade option ----
                 GameMenuOption reportOption = FindOption(ReportOptionId, out menu);
-                ctx.Check("menu.report-option-present", reportOption != null, ReportOptionId + " in menu '" + CurrentMenuId() + "'",
-                    reportOption != null ? "ok" : "missing");
-                if (reportOption == null)
-                {
-                    yield break;
-                }
-
-                // ---- 1. empty state, opened like the player does ----
-                CampaignTimeControlMode modeBefore = Campaign.Current.TimeControlMode;
-                bool lockBefore = Campaign.Current.TimeControlModeLock;
-                ctx.Log("time control before opening: " + modeBefore + ", lock " + lockBefore);
-
-                bool ran = OpenViaMenu(ctx, ReportOptionId);
-                TradeReportVM vm = TradeReportScreen.ViewModel;
-                ctx.Check("empty.opened", ran && TradeReportScreen.IsOpen && vm != null, "report window open after the menu option",
-                    ran ? (TradeReportScreen.IsOpen ? "open, view model " + (vm != null ? "present" : "null") : "not open") : "option missing");
-                if (vm == null)
-                {
-                    yield break;
-                }
-
-                string expectedEmpty = new TextObject(ReportTexts.EmptyState).ToString();
-                ctx.Check("empty.state", vm.IsEmpty && !vm.HasRuns && vm.Rows.Count == 0 && !string.IsNullOrEmpty(vm.EmptyText)
-                    && vm.EmptyText == expectedEmpty,
-                    "empty state, 0 rows, text '" + Cut(expectedEmpty) + "'",
-                    "IsEmpty " + vm.IsEmpty + ", rows " + vm.Rows.Count + ", text '" + Cut(vm.EmptyText) + "'");
-                ctx.Check("empty.time-stopped", Campaign.Current.TimeControlMode == CampaignTimeControlMode.Stop,
-                    "time control mode Stop while open", Campaign.Current.TimeControlMode.ToString());
-
-                yield return ScenarioStep.Ticks(SettleTicks);
-                foreach (ScenarioStep step in Screenshot(ctx, "trade-report-empty"))
+                ctx.Check("menu.report-option-absent", reportOption == null, ReportOptionId + " not in menu '" + CurrentMenuId() + "'",
+                    reportOption == null ? "absent" : "present");
+                CheckOneAutoTraderOptionPerMenu(ctx);
+                // The menu fades in; a shot right after entering was cut off mid-animation (rig job 20261215-131031-a6d2).
+                yield return ScenarioStep.Ticks(MenuFadeTicks);
+                foreach (ScenarioStep step in Screenshot(ctx, "town-menu-after"))
                 {
                     yield return step;
                 }
 
-                vm.ExecuteClose();
-                yield return ScenarioStep.Ticks(2);
-                ctx.Check("empty.closed", !TradeReportScreen.IsOpen && TradeReportScreen.ViewModel == null,
-                    "layer and view model gone after the Done command", TradeReportScreen.IsOpen ? "still open" : "closed");
-                ctx.Check("empty.time-restored", Campaign.Current.TimeControlMode == modeBefore && Campaign.Current.TimeControlModeLock == lockBefore,
-                    "time mode " + modeBefore + ", lock " + lockBefore,
-                    Campaign.Current.TimeControlMode + ", lock " + Campaign.Current.TimeControlModeLock);
+                // ---- 2a. a plain trade screen (no run staged): the button beside a mount and a capacity warning, empty report ----
+                PhaseState plain = new PhaseState();
+                foreach (ScenarioStep step in PlainTradeScreenPhase(ctx, town, surplus, plain))
+                {
+                    yield return step;
+                }
+                if (!plain.Ok)
+                {
+                    yield break;
+                }
 
-                // ---- 2. Cancel (A8) ----
+                // ---- 2. Cancel (A8), the pending run shown on demand ----
                 int countBeforeCancel = trade.TradeReports.Count;
                 TradeRun cancel = new TradeRun();
                 foreach (ScenarioStep step in StartTrade(ctx, trade, "cancel", cancel))
@@ -263,6 +256,44 @@ namespace AutoTraderSpeed.Scenarios
                 yield return ScenarioStep.Ticks(ScreenTicks);
                 ctx.Check("cancel.not-open-during-trade", !TradeReportScreen.IsOpen, "no report window while the trade screen is open",
                     TradeReportScreen.IsOpen ? "open" : "not open");
+
+                // The run's chat line points to the button, not to the removed menu entry.
+                CheckChatLine(ctx, cancel);
+
+                // The run is staged in the trade screen, not in the history: the button shows it first, with the note.
+                bool firstIsPending;
+                IReadOnlyList<TradeRunReport> shown = trade.ReportsForDisplay(out firstIsPending);
+                TradeRunReport pendingReport = firstIsPending ? shown[0] : null;
+                ctx.Check("pending.in-display-list", pendingReport != null && trade.TradeReports.Count == countBeforeCancel,
+                    "the staged run first in the display list, not in the history (" + countBeforeCancel + " entries)",
+                    (pendingReport != null ? "run with " + pendingReport.Lines.Count + " lines" : "no pending run") + ", history " + trade.TradeReports.Count);
+
+                bool pendingClicked = ClickReportCommand(ctx);
+                TradeReportVM pendingVm = TradeReportScreen.ViewModel;
+                ctx.Check("pending.opened", pendingClicked && TradeReportScreen.IsOpen && pendingVm != null,
+                    "report window open after the button command while the run is pending", TradeReportScreen.IsOpen ? "open" : "not open");
+                if (pendingVm != null && pendingReport != null)
+                {
+                    yield return ScenarioStep.Ticks(SettleTicks);
+                    pendingVm.ExecuteSelectSold();
+                    List<RowCopy> pendingSold = SnapshotRows(pendingVm);
+                    List<ReportLine> soldLines = pendingReport.Lines.Where(l => l.Action == ReportAction.Sold).ToList();
+                    ctx.Check("pending.has-rows", pendingVm.HasRuns && pendingSold.Count > 0, "the sold tab lists the run's goods (rows > 0)",
+                        "HasRuns " + pendingVm.HasRuns + ", rows " + pendingSold.Count);
+                    CheckRows(ctx, "pending.listed", soldLines, pendingSold);
+                    string expectedNote = new TextObject(ReportTexts.PendingNote).ToString();
+                    ctx.Check("pending.note-shown", pendingVm.IsPendingShown && pendingVm.PendingText == expectedNote,
+                        "note '" + Cut(expectedNote) + "' shown for the first run", "shown " + pendingVm.IsPendingShown + ", text '" + Cut(pendingVm.PendingText) + "'");
+                    ctx.Check("pending.not-in-history", trade.TradeReports.Count == countBeforeCancel, "history still " + countBeforeCancel + " entries",
+                        trade.TradeReports.Count + " entries");
+                    yield return ScenarioStep.Ticks(SettleTicks);
+                    foreach (ScenarioStep step in Screenshot(ctx, "trade-report-from-button"))
+                    {
+                        yield return step;
+                    }
+                }
+                TradeReportScreen.Close();
+                yield return ScenarioStep.Ticks(2);
 
                 foreach (ScenarioStep step in ScreenFixture.CloseInventory(true))
                 {
@@ -345,20 +376,15 @@ namespace AutoTraderSpeed.Scenarios
                     yield break;
                 }
 
-                Stopwatch windowWait = Stopwatch.StartNew();
-                yield return ScenarioStep.Until(() => TradeReportScreen.IsOpen || windowWait.Elapsed.TotalSeconds >= WindowTimeoutSeconds,
-                    WindowTimeoutSeconds + 5, "report window auto-opened after Done");
-                bool autoOpened = TradeReportScreen.IsOpen;
-                ctx.Check("done.auto-opened", autoOpened, "report window open by itself after Done", autoOpened ? "open" : "not open");
+                // Default off: the run adds its entry but no window opens by itself (long enough for the three stable
+                // frames the old auto-open needed, plus the pop of the trade screen).
+                yield return ScenarioStep.Ticks(ScreenTicks);
+                ctx.Check("done.not-auto-opened", !TradeReportScreen.IsOpen, "no report window after Done (default off)",
+                    TradeReportScreen.IsOpen ? "open" : "not open");
                 int added = trade.TradeReports.Count - countBeforeDone;
                 ctx.Check("done.history-added", added == 1, "history " + countBeforeDone + " -> " + (countBeforeDone + 1),
                     countBeforeDone + " -> " + trade.TradeReports.Count);
-                if (!autoOpened && OpenViaMenu(ctx, ReportOptionId))
-                {
-                    ctx.Log("window opened through the menu option instead, to keep checking its content");
-                }
 
-                vm = TradeReportScreen.ViewModel;
                 TradeRunReport newest = trade.TradeReports.Count > 0 ? trade.TradeReports[0] : null;
                 if (newest != null)
                 {
@@ -368,6 +394,24 @@ namespace AutoTraderSpeed.Scenarios
                 {
                     ctx.Check("done.units-match-summary", false, "a report to compare", "history empty");
                 }
+
+                // The filled report is opened on demand from a plain trade screen (no run staged, so the Done run is
+                // the first entry); cancelled afterwards.
+                TradeRun view = new TradeRun();
+                foreach (ScenarioStep step in OpenPlainTradeScreen(ctx, town, "view", view))
+                {
+                    yield return step;
+                }
+                if (!view.Opened)
+                {
+                    yield break;
+                }
+
+                yield return ScenarioStep.Ticks(ScreenTicks);
+                bool viewClicked = ClickReportCommand(ctx);
+                TradeReportVM vm = TradeReportScreen.ViewModel;
+                ctx.Check("done.opened-from-button", viewClicked && TradeReportScreen.IsOpen && vm != null,
+                    "report window open after the button command", TradeReportScreen.IsOpen ? "open" : "not open");
 
                 if (vm != null && newest != null)
                 {
@@ -407,7 +451,7 @@ namespace AutoTraderSpeed.Scenarios
 
                     vm.ExecuteClose();
                     yield return ScenarioStep.Ticks(2);
-                    ctx.Check("close.auto-opened-layer-gone", !TradeReportScreen.IsOpen, "layer gone after the Done command (auto-opened window)",
+                    ctx.Check("close.button-layer-gone", !TradeReportScreen.IsOpen, "layer gone after the Done command (window opened from the button)",
                         TradeReportScreen.IsOpen ? "still open" : "closed");
                 }
                 else
@@ -415,6 +459,18 @@ namespace AutoTraderSpeed.Scenarios
                     ctx.Check("ui.view-model", false, "view model of the open window and a report", vm == null ? "no window" : "no report");
                     TradeReportScreen.Close();
                 }
+
+                foreach (ScenarioStep step in ScreenFixture.CloseInventory(true))
+                {
+                    yield return step;
+                }
+                bool viewClosed = !ScreenFixture.IsInventoryOpen;
+                ctx.Check("view.screen-closed", viewClosed, "no inventory state", viewClosed ? "closed" : "still open");
+                if (!viewClosed)
+                {
+                    yield break;
+                }
+                yield return ScenarioStep.Ticks(ScreenTicks);
 
                 // ---- 4. German ----
                 if (germanReady)
@@ -424,7 +480,7 @@ namespace AutoTraderSpeed.Scenarios
                         "ChangeLanguage(Deutsch) true, active = Deutsch", languageChanged + ", active = " + MBTextManager.ActiveTextLanguage);
                     if (languageChanged)
                     {
-                        bool deOpened = OpenViaMenu(ctx, ReportOptionId);
+                        bool deOpened = OpenOnMap(trade);
                         TradeReportVM deVm = TradeReportScreen.ViewModel;
                         ctx.Check("de.opened", deOpened && deVm != null, "report window open in German", deVm != null ? "open" : "not open");
                         if (deVm != null)
@@ -452,7 +508,7 @@ namespace AutoTraderSpeed.Scenarios
                 // ---- 5. close checks with the time mode taken right before opening ----
                 CampaignTimeControlMode modeBeforeClose = Campaign.Current.TimeControlMode;
                 bool lockBeforeClose = Campaign.Current.TimeControlModeLock;
-                bool closeOpened = OpenViaMenu(ctx, ReportOptionId);
+                bool closeOpened = OpenOnMap(trade);
                 TradeReportVM closeVm = TradeReportScreen.ViewModel;
                 ctx.Check("close.opened", closeOpened && closeVm != null && TradeReportScreen.IsOpen, "window open before the close checks",
                     TradeReportScreen.IsOpen ? "open" : "not open");
@@ -493,7 +549,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.SellThreshold = originalSell;
                 settings.DebugMode = originalDebug;
                 settings.NoLossSales = originalNoLoss;
-                settings.ShowTradeReport = originalShowReport;
+                settings.OpenTradeReportAfterRun = originalShowReport;
                 settings.MinResaleProfitGold = originalMinProfitGold;
                 settings.MinResaleProfitPercent = originalMinProfitPercent;
                 AutoTraderMcmSettings.Apply();
@@ -698,19 +754,406 @@ namespace AutoTraderSpeed.Scenarios
             return menu == null || menu.GameMenu == null ? null : menu.GameMenu.MenuOptions.FirstOrDefault(o => o.IdString == id);
         }
 
-        // The player path: the consequence of the live menu option.
-        private static bool OpenViaMenu(IScenarioContext ctx, string optionId)
+        private sealed class PhaseState
         {
-            MenuContext menu;
-            GameMenuOption option = FindOption(optionId, out menu);
-            if (option == null)
+            public bool Ok;
+        }
+
+        private const BindingFlags AnyMember = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        // The click command of the injected button: what Command.Click of the Gauntlet widget runs, ViewModel.ExecuteCommand
+        // on the inventory view model. Used where the widget itself is not the subject of the check.
+        private static bool ClickReportCommand(IScenarioContext ctx)
+        {
+            try
             {
-                ctx.Log("menu option " + optionId + " not found in '" + CurrentMenuId() + "'");
+                ViewModel inventoryVm = FindInventoryViewModel();
+                if (inventoryVm == null)
+                {
+                    ctx.Log("no inventory view model on the top screen '" + (ScreenManager.TopScreen == null ? "none" : ScreenManager.TopScreen.GetType().Name) + "'");
+                    return false;
+                }
+
+                inventoryVm.ExecuteCommand(ButtonCommand, new object[0]);
+                return true;
+            }
+            catch (Exception e)
+            {
+                ctx.Log("report button command failed: " + e.GetType().Name + ": " + e.Message);
+                return false;
+            }
+        }
+
+        private static string ReadButtonText()
+        {
+            ViewModel inventoryVm = FindInventoryViewModel();
+            return inventoryVm == null ? null : inventoryVm.GetPropertyValue(ButtonTextProperty) as string;
+        }
+
+        // The real widget: HandleClick of the ButtonWidget in the inventory layer's widget tree, the method a mouse
+        // release calls (it runs the click handlers and fires the "Click" event the prefab's Command.Click listens to).
+        // The harness has no mouse input, so this is as close to a click as a scenario gets.
+        private static bool ClickReportWidget(IScenarioContext ctx)
+        {
+            try
+            {
+                object button = FindWidgets(InventoryRoot(), ButtonWidgetId).FirstOrDefault();
+                if (button == null)
+                {
+                    ctx.Log("widget " + ButtonWidgetId + " not found, nothing to click");
+                    return false;
+                }
+
+                MethodInfo click = button.GetType().GetMethod("HandleClick", AnyMember);
+                if (click == null)
+                {
+                    ctx.Log("widget " + ButtonWidgetId + " (" + button.GetType().Name + ") has no HandleClick");
+                    return false;
+                }
+
+                click.Invoke(button, null);
+                return true;
+            }
+            catch (Exception e)
+            {
+                ctx.Log("report button widget click failed: " + e.GetType().Name + ": " + (e.InnerException ?? e).Message);
+                return false;
+            }
+        }
+
+        // Root widget of the inventory layer (GauntletInventoryScreen._gauntletLayer.UIContext.Root), by reflection.
+        private static object InventoryRoot()
+        {
+            ScreenBase screen = ScreenManager.TopScreen;
+            FieldInfo layerField = screen == null ? null : screen.GetType().GetFields(AnyMember).FirstOrDefault(f => f.FieldType.Name == "GauntletLayer");
+            object layer = layerField == null ? null : layerField.GetValue(screen);
+            if (layer == null)
+            {
+                return null;
+            }
+
+            PropertyInfo contextProperty = layer.GetType().GetProperty("UIContext", AnyMember);
+            object context = contextProperty == null ? null : contextProperty.GetValue(layer);
+            PropertyInfo rootProperty = context == null ? null : context.GetType().GetProperty("Root", AnyMember);
+            return rootProperty == null ? null : rootProperty.GetValue(context);
+        }
+
+        private static List<object> FindWidgets(object root, string id)
+        {
+            var found = new List<object>();
+            if (root == null)
+            {
+                return found;
+            }
+
+            var stack = new Stack<object>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                object widget = stack.Pop();
+                Type type = widget.GetType();
+                PropertyInfo idProperty = type.GetProperty("Id", AnyMember);
+                if (idProperty != null && (idProperty.GetValue(widget) as string) == id)
+                {
+                    found.Add(widget);
+                }
+
+                PropertyInfo childrenProperty = type.GetProperty("Children", AnyMember);
+                System.Collections.IEnumerable children = childrenProperty == null ? null : childrenProperty.GetValue(widget) as System.Collections.IEnumerable;
+                if (children != null)
+                {
+                    foreach (object child in children)
+                    {
+                        if (child != null)
+                        {
+                            stack.Push(child);
+                        }
+                    }
+                }
+            }
+
+            return found;
+        }
+
+        // Visible with its whole parent chain (Widget.IsRecursivelyVisible), else its own flag.
+        private static bool IsShown(object widget)
+        {
+            MethodInfo recursive = widget.GetType().GetMethod("IsRecursivelyVisible", AnyMember);
+            if (recursive != null)
+            {
+                return (bool)recursive.Invoke(widget, null);
+            }
+
+            PropertyInfo own = widget.GetType().GetProperty("IsVisible", AnyMember);
+            return own != null && (bool)own.GetValue(widget);
+        }
+
+        private static float Coordinate(object vector, string name)
+        {
+            Type type = vector.GetType();
+            FieldInfo field = type.GetField(name, AnyMember);
+            object value = field != null ? field.GetValue(vector) : type.GetProperty(name, AnyMember).GetValue(vector);
+            return Convert.ToSingle(value);
+        }
+
+        // Global position and size of a laid-out widget, in pixels.
+        private static bool TryRect(object widget, out float x, out float y, out float width, out float height)
+        {
+            x = y = width = height = 0f;
+            PropertyInfo position = widget.GetType().GetProperty("GlobalPosition", AnyMember);
+            PropertyInfo size = widget.GetType().GetProperty("Size", AnyMember);
+            if (position == null || size == null)
+            {
                 return false;
             }
 
-            option.RunConsequence(menu);
-            return true;
+            object p = position.GetValue(widget);
+            object s = size.GetValue(widget);
+            x = Coordinate(p, "X");
+            y = Coordinate(p, "Y");
+            width = Coordinate(s, "X");
+            height = Coordinate(s, "Y");
+            return width > 0f && height > 0f;
+        }
+
+        private static bool Overlaps(object a, object b)
+        {
+            float ax, ay, aw, ah, bx, by, bw, bh;
+            if (!TryRect(a, out ax, out ay, out aw, out ah) || !TryRect(b, out bx, out by, out bw, out bh))
+            {
+                return false;
+            }
+
+            return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+        }
+
+        private static string Describe(object widget)
+        {
+            float x, y, w, h;
+            return TryRect(widget, out x, out y, out w, out h)
+                ? "(" + (int)x + "," + (int)y + " " + (int)w + "x" + (int)h + ")"
+                : "(no size)";
+        }
+
+        // Opens a vanilla trade screen with the town without running AutoTrader, so no run is staged.
+        private static IEnumerable<ScenarioStep> OpenPlainTradeScreen(IScenarioContext ctx, Settlement town, string prefix, TradeRun run)
+        {
+            run.LogOffset = ModLogFile.Length();
+            InventoryScreenHelper.OpenScreenAsTrade(town.ItemRoster, town.Town, InventoryScreenHelper.InventoryCategoryType.None, null);
+            yield return ScenarioStep.Until(() => ScreenFixture.IsInventoryOpen || HasCrashSince(run.LogOffset), OpenTimeoutSeconds,
+                "inventory screen open or '" + CrashLogMarker + "' logged");
+            run.Opened = ScreenFixture.IsInventoryOpen;
+            ctx.Check(prefix + ".screen-opened", run.Opened, "plain trade screen open", run.Opened ? "open" : "not open");
+        }
+
+        /// <summary>
+        /// A plain trade screen (no run staged) with a hero who has a mount and a party over its capacity, so the vanilla
+        /// swap button and a capacity warning are both on screen next to the injected button. Checks the widget exists and
+        /// overlaps neither of them, takes <c>trade-screen-button</c>, clicks the real widget, checks the empty report on top,
+        /// a second open, and the way back to the trade screen. The mount and the extra weight are put back in finally.
+        /// </summary>
+        private static IEnumerable<ScenarioStep> PlainTradeScreenPhase(IScenarioContext ctx, Settlement town, ItemObject surplus, PhaseState state)
+        {
+            Equipment equipment = Hero.MainHero.BattleEquipment;
+            EquipmentElement originalMount = equipment[EquipmentIndex.Horse];
+            bool mountSeeded = false;
+            int seededWeight = 0;
+            try
+            {
+                if (originalMount.IsEmpty)
+                {
+                    ItemObject horse = MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                        .FirstOrDefault(i => i.ItemType == ItemObject.ItemTypeEnum.Horse && i.IsMountable);
+                    if (horse != null)
+                    {
+                        equipment[EquipmentIndex.Horse] = new EquipmentElement(horse);
+                        mountSeeded = true;
+                    }
+                }
+
+                MobileParty party = MobileParty.MainParty;
+                float room = party.InventoryCapacity - party.TotalWeightCarried;
+                seededWeight = (int)Math.Ceiling(Math.Max(0f, room) / Math.Max(0.01f, surplus.Weight)) + 100;
+                party.ItemRoster.AddToCounts(surplus, seededWeight);
+                ctx.Log("seeded " + seededWeight + " x " + SurplusItemId + " (capacity " + party.InventoryCapacity + ", carried " + party.TotalWeightCarried
+                    + "), mount " + (mountSeeded ? "seeded" : originalMount.IsEmpty ? "none available" : "already equipped"));
+
+                TradeRun plain = new TradeRun();
+                foreach (ScenarioStep step in OpenPlainTradeScreen(ctx, town, "plain", plain))
+                {
+                    yield return step;
+                }
+                if (!plain.Opened)
+                {
+                    yield break;
+                }
+
+                yield return ScenarioStep.Ticks(ScreenTicks);
+
+                // The widget exists in the vanilla inventory movie (the prefab patch applied) and is shown in trade mode.
+                object button = FindWidgets(InventoryRoot(), ButtonWidgetId).FirstOrDefault();
+                bool present = button != null && IsShown(button);
+                ctx.Check("button.widget-present", present, "widget " + ButtonWidgetId + " in the inventory layer's tree and visible",
+                    button == null ? "not found (prefab patch not applied?)" : (present ? "visible " + Describe(button) : "found but hidden"));
+
+                ViewModel inventoryVm = FindInventoryViewModel();
+                object isTrading = inventoryVm == null ? null : inventoryVm.GetPropertyValue("IsTrading");
+                ctx.Check("button.trade-mode", isTrading is bool && (bool)isTrading, "IsTrading true on the inventory view model",
+                    "IsTrading " + (isTrading ?? "n/a"));
+                string expectedButton = new TextObject(ReportTexts.OpenButton).ToString();
+                string buttonText = ReadButtonText();
+                ctx.Check("button.text", buttonText == expectedButton, "button text '" + expectedButton + "' from the mixin", "'" + buttonText + "'");
+
+                // Nothing the button must not cover: vanilla swap button (mount) and the capacity warning, both shown.
+                object root = InventoryRoot();
+                List<object> swaps = FindWidgets(root, "SwapPlacesButtonWidget").Where(IsShown).ToList();
+                List<object> warnings = FindWidgets(root, "EncumberedWarningBoxWidget").Where(IsShown).ToList();
+                ctx.Check("button.neighbours-visible", swaps.Count > 0 && warnings.Count > 0,
+                    "swap button and at least one capacity warning shown next to the new button",
+                    "swap " + swaps.Count + (swaps.Count > 0 ? " " + Describe(swaps[0]) : "") + ", warnings " + warnings.Count
+                    + (warnings.Count > 0 ? " " + Describe(warnings[0]) : ""));
+                List<object> overlapping = button == null ? new List<object>() : swaps.Concat(warnings).Where(w => Overlaps(button, w)).ToList();
+                ctx.Check("button.no-overlap", button != null && overlapping.Count == 0,
+                    "the button overlaps neither the swap button nor a warning",
+                    button == null ? "no button" : overlapping.Count == 0 ? "no overlap" : overlapping.Count + " overlapping widget(s)");
+
+                foreach (ScenarioStep step in Screenshot(ctx, "trade-screen-button"))
+                {
+                    yield return step;
+                }
+
+                // Click the real widget; the report opens on top of the trade screen.
+                CampaignTimeControlMode modeBefore = Campaign.Current.TimeControlMode;
+                bool lockBefore = Campaign.Current.TimeControlModeLock;
+                bool widgetClicked = ClickReportWidget(ctx);
+                bool opened = widgetClicked && TradeReportScreen.IsOpen;
+                ctx.Check("button.widget-click", opened, "HandleClick of the real widget opens the report",
+                    widgetClicked ? (TradeReportScreen.IsOpen ? "open" : "clicked, no window") : "no click possible");
+                if (!TradeReportScreen.IsOpen)
+                {
+                    ClickReportCommand(ctx); // keep checking the window itself
+                }
+
+                TradeReportVM vm = TradeReportScreen.ViewModel;
+                ctx.Check("empty.opened", TradeReportScreen.IsOpen && vm != null && ScreenFixture.IsInventoryOpen,
+                    "report window open on top of the trade screen", TradeReportScreen.IsOpen ? "open, view model " + (vm != null ? "present" : "null") : "not open");
+                if (vm == null)
+                {
+                    yield break;
+                }
+
+                // A second click on an open report changes nothing.
+                ClickReportCommand(ctx);
+                ctx.Check("button.double-open", ReferenceEquals(TradeReportScreen.ViewModel, vm) && TradeReportScreen.IsOpen,
+                    "the same view model after a second click", ReferenceEquals(TradeReportScreen.ViewModel, vm) ? "same instance" : "replaced");
+
+                string expectedEmpty = new TextObject(ReportTexts.EmptyState).ToString();
+                ctx.Check("empty.state", vm.IsEmpty && !vm.HasRuns && vm.Rows.Count == 0 && !string.IsNullOrEmpty(vm.EmptyText)
+                    && vm.EmptyText == expectedEmpty && !vm.IsPendingShown,
+                    "empty state, 0 rows, no pending note, text '" + Cut(expectedEmpty) + "'",
+                    "IsEmpty " + vm.IsEmpty + ", rows " + vm.Rows.Count + ", pending " + vm.IsPendingShown + ", text '" + Cut(vm.EmptyText) + "'");
+                ctx.Check("empty.time-stopped", Campaign.Current.TimeControlMode == CampaignTimeControlMode.Stop,
+                    "time control mode Stop while open", Campaign.Current.TimeControlMode.ToString());
+
+                yield return ScenarioStep.Ticks(SettleTicks);
+                foreach (ScenarioStep step in Screenshot(ctx, "trade-report-empty"))
+                {
+                    yield return step;
+                }
+
+                // X and Done run the same command. Esc is handled by TradeReportScreen.Tick and is not simulated here.
+                vm.ExecuteClose();
+                yield return ScenarioStep.Ticks(2);
+                ctx.Check("empty.closed", !TradeReportScreen.IsOpen && TradeReportScreen.ViewModel == null,
+                    "layer and view model gone after the Done command", TradeReportScreen.IsOpen ? "still open" : "closed");
+                ctx.Check("empty.time-restored", Campaign.Current.TimeControlMode == modeBefore && Campaign.Current.TimeControlModeLock == lockBefore,
+                    "time mode " + modeBefore + ", lock " + lockBefore,
+                    Campaign.Current.TimeControlMode + ", lock " + Campaign.Current.TimeControlModeLock);
+                ScreenLayer focused = ScreenManager.FocusedLayer;
+                ctx.Check("empty.trade-screen-active", ScreenFixture.IsInventoryOpen && focused != null && focused.Name == InventoryLayerName,
+                    "trade screen still the active state, its '" + InventoryLayerName + "' layer focused",
+                    "inventory " + ScreenFixture.IsInventoryOpen + ", focused layer " + (focused == null ? "none" : "'" + focused.Name + "'"));
+
+                foreach (ScenarioStep step in ScreenFixture.CloseInventory(true))
+                {
+                    yield return step;
+                }
+                state.Ok = !ScreenFixture.IsInventoryOpen;
+                ctx.Check("plain.screen-closed", state.Ok, "no inventory state", state.Ok ? "closed" : "still open");
+            }
+            finally
+            {
+                if (seededWeight > 0)
+                {
+                    MobileParty.MainParty.ItemRoster.AddToCounts(surplus, -seededWeight);
+                }
+                if (mountSeeded)
+                {
+                    equipment[EquipmentIndex.Horse] = originalMount;
+                }
+            }
+        }
+
+        // F-S: each menu AutoTrader adds to holds exactly one option of its own (the trade option); the report option is gone.
+        private static void CheckOneAutoTraderOptionPerMenu(IScenarioContext ctx)
+        {
+            foreach (MenuOptionAnchor anchor in MenuOptionAnchors.All)
+            {
+                GameMenu gameMenu = Campaign.Current.GameMenuManager.GetGameMenu(anchor.MenuId);
+                if (gameMenu == null || !gameMenu.IsReady)
+                {
+                    ctx.Log("menu " + anchor.MenuId + " not built (no such DLC), skipped");
+                    continue;
+                }
+
+                // The mod's option ids start with "autotrade" (autotrader_town, autotrade_port, ...).
+                List<string> own = gameMenu.MenuOptions.Select(o => o.IdString)
+                    .Where(id => id != null && id.StartsWith("autotrade", StringComparison.OrdinalIgnoreCase)).ToList();
+                ctx.Check("menu.one-option-" + anchor.MenuId, own.Count == 1 && own[0] == anchor.OptionId,
+                    "menu '" + anchor.MenuId + "' holds exactly one 'autotrade*' option, " + anchor.OptionId,
+                    own.Count + ": " + string.Join(", ", own));
+            }
+        }
+
+        // The run's summary line, as printed (PrintMessage also writes it to the mod log), ends with the pointer to the button.
+        private static void CheckChatLine(IScenarioContext ctx, TradeRun run)
+        {
+            string log = ModLogFile.ReadSince(run.LogOffset);
+            string suffix = new TextObject(ReportTexts.ChatSuffix).ToString();
+            string label = new TextObject(ReportTexts.OpenButton).ToString();
+            Match summary = SummaryLine.Matches(log).Cast<Match>().LastOrDefault();
+            string line = null;
+            if (summary != null)
+            {
+                int end = log.IndexOf('\n', summary.Index);
+                line = log.Substring(summary.Index, (end < 0 ? log.Length : end) - summary.Index).TrimEnd('\r');
+            }
+
+            bool ok = line != null && line.EndsWith(suffix, StringComparison.Ordinal) && suffix.Contains(label)
+                && line.IndexOf("menu", StringComparison.OrdinalIgnoreCase) < 0 && !line.Contains("Details: " + label + ".");
+            ctx.Check("chat.points-to-button", ok, "summary line ends with '" + suffix + "' (names '" + label + "', no menu, not the old 'Details: " + label + ".')",
+                line == null ? "no summary line in the log since the run" : "'" + Cut(line.Length > 60 ? line.Substring(line.Length - 60) : line) + "'");
+        }
+
+        // The SPInventoryVM of the open trade screen (a private field of the Gauntlet screen, found by its type name).
+        private static ViewModel FindInventoryViewModel()
+        {
+            ScreenBase screen = ScreenManager.TopScreen;
+            if (screen == null)
+            {
+                return null;
+            }
+
+            FieldInfo field = screen.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                .FirstOrDefault(x => x.FieldType.Name == "SPInventoryVM");
+            return field == null ? null : field.GetValue(screen) as ViewModel;
+        }
+
+        // Opens the window on the map screen (no trade screen involved), as the German and close checks need.
+        private static bool OpenOnMap(TradeBehavior trade)
+        {
+            TradeReportScreen.Open(trade.TradeReports);
+            return TradeReportScreen.IsOpen;
         }
 
         private static bool HasCrashSince(long logOffset)

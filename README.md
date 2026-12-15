@@ -13,6 +13,8 @@ cargo weight. It is MIT licensed like the original; the original author is credi
 
 - Mount & Blade II: Bannerlord v1.5.7 (`SubModule.xml` depends on `Native` v1.5.7).
 - Mod Configuration Menu (MCM) v5, module `Bannerlord.MBOptionScreen`. All settings live there.
+- UIExtenderEx, module `Bannerlord.UIExtenderEx` (MCM needs it as well): adds the "Trade report" button to the trade screen.
+  Without it everything else works, only the button is missing.
 - A single-player campaign (the module is single-player only).
 
 ## What this fork adds
@@ -47,6 +49,11 @@ Each item links to its spec, which has the details and the acceptance results.
   Upgrading players get this rule with a 25-gold floor. [SPEC-MIN-RESALE-PROFIT](docs/SPEC-MIN-RESALE-PROFIT.md).
 - **The herd stays**: livestock within the herd room is not sold for price while the trader buys livestock
   or the livestock policy is "Keep". [SPEC-HERD-KEEP](docs/SPEC-HERD-KEEP.md).
+- **Trade report on demand**: after "Automatically trade wares" a chat line sums up the run; the full report
+  (bought, sold, kept, with reasons) opens with the "Trade report" button of the trade screen, in any town or
+  village trade screen, so the town menu keeps one entry. While the run's own trade screen is still open, the
+  report already lists that run with a note that it is applied with Done (Cancel discards it). MCM group "Trade report" can open it after each run
+  (off by default). [SPEC-REPORT-ON-DEMAND](docs/SPEC-REPORT-ON-DEMAND.md), [SPEC-TRADE-REPORT-UI](docs/SPEC-TRADE-REPORT-UI.md).
 - **German translation** of the MCM page and the on-screen messages (the game language selects it).
   [SPEC-LOCALIZATION-DE](docs/SPEC-LOCALIZATION-DE.md).
 
@@ -56,8 +63,10 @@ This fork is not on Steam Workshop or Nexus Mods; those pages belong to the orig
 fork, build it from source:
 
 1. Install the MSBuild toolchain with the .NET Framework 4.8 targeting pack (for example Visual Studio or
-   the Visual Studio Build Tools), the game, and MCM v5 from the Steam Workshop (the build references its
-   `MCMv5.dll`, see `McmBinPath` in `AutoTrader/Directory.Build.props`).
+   the Visual Studio Build Tools), the game, and MCM v5 and UIExtenderEx from the Steam Workshop (the build
+   references `MCMv5.dll` and `Bannerlord.UIExtenderEx.dll`, see `McmBinPath` and `UixBinPath` in
+   `AutoTrader/Directory.Build.props`; both can be set in `paths.props.user`, and the build stops with a
+   message when the UIExtenderEx DLL is missing).
 2. Clone this repository and copy `AutoTrader/paths.props.user.template` to `AutoTrader/paths.props.user`.
    Set `BannerlordPath` to your Bannerlord install folder. Without that file the build tries a few default
    Steam library locations.
@@ -73,7 +82,7 @@ Further setup notes: [CONTRIBUTING.md](CONTRIBUTING.md). To get the original mod
 ## Configuration
 
 Open Mod Options (MCM) and pick "AutoTrader Speed". The options are
-grouped as Pricing, Budget & Capacity, Goods & Equipment, Supplies, Animals, Warehouse and Diagnostics, and
+grouped as Pricing, Budget & Capacity, Goods & Equipment, Supplies, Animals, Warehouse, Diagnostics and Trade report, and
 there are four built-in presets (Merchant, Warlord, Blacksmith, Minimalist). A German translation is
 included.
 

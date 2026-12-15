@@ -25,7 +25,9 @@
     <BannerlordModulesPath>$(BannerlordPath)\Modules</BannerlordModulesPath>
     <BannerlordExePath>$(BannerlordPath)\bin\Win64_Shipping_Client\Bannerlord.exe</BannerlordExePath>
     <!-- MCM (Mod Configuration Menu) workshop assemblies, derived from the Steam library. -->
-    <McmBinPath>$(BannerlordPath)\..\..\workshop\content\261550\2859238197\bin\Win64_Shipping_Client</McmBinPath>
+    <McmBinPath Condition="'$(McmBinPath)' == ''">$(BannerlordPath)\..\..\workshop\content\261550\2859238197\bin\Win64_Shipping_Client</McmBinPath>
+    <!-- UIExtenderEx workshop assembly (MCM depends on it, so it is installed whenever MCM is). -->
+    <UixBinPath Condition="'$(UixBinPath)' == ''">$(BannerlordPath)\..\..\workshop\content\261550\2859222409\bin\Win64_Shipping_Client</UixBinPath>
   </PropertyGroup>
 
   <!-- Validate paths -->
@@ -34,5 +36,7 @@
            Text="Bannerlord installation path not found. Please create 'paths.props.user' and set BannerlordPath. See paths.props.user.template for an example." />
     <Error Condition="!Exists('$(BannerlordBinPath)')" 
            Text="Bannerlord bin directory not found at: $(BannerlordBinPath). Please verify your BannerlordPath in paths.props.user" />
+    <Error Condition="!Exists('$(UixBinPath)\Bannerlord.UIExtenderEx.dll')"
+           Text="Bannerlord.UIExtenderEx.dll not found in: $(UixBinPath). Subscribe to UIExtenderEx on the Steam Workshop (MCM needs it too) or set UixBinPath in paths.props.user." />
   </Target>
 </Project>

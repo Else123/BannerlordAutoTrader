@@ -352,7 +352,9 @@ namespace AutoTrader
         [SettingPropertyBool(ReportTexts.McmShowAfterRunName, Order = 0, RequireRestart = false,
             HintText = ReportTexts.McmShowAfterRunHint)]
         [SettingPropertyGroup(ReportGroup, GroupOrder = 7)]
-        public bool ShowTradeReport { get; set; } = true;
+        // Renamed from ShowTradeReport (default was on): MCM stores a value under the property name, so saved
+        // files with the old key keep every other setting and only this one falls back to its default (off).
+        public bool OpenTradeReportAfterRun { get; set; } = false;
 
         /// <summary>
         /// Translates this page into the effective <see cref="AutoTraderConfig"/> the logic reads.
@@ -445,7 +447,7 @@ namespace AutoTrader
             AutoTraderConfig.CaravanCommissionPercentValue = s.CaravanCommission;
 
             AutoTraderConfig.DebugMode = s.DebugMode;
-            AutoTraderConfig.ShowTradeReport = s.ShowTradeReport;
+            AutoTraderConfig.ShowTradeReport = s.OpenTradeReportAfterRun;
         }
 
         // Built-in presets tuned for common playstyles. The player picks one from the preset

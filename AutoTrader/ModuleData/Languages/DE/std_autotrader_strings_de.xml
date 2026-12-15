@@ -148,7 +148,6 @@
     <string id="AutoTrader_Mcm_Preset_warlord" text="Kriegsherr (Armee zuerst)" />
     <string id="AutoTrader_Mcm_Preset_blacksmith" text="Schmied (herstellen &amp; verkaufen)" />
     <string id="AutoTrader_Mcm_Preset_minimalist" text="Minimalist (nur Beute verkaufen)" />
-    <string id="AutoTrader_Msg_Welcome" text="Danke, dass Ihr AutoTrader nutzt! Einstellungen unter Optionen -&gt; Mod Einstellungen (MCM)." />
     <string id="AutoTrader_Msg_VersionMismatch" text="Ihr nutzt AutoTrader für {MOD_VERSION} mit Bannerlord {GAME_VERSION}. Bei Problemen prüft bitte auf der Mod-Seite, ob es eine passende Version gibt." />
     <string id="AutoTrader_Msg_DebugActive" text="WARNUNG: Der AutoTrader-Debug-Modus ist aktiv. Das macht den Autohandel deutlich langsamer." />
     <string id="AutoTrader_Msg_WarehouseLoaded" text="Lager ({TOWN}): {PARTY} hat {COUNT} Waren für {GOLD} Gold gekauft und geladen, {LEFT} übrig." />
@@ -179,10 +178,12 @@
     <string id="AutoTrader_Report_HintSpeed" text="Kartentempo Eurer Gruppe vor und nach dem Durchlauf." />
     <string id="AutoTrader_Report_HintNoProfit" text="Kein Kaufbeleg (vor diesem Spielstand gekauft, gefunden oder mit Qualitätsmodifikator)." />
     <string id="AutoTrader_Report_HintNearby" text="Beste Preise in der Nähe: {LIST}" />
-    <string id="AutoTrader_Report_MenuOption" text="Handelsbericht" />
+    <string id="AutoTrader_Report_OpenButton" text="Handelsbericht" />
     <string id="AutoTrader_Mcm_ShowTradeReport_Name" text="Handelsbericht nach jedem Durchlauf zeigen" />
-    <string id="AutoTrader_Mcm_ShowTradeReport_Hint" text="Öffnet den Handelsbericht, wenn „Waren automatisch handeln“ fertig ist. Aus: nur die Chatzeile; den Bericht öffnet Ihr im Stadtmenü." />
-    <string id="AutoTrader_Report_ChatSuffix" text="Details: Handelsbericht." />
+    <string id="AutoTrader_Mcm_ShowTradeReport_Hint" text="Öffnet den Handelsbericht, wenn „Waren automatisch handeln“ fertig ist. Aus: nur die Chatzeile; den Bericht öffnet Ihr mit der Schaltfläche „Handelsbericht“ im Handelsfenster." />
+    <string id="AutoTrader_Report_ChatSuffix" text="Details: Schaltfläche „Handelsbericht“ im Handelsfenster." />
+    <string id="AutoTrader_Report_Pending" text="Wird mit „Fertig“ übernommen: Dieser Durchlauf ist nur im Handelsfenster vorgemerkt. „Abbrechen“ verwirft ihn." />
+    <string id="AutoTrader_Msg_ReportFailed" text="Der Handelsbericht konnte nicht geöffnet werden." />
     <string id="AutoTrader_Report_Done" text="Fertig" />
     <string id="AutoTrader_Report_Reason_ResaleProfit" text="Weiterverkaufsgewinn" />
     <string id="AutoTrader_Report_Reason_FoodReserveRestock" text="Nahrungsreserve" />
