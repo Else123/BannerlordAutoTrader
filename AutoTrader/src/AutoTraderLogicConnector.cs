@@ -39,6 +39,9 @@ namespace AutoTrader
         private bool _reportScanFailureLogged;
         // Warehouse deposits of the current trade screen, undone on Reset/Cancel (see TradeScreenDeposits).
         private TradeScreenDeposits _screenDeposits;
+        // The trade screen whose Reset is watched for the trade report, and whether it was reset after the run.
+        private InventoryLogic _resetWatchedLogic;
+        private bool _tradeScreenReset;
 
         bool ILogicConnector.IsCaravan { get { return _isCaravan; } set { _isCaravan = value; } }
         bool ILogicConnector.IsBuying { get { return _isBuying; } set { _isBuying = value; } }
@@ -162,6 +165,39 @@ namespace AutoTrader
             {
                 _screenDeposits.Detach();
             }
+            UnwatchReset();
+        }
+
+        public bool WasTradeScreenReset()
+        {
+            return _tradeScreenReset;
+        }
+
+        // The run stages its trades right after the screen opens and never calls Reset itself, so any AfterReset
+        // of this screen (the Reset button, or Cancel) comes after the run and reverts it.
+        private void WatchReset(InventoryLogic logic)
+        {
+            UnwatchReset();
+            _tradeScreenReset = false;
+            _resetWatchedLogic = logic;
+            _resetWatchedLogic.AfterReset += OnTradeScreenReset;
+        }
+
+        private void UnwatchReset()
+        {
+            if (_resetWatchedLogic != null)
+            {
+                _resetWatchedLogic.AfterReset -= OnTradeScreenReset;
+                _resetWatchedLogic = null;
+            }
+        }
+
+        private void OnTradeScreenReset(InventoryLogic logic, bool fromCancel)
+        {
+            if (ReferenceEquals(logic, _resetWatchedLogic))
+            {
+                _tradeScreenReset = true;
+            }
         }
 
         /// <summary>
@@ -180,6 +216,7 @@ namespace AutoTrader
             // One state per screen: every screen has its own InventoryLogic.
             _screenDeposits = new TradeScreenDeposits(_inventoryLogic);
             _screenDeposits.Attach();
+            WatchReset(_inventoryLogic);
 
             if (_inventoryLogic.TotalAmountChange == null)
             {

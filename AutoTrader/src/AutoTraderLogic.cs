@@ -142,8 +142,9 @@ namespace AutoTrader
             bool aborted = false;
             // Warehouse moves bypass InventoryLogic, so the history does not show them (W2). Reset/Cancel takes them
             // back out of the stash, so the units still stored are read when the screen closes, not when the run ends.
+            // A Reset after the run reverts it even if the player then trades by hand and presses Done.
             Action<bool> tradeClosed = inventoryBooked => onTradeClosed?.Invoke(
-                PendingTradeReport.WasBooked(inventoryBooked, _logicConnector.GetDepositedUnits()));
+                PendingTradeReport.WasBooked(inventoryBooked, _logicConnector.GetDepositedUnits(), _logicConnector.WasTradeScreenReset()));
 
             // Set trading state
             IsTradingActive = true;

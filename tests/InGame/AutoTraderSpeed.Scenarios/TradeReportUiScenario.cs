@@ -9,10 +9,12 @@ using System.Xml;
 using AutoTrader;
 using AutoTrader.Report;
 using AutoTrader.UI;
+using Helpers;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Encounters;
 using TaleWorlds.CampaignSystem.GameMenus;
 using TaleWorlds.CampaignSystem.GameState;
+using TaleWorlds.CampaignSystem.Inventory;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
@@ -163,6 +165,19 @@ namespace AutoTraderSpeed.Scenarios
                 ctx.Check("setup.purchase-record", records != null, "purchase record of " + SurplusItemId + " seeded",
                     records != null ? "seeded, average " + SeededAveragePrice : recordProblem);
 
+                // Earlier scenarios of the same suite run trades with Done; their report auto-opens on the map and
+                // nobody closes it (rig job 20261215-095345-4e52). Start from a closed window and no pending request,
+                // else Open() keeps the old view model and the time lock is restored to the earlier window's state.
+                bool leftOpen = TradeReportScreen.IsOpen;
+                TradeReportScreen.CancelRequest();
+                if (leftOpen)
+                {
+                    TradeReportScreen.Close();
+                    ctx.Log("closed a report window left open by an earlier scenario");
+                }
+                ctx.Check("setup.no-window", !TradeReportScreen.IsOpen && TradeReportScreen.ViewModel == null,
+                    "no report window and no pending request before the test", (leftOpen ? "was open, " : "") + (TradeReportScreen.IsOpen ? "still open" : "closed"));
+
                 history.Clear();
                 ctx.Check("setup.history-empty", trade.TradeReports.Count == 0, "history emptied for the empty state",
                     trade.TradeReports.Count + " entries");
@@ -254,6 +269,43 @@ namespace AutoTraderSpeed.Scenarios
                     "history unchanged (" + countBeforeCancel + ") and log line \"Trade report discarded\"",
                     trade.TradeReports.Count + " entries, log line " + (discardLogged ? "found" : "missing"));
                 ctx.Check("cancel.no-window", !TradeReportScreen.IsOpen, "no report window after Cancel",
+                    TradeReportScreen.IsOpen ? "open" : "not open");
+
+                // ---- 2b. Reset after the run, one unit bought by hand, then Done: the run was reverted ----
+                int countBeforeReset = trade.TradeReports.Count;
+                TradeRun reset = new TradeRun();
+                foreach (ScenarioStep step in StartTrade(ctx, trade, "reset", reset))
+                {
+                    yield return step;
+                }
+                if (!reset.Opened)
+                {
+                    yield break;
+                }
+
+                yield return ScenarioStep.Ticks(ScreenTicks);
+                string manualBuy = ResetThenBuyOneByHand();
+                ctx.Check("reset.manual-buy", manualBuy == null, "Reset, then one unit bought by hand (history not empty)",
+                    manualBuy ?? "bought");
+                yield return ScenarioStep.Ticks(2);
+
+                foreach (ScenarioStep step in ScreenFixture.CloseInventory(false))
+                {
+                    yield return step;
+                }
+                bool resetClosed = !ScreenFixture.IsInventoryOpen;
+                ctx.Check("reset.screen-closed", resetClosed, "no inventory state after Done", resetClosed ? "closed" : "still open");
+                if (!resetClosed)
+                {
+                    yield break;
+                }
+
+                yield return ScenarioStep.Ticks(ScreenTicks);
+                bool resetDiscardLogged = ModLogFile.ReadSince(reset.LogOffset).IndexOf("Trade report discarded", StringComparison.Ordinal) >= 0;
+                ctx.Check("reset.discarded", trade.TradeReports.Count == countBeforeReset && resetDiscardLogged,
+                    "history unchanged (" + countBeforeReset + ") and log line \"Trade report discarded\"",
+                    trade.TradeReports.Count + " entries, log line " + (resetDiscardLogged ? "found" : "missing"));
+                ctx.Check("reset.no-window", !TradeReportScreen.IsOpen, "no report window after Reset and Done",
                     TradeReportScreen.IsOpen ? "open" : "not open");
 
                 // ---- 3. Done: auto-open, figures against reality, view model ----
@@ -654,6 +706,44 @@ namespace AutoTraderSpeed.Scenarios
         private static string Cut(string text)
         {
             return text != null && text.Length > 60 ? text.Substring(0, 60) + "..." : text;
+        }
+
+        /// <summary>
+        /// Presses Reset on the open trade screen like the player does, then buys one unit of the cheapest trade good of the
+        /// town side by hand, so the transaction history is not empty at Done. Returns null on success, else the problem.
+        /// </summary>
+        private static string ResetThenBuyOneByHand()
+        {
+            try
+            {
+                InventoryLogic logic = InventoryScreenHelper.GetActiveInventoryState()?.InventoryLogic;
+                if (logic == null)
+                {
+                    return "no inventory logic";
+                }
+                logic.Reset(false);
+                if (logic.GetBoughtItems().Count > 0 || logic.GetSoldItems().Count > 0)
+                {
+                    return "transaction history not empty after Reset";
+                }
+                ItemRosterElement cheapest = logic.GetElementsInRoster(InventoryLogic.InventorySide.OtherInventory)
+                    .Where(e => e.Amount > 0 && e.EquipmentElement.Item != null && e.EquipmentElement.Item.IsTradeGood
+                        && e.EquipmentElement.Item.Value > 0)
+                    .OrderBy(e => e.EquipmentElement.Item.Value)
+                    .FirstOrDefault();
+                if (cheapest.Amount <= 0)
+                {
+                    return "nothing to buy on the town side";
+                }
+                logic.AddTransferCommand(TransferCommand.Transfer(1, InventoryLogic.InventorySide.OtherInventory,
+                    InventoryLogic.InventorySide.PlayerInventory, cheapest, EquipmentIndex.None, EquipmentIndex.None,
+                    CharacterObject.PlayerCharacter));
+                return logic.GetBoughtItems().Count > 0 ? null : "the manual buy of " + cheapest.EquipmentElement.Item.StringId + " was not booked";
+            }
+            catch (Exception e)
+            {
+                return e.GetType().Name + ": " + e.Message;
+            }
         }
 
         /// <summary>

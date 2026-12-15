@@ -76,9 +76,9 @@ namespace SpeedTradingTests
         {
             var ledger = new DepositLedger<string>();
             ledger.Record("pottery", 20);
-            Assert.True(PendingTradeReport.WasBooked(false, ledger.Units));
+            Assert.True(PendingTradeReport.WasBooked(false, ledger.Units, false));
             ledger.TakeAll();
-            Assert.False(PendingTradeReport.WasBooked(false, ledger.Units));
+            Assert.False(PendingTradeReport.WasBooked(false, ledger.Units, false));
         }
     }
 }

@@ -74,6 +74,8 @@ namespace AutoTrader
         int GetStashItemCount();
         /// <summary>Units this screen's run stored in the warehouse that a Reset/Cancel has not taken back.</summary>
         int GetDepositedUnits();
+        /// <summary>True when the current trade screen was reset (Reset button or Cancel) after the run staged its trades.</summary>
+        bool WasTradeScreenReset();
         int GetHardwoodCount();
         int GetHardwoodUnitValue();
         int GetRefinableMaterialCount();

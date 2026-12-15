@@ -57,7 +57,7 @@ namespace AutoTrader.Report
             _pending = null;
             if (!booked)
             {
-                _log("Trade report discarded: the trade screen was cancelled");
+                _log("Trade report discarded: the trade screen was cancelled or reset");
                 return false;
             }
             // History.Add ignores a report without lines; only a really added report counts.
@@ -66,11 +66,15 @@ namespace AutoTrader.Report
 
         /// <summary>
         /// Done or Cancel as the report sees it: the inventory logic saw bookings, or the run stored units in the
-        /// warehouse (those moves bypass InventoryLogic and are not reverted by Cancel).
+        /// warehouse (those moves bypass InventoryLogic, so a Done with only warehouse moves has an empty history).
+        /// A Reset of the trade screen after the run (the Reset button, or Cancel, which resets first) reverts its
+        /// trades: vanilla clears the history and the debt. The report is then never booked, even if the player
+        /// traded by hand afterwards and pressed Done, and even if some stored units could not be taken back out
+        /// of the stash (a slaughter or donation re-snapshots the roster): its gold and sales figures no longer hold.
         /// </summary>
-        public static bool WasBooked(bool inventoryBooked, int storedUnits)
+        public static bool WasBooked(bool inventoryBooked, int storedUnits, bool resetAfterRun)
         {
-            return inventoryBooked || storedUnits > 0;
+            return !resetAfterRun && (inventoryBooked || storedUnits > 0);
         }
     }
 }

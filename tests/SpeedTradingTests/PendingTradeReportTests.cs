@@ -82,7 +82,32 @@ namespace SpeedTradingTests
         [InlineData(false, 3, true)]
         public void WasBooked_CountsStoredUnits(bool inventoryBooked, int stored, bool expected)
         {
-            Assert.Equal(expected, PendingTradeReport.WasBooked(inventoryBooked, stored));
+            Assert.Equal(expected, PendingTradeReport.WasBooked(inventoryBooked, stored, false));
+        }
+
+        // Reset after the run reverts its trades (vanilla clears the history and the debt); trades made by hand
+        // afterwards and units kept in the stash must not keep the auto run's report.
+        [Theory]
+        [InlineData(true, 0)]
+        [InlineData(false, 3)]
+        [InlineData(true, 3)]
+        [InlineData(false, 0)]
+        public void WasBooked_ResetAfterRun_IsNeverBooked(bool inventoryBooked, int stored)
+        {
+            Assert.False(PendingTradeReport.WasBooked(inventoryBooked, stored, true));
+        }
+
+        [Fact]
+        public void Finish_WithBookedHistoryButResetAfterRun_DiscardsTheReport()
+        {
+            var history = new TradeReportHistory();
+            var pending = new PendingTradeReport(history);
+            int token = pending.Begin();
+            pending.Hold(token, RunWithOneLine("A"));
+
+            // Manual trades after Reset make the inventory history non-empty: inventoryBooked is true.
+            Assert.False(pending.Finish(token, PendingTradeReport.WasBooked(true, 0, true)));
+            Assert.Empty(history.Reports);
         }
 
         [Fact]
