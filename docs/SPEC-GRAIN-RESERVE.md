@@ -71,10 +71,9 @@ expensive trade foods must not be used up as food. Before this slice (verified i
 - Chat, at most one line per run, only when the reserve was bought or a stopgap happened (stopgap wins if both):
   `Grain reserve: bought 15 grain (6 days now).` / `No grain on sale here: bought 8 Fish as a stopgap (grain reserve 2 of 5 days).`
   (the "of N" is `KeepGrainDays`). DE texts in `std_autotrader_strings_de.xml`.
-- Log, with "Debug logging" on, one line per run (`FoodRunLog.DescribeRun`):
-  `food: bought Grain 15@6, Fish 2@11; sold Beer 4@52; kept Grain 30, Cheese 3; grain 6/5 days, total 9 days`
-  (`@` = average unit price; `kept` = all food stacks held at the end; `grain a/b` = grainDays / R). Food sold by the release
-  pass is not in the `sold` group (it has its own `cash floor:` lines).
+- Log: no food line of its own. Every food unit is in the `[buy]`/`[sell]` lines with its reason (`GrainReserve`, `FoodStopgap`,
+  `FoodReserveRestock`, `FoodReserve` in `[held]`), and `[run] start`/`[run] end` carry `grain=<grainDays>/<R>d food=<foodDays>d`
+  before and after the run (see Proof log).
 
 ## Edge cases
 - `u = 0` (no daily use): `grainDays` is "never short", no grain buying, the report row stays a dash.
@@ -99,8 +98,10 @@ expensive trade foods must not be used up as food. Before this slice (verified i
 - Tests changed deliberately: `CashFloorTests` (new signatures; `FoodKeepDays_...` rewritten; the rig variant B expectation that
   food-first buys up to 14 days became "Short band: T = 5"), `BuyGateTests` (food tests replaced by grain/stopgap tests),
   `SellGateTests` (food tests replaced), `TradeReportTests` (constructor arguments). New: `GrainReserveTests`.
-- Detailed logging finding: `PrintDebugMessage` writes only when `AutoTraderConfig.DebugMode` (MCM "Debug logging", default off);
-  `PrintMessage` (chat and summary lines) always also writes to the log. The old log header claimed detailed logging was on by
+- Detailed logging finding: `PrintDebugMessage` writes only when `AutoTraderConfig.DebugMode` (MCM "Debug logging", default off).
+  `PrintMessage` shows a chat line and writes it to the log, except chat lines the proof lines already say (`coveredByProofLog`:
+  the run summary, the grain reserve and stopgap lines, "Sold ... to cover wages"): those are written only when the Proof log
+  is off or Debug logging is on (the full trace), see Proof log. The old log header claimed detailed logging was on by
   default in a test build; it now says it is a setting, and the real state is logged once the settings are applied.
 
 ## Proof log
@@ -108,21 +109,21 @@ expensive trade foods must not be used up as food. Before this slice (verified i
 The reviewer's contract: after a play session `AutoTrader.log` must show per feature whether it was proven, not seen or wrong.
 Written through `AutoTraderHelpers.Proof` / `ProofLine` when the MCM switch "Proof log" is on (`AutoTraderConfig.ProofLog`, default on until
 the public release), independent of "Debug logging" (the verbose trace, off by default, unchanged). Formats live in `Diagnostics/ProofLines.cs`
-(unit-tested in `ProofLogTests`). Nothing is logged per filter check, per skipped item or per unit; no user name (paths in exception text keep `<user>` in place of the name; a user name in any text is replaced by `<user>`). The file is moved to `AutoTrader.previous.log` at 20 MB and continues with the session header again (`[session]`/`[settings]` only when the Proof log is on). The current log is deleted only after the previous-log save succeeded; one failed rotation switches rotation off for the session with one `[error]` line. Writes and the rotation state sit behind one lock.
+(unit-tested in `ProofLogTests`). Nothing is logged twice: a chat line that a proof line already says (run summary, grain reserve, stopgap, sold to cover wages) reaches the log only with the Proof log off or Debug logging on; the food tally is not a line of its own (`[buy]`/`[sell]` carry the units, `[run]` the grain and food days). Nothing is logged per filter check, per skipped item or per unit; no user name (paths in exception text keep `<user>` in place of the name; a user name in any text is replaced by `<user>`). The file is moved to `AutoTrader.previous.log` at 20 MB and continues with the session header again (`[session]`/`[settings]` only when the Proof log is on). The current log is deleted only after the previous-log save succeeded; one failed rotation switches rotation off for the session with one `[error]` line. Writes and the rotation state sit behind one lock.
 
 | Tag | When | Format |
 |---|---|---|
-| `[session]` | once per campaign load, after the settings are applied | `[session] AutoTrader <ModVersion>+<git short hash>[-dirty\|unknown] game=<game version> proofLog=<bool> debugLog=<bool>` |
-| `[settings]` | right after `[session]`; every public setting of the MCM page by reflection (dropdowns as selected index), split at ~220 characters | `[settings] Name=value Name=value ...` |
+| `[session]` | once per campaign load, after the settings are applied | `[session] AutoTrader <ModVersion>+<git short hash>[-dirty\|unknown] game=<game version> Proof log=<on\|off> Debug logging=<on\|off>` (the MCM names) |
+| `[settings]` | right after `[session]`; every public setting of the MCM page by reflection (dropdowns as selected index; not the two log switches, they are in `[session]`), split at ~220 characters | `[settings] Name=value Name=value ...` |
 | `[run]` start | per run, after the cash floor is computed | `[run] start town=<name> gold=<g> band=<Short\|...> C=<c> grain=<x>/<R>d food=<n>d` (`-` = party eats nothing) |
 | `[buy]`, `[sell]` | per transaction, consecutive units of one item, direction and reason merged | `[buy] <item> x<qty> @<average unit price> reason=<ReportReason> (gold <before>-><after>)` |
 | `[floor]` | cash floor decisions (SPEC-CASH-FLOOR.md) | `[floor] release start gold=<g> C=<c> target=<2C>`, `[floor] release stop gold=<g> C=<c> sold=<units>`, `[floor] food-only gold=<g> F=<f> (nothing more to release)`; the forced sales themselves are `[sell] ... reason=SoldToCoverWages` between start and stop |
 | `[store]` | the warehouse took units because the merchant was out of gold | `[store] units=<n> (merchant out of gold)` |
-| `[food]` | per run, once | `[food] bought <item n@price, ...>; sold <...>; kept <...>; grain <x>/<t> days, total <n> days` (empty groups read `none`) |
+| `[food]` | only when the party's daily food use could not be read (W6) | `[food] daily food use unknown - grain reserve skipped this run` |
 | `[held]` | per run, only when something was kept; at most 10 stacks, then `; and N more` | `[held] <item> x<units kept> why=<ReportReason>; ...` (units = the stack amount when the rule applied; the report line itself shows a dash) |
-| `[run]` end | per run, also after a failed run | `[run] end sold=<units> bought=<units> net=<+/-gold> gold <before>-><after>[ aborted]` |
+| `[run]` end | per run, also after a failed run | `[run] end sold=<units> bought=<units> net=<+/-gold> gold <before>-><after> grain=<x>/<R>d food=<n>d[ aborted]` (grain and food days after the run, `-` = the party eats nothing; the same figures as `[run] start` have before) |
 | `[ui]` | trade report window and clicks | `[ui] click open-report button`, `[ui] report opened runs=<n> pending=<bool>`, `[ui] click tab <bought\|sold\|kept> -> run <i>/<n> rows=<r>`, `[ui] click newer run -> run <i>/<n>` (also `older`), `[ui] click close/done`, `[ui] report closed`, `[ui] report open failed: <reason>`, `[ui] report auto-open requested`, `[ui] click menu option autotrade (<menu id>)`, `[ui] click caravan dialog autotrade` |
-| `[day]` | once per in-game day, only when a run happened since the last `[day]` | `[day] gold=<g> band=<b> C=<c> grain=<x>/<t>d food=<n>d runs=<r> net=<+/-gold> forcedSales=<units> stopgaps=<units>` (grain figures of the latest run) |
+| `[day]` | once per in-game day, only when a run happened since the last `[day]` | `[day] gold=<g> band=<b> C=<c> food=<n>d runs=<r> net=<+/-gold> forcedSales=<units> stopgaps=<units>` (state at the day's end, totals of the day's runs) |
 | `[error]` | every swallowed exception, always (also with both switches off); the history parser and the report guard use the text form | `[error] <Class.Method>: <ExceptionType>: <message, one line, max 300 characters>` |
 
 Version stamp: `AutoTrader.csproj` target `StampVersion` writes `obj\<platform>\<config>\VersionStamp.g.cs` before compiling with
@@ -150,7 +151,7 @@ Version stamp: `AutoTrader.csproj` target `StampVersion` writes `obj\<platform>\
 - **Player clarification** (binding): grain is the party's food reserve, a floor that is never undercut; grain above it is an
   ordinary trade good (bought for resale and sold by the normal price logic under the same switches as other trade food).
   `R = KeepGrainDays` in every band; `KeepFoodDays` is the total food top-up as on main (Comfortable, Resupply on, cheapest food,
-  grain first, `FoodReserveRestock`); the `[run] start`, `[food]` line and report row show `R`. The single grain target `T` and
+  grain first, `FoodReserveRestock`); the `[run] start`/`[run] end` and the report row show `R`. The single grain target `T` and
   `CashFloor.FoodKeepDays` are gone. Other food may leave only per K1. Slice 2 (swap-back guard) is cancelled.
 - **Rig finding A** `[held]` printed `x0` for every kept stack (kept report lines have no quantity): the units now travel in
   `ReportLine.KeptUnits` (not shown, not stored in the history); test `Held_PrintsTheUnitsKept_...`.
@@ -168,7 +169,7 @@ Version stamp: `AutoTrader.csproj` target `StampVersion` writes `obj\<platform>\
   10) and `SellingGrainUnitByUnit_NeverEndsBelowTheReserveUnits`.
 - **Re-review W-1** A failed daily food use read (exception) sets `_foodUseUnknown`: all food stays on the sell side
   (`SellSettings.FoodUseUnknown`), in the release (`ReserveAllowsRelease`) and in the deposit for the run (fail-closed). A real `u = 0`
-  is unchanged (nothing eaten, free). The one `[food]` proof line stays. Test: `UnreadableDailyFoodUse_KeepsAllFood_FailClosed`.
+  is unchanged (nothing eaten, free). The one `[food]` proof line (unknown use) stays. Test: `UnreadableDailyFoodUse_KeepsAllFood_FailClosed`.
 - **Re-review W-2** With Resupply off the sell side behaves as on main (all food kept while `foodDays <= KeepFoodDays`,
   `SellSettings.FoodDaysRemaining/KeepFoodDays`, read only with the restock off) plus the grain floor; Resupply on uses rule 6 only.
   Tests: `RestockOff_*` in `SellGateTests`.

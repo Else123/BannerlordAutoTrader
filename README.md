@@ -67,7 +67,7 @@ Each item links to its spec, which has the details and the acceptance results.
   [SPEC-CASH-FLOOR](docs/SPEC-CASH-FLOOR.md).
 - **Grain is the food basis**: the party always keeps a grain reserve of a few days ("Grain reserve (days)", Supplies,
   default 5). "Restock food automatically" buys grain, the cheapest food, up to that reserve in every gold band, and while your
-  gold is comfortable tops all food up to "Keep food for (days)" (cheapest first, grain first). The reserve is a floor
+  gold is comfortable tops all food up to "Food days (top-up)" (cheapest first, grain first). The reserve is a floor
   that is never undercut; grain above it is an ordinary trade good. Other food is ordinary resale, but never sold if
   that would leave the party with less than the reserve days of food. A town without grain gets one exception: a small stopgap of other
   food, cheapest first, and only up to the shortfall. The cash floor holds back the gold for the missing grain days,

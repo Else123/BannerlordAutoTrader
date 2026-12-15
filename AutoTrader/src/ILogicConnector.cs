@@ -82,8 +82,6 @@ namespace AutoTrader
         int GetGrainCount();
         /// <summary>What buying one grain costs the player here; 0 when the merchant has none on sale. Valid once the trade screen is open.</summary>
         int GetGrainPrice();
-        /// <summary>The food stacks the main party holds as (name, units), summed per item; for the run log.</summary>
-        IReadOnlyList<KeyValuePair<string, int>> GetHeldFood();
         bool IsInOwnedTown();
         /// <summary>
         /// Stores the party's stack with this key in the town's stash; itemName is its display name. For a food stack only

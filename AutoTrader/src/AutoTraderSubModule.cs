@@ -49,7 +49,7 @@ namespace AutoTrader
 
 			if (AutoTraderConfig.DebugMode)
 			{
-				AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_DebugActive}WARNING: AutoTrader debug mode is active. This will make autotrading drastically slower.").ToString());
+				AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_DebugActive}WARNING: AutoTrader Debug logging is on. This will make autotrading drastically slower.").ToString());
 			}
 		}
 

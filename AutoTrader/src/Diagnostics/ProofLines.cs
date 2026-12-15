@@ -45,6 +45,13 @@ namespace AutoTrader.Diagnostics
             return days == int.MaxValue ? "-" : days.ToString(CultureInfo.InvariantCulture);
         }
 
+        /// <summary>"[session] AutoTrader 1.5.7+abc1234 game=v1.5.7.125802 Proof log=on Debug logging=off" (the MCM names of the two switches).</summary>
+        public static string Session(string modVersion, string gameVersion, bool proofLog, bool debugLogging)
+        {
+            return Tagged("session", "AutoTrader " + modVersion + " game=" + gameVersion
+                + " Proof log=" + (proofLog ? "on" : "off") + " Debug logging=" + (debugLogging ? "on" : "off"));
+        }
+
         /// <summary>"[run] start town=Epicrotea gold=4200 band=Comfortable C=900 grain=6/5d food=9d"</summary>
         public static string RunStart(string town, long gold, string band, int cashFloor, int grainDays, int grainTarget, int foodDays)
         {
@@ -52,11 +59,16 @@ namespace AutoTrader.Diagnostics
                 + " grain=" + Days(grainDays) + "/" + Days(grainTarget) + "d food=" + Days(foodDays) + "d");
         }
 
-        /// <summary>"[run] end sold=12 bought=30 net=+180 gold 4200->4380", " aborted" appended for a failed run.</summary>
-        public static string RunEnd(int unitsSold, int unitsBought, long net, long goldBefore, long goldAfter, bool aborted)
+        /// <summary>
+        /// "[run] end sold=12 bought=30 net=+180 gold 4200->4380 grain=6/5d food=9d", " aborted" appended for a failed run.
+        /// The food figures are the state after the run (the start line has the state before).
+        /// </summary>
+        public static string RunEnd(int unitsSold, int unitsBought, long net, long goldBefore, long goldAfter, int grainDays, int grainReserve,
+            int foodDays, bool aborted)
         {
             return Tagged("run", "end sold=" + unitsSold + " bought=" + unitsBought + " net=" + (net >= 0 ? "+" : "") + net
-                + " gold " + goldBefore + "->" + goldAfter + (aborted ? " aborted" : ""));
+                + " gold " + goldBefore + "->" + goldAfter + " grain=" + Days(grainDays) + "/" + Days(grainReserve) + "d food=" + Days(foodDays) + "d"
+                + (aborted ? " aborted" : ""));
         }
 
         /// <summary>
@@ -91,12 +103,12 @@ namespace AutoTrader.Diagnostics
             return Tagged("held", text);
         }
 
-        /// <summary>"[day] gold=4380 band=Comfortable C=900 grain=6/5d food=9d runs=2 net=+180 forcedSales=0 stopgaps=0"</summary>
-        public static string Day(long gold, string band, int cashFloor, int grainDays, int grainTarget, int foodDays,
+        /// <summary>"[day] gold=4380 band=Comfortable C=900 food=9d runs=2 net=+180 forcedSales=0 stopgaps=0" (state at the day's end, totals of its runs)</summary>
+        public static string Day(long gold, string band, int cashFloor, int foodDays,
             int runs, long net, int forcedSales, int stopgaps)
         {
-            return Tagged("day", "gold=" + gold + " band=" + band + " C=" + cashFloor + " grain=" + Days(grainDays) + "/" + Days(grainTarget)
-                + "d food=" + Days(foodDays) + "d runs=" + runs + " net=" + (net >= 0 ? "+" : "") + net
+            return Tagged("day", "gold=" + gold + " band=" + band + " C=" + cashFloor
+                + " food=" + Days(foodDays) + "d runs=" + runs + " net=" + (net >= 0 ? "+" : "") + net
                 + " forcedSales=" + forcedSales + " stopgaps=" + stopgaps);
         }
 

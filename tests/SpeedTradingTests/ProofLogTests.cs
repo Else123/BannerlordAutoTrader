@@ -82,15 +82,25 @@ namespace SpeedTradingTests
             Assert.Equal("[run] start town=Epicrotea gold=4200 band=Comfortable C=900 grain=6/5d food=9d",
                 ProofLines.RunStart("Epicrotea", 4200, "Comfortable", 900, 6, 5, 9));
             Assert.Equal("[run] start town=A gold=1 band=Short C=0 grain=-/5d food=-d", ProofLines.RunStart("A", 1, "Short", 0, int.MaxValue, 5, int.MaxValue));
-            Assert.Equal("[run] end sold=12 bought=30 net=+180 gold 4200->4380", ProofLines.RunEnd(12, 30, 180, 4200, 4380, false));
-            Assert.Equal("[run] end sold=0 bought=1 net=-5 gold 10->5 aborted", ProofLines.RunEnd(0, 1, -5, 10, 5, true));
+            Assert.Equal("[run] end sold=12 bought=30 net=+180 gold 4200->4380 grain=6/5d food=9d", ProofLines.RunEnd(12, 30, 180, 4200, 4380, 6, 5, 9, false));
+            Assert.Equal("[run] end sold=0 bought=1 net=-5 gold 10->5 grain=-/5d food=-d aborted",
+                ProofLines.RunEnd(0, 1, -5, 10, 5, int.MaxValue, 5, int.MaxValue, true));
+        }
+
+        [Fact]
+        public void SessionLine_NamesTheTwoSwitchesAsInMcm()
+        {
+            Assert.Equal("[session] AutoTrader 1.5.7+abc1234 game=v1.5.7 Proof log=on Debug logging=off",
+                ProofLines.Session("1.5.7+abc1234", "v1.5.7", true, false));
+            Assert.Equal("[session] AutoTrader 1.5.7+abc1234 game=v1.5.7 Proof log=off Debug logging=on",
+                ProofLines.Session("1.5.7+abc1234", "v1.5.7", false, true));
         }
 
         [Fact]
         public void DayLine_ReadsAsDocumented()
         {
-            Assert.Equal("[day] gold=4380 band=Comfortable C=900 grain=6/5d food=9d runs=2 net=+180 forcedSales=0 stopgaps=1",
-                ProofLines.Day(4380, "Comfortable", 900, 6, 5, 9, 2, 180, 0, 1));
+            Assert.Equal("[day] gold=4380 band=Comfortable C=900 food=9d runs=2 net=+180 forcedSales=0 stopgaps=1",
+                ProofLines.Day(4380, "Comfortable", 900, 9, 2, 180, 0, 1));
         }
 
         [Fact]

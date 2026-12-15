@@ -452,43 +452,33 @@ namespace SpeedTradingTests
             Assert.Equal(ReportReason.None, TradeReportSerializer.Read(foreign).Single().Lines.Single().Reason);
         }
 
-        // --- the food log line ----------------------------------------------------------
+        // --- the grain reserve chat line ------------------------------------------------
 
         [Fact]
-        public void FoodRunLog_DescribesTheRunInOneCompactLine()
+        public void FoodRunLog_CountsTheReserveAndNamesTheStopgap()
         {
             var log = new FoodRunLog();
             for (int i = 0; i < 15; i++)
             {
-                log.AddBought("Grain", 6, true, false);
+                log.AddBought("Grain", true, false);
             }
-            log.AddBought("Fish", 10, false, true);
-            log.AddBought("Fish", 12, false, true);
-            for (int i = 0; i < 4; i++)
-            {
-                log.AddSold("Beer", 52);
-            }
+            log.AddBought("Fish", false, true);
+            log.AddBought("Fish", false, true);
+            log.AddBought("Cheese", false, true);
 
-            string line = log.DescribeRun(new[]
-            {
-                new KeyValuePair<string, int>("Grain", 30), new KeyValuePair<string, int>("Cheese", 3),
-                new KeyValuePair<string, int>("Gone", 0)
-            }, 6, 5, 9);
-
-            Assert.Equal("bought Grain 15@6, Fish 2@11; sold Beer 4@52; kept Grain 30, Cheese 3; grain 6/5 days, total 9 days", line);
             Assert.Equal(15, log.GrainReserveUnits);
-            Assert.Equal("2 Fish", log.DescribeStopgap());
+            Assert.Equal(3, log.StopgapUnits);
+            Assert.Equal("2 Fish, 1 Cheese", log.DescribeStopgap());
             Assert.True(log.HasChatNews);
         }
 
         [Fact]
-        public void FoodRunLog_QuietRun_HasNoChatNews_AndReadsNone()
+        public void FoodRunLog_QuietRun_HasNoChatNews()
         {
             var log = new FoodRunLog();
-            log.AddBought("Wool", 5, false, false);   // not food in practice, but resale food is not reserve news
+            log.AddBought("Wool", false, false);   // not food in practice, but resale food is not reserve news
             Assert.False(log.HasChatNews);
-            Assert.Equal("bought Wool 1@5; sold none; kept none; grain 0/5 days, total 0 days",
-                log.DescribeRun(new KeyValuePair<string, int>[0], 0, 5, 0));
+            Assert.Equal(string.Empty, log.DescribeStopgap());
         }
     }
 }

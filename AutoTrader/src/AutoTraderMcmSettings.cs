@@ -100,17 +100,17 @@ namespace AutoTrader
         public int SearchRadius { get; set; } = 300;
 
         [SettingPropertyBool("{=AutoTrader_Mcm_NoLossSales_Name}Never sell below purchase price", Order = 5, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_NoLossSales_Hint}Hold a good that was bought for more than it fetches here while a town within the search radius pays at least the purchase price after transport costs. Goods with no such town are sold as usual. 'Sell held goods when cash is short' may override this when cash is short.")]
+            HintText = "{=AutoTrader_Mcm_NoLossSales_Hint}Holds back a good that would fetch less than you paid while a town within the search radius pays at least your price after transport costs. Other goods sell as usual. 'Sell held goods when cash is short' can override this.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public bool NoLossSales { get; set; } = true;
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_LossFloorMarginPercent_Name}Margin over purchase price (%)", 0, 100, "0", Order = 6, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_LossFloorMarginPercent_Hint}Only used with 'Never sell below purchase price': the price a good must fetch, as percent over what was paid, before it is sold here without looking at other towns.")]
+            HintText = "{=AutoTrader_Mcm_LossFloorMarginPercent_Hint}Only used with 'Never sell below purchase price': a good is sold here without checking other towns once the price is this many percent above what you paid.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int LossFloorMarginPercent { get; set; } = 0;
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_TransportPercentPer100Distance_Name}Transport cost (% per 100 distance)", 0, 50, "0", Order = 7, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_TransportPercentPer100Distance_Hint}Only used with 'Never sell below purchase price': how much of a faraway town's price is discounted per 100 map distance when deciding whether it is worth waiting for.")]
+            HintText = "{=AutoTrader_Mcm_TransportPercentPer100Distance_Hint}Only used with 'Never sell below purchase price': a faraway town's price is cut by this percent per 100 map distance when deciding whether waiting pays off.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int TransportPercentPer100Distance { get; set; } = 5;
 
@@ -130,14 +130,14 @@ namespace AutoTrader
         public int MinResaleProfitPercent { get; set; } = Trading.MinResaleProfit.DefaultMinPercent;
 
         [SettingPropertyBool("{=AutoTrader_Mcm_SellHeldGoodsWhenShort_Name}Sell held goods when cash is short", Order = 11, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_SellHeldGoodsWhenShort_Hint}When the gold is still below the cash floor (wages for the days you keep, plus the grain missing for the grain reserve) after the normal sales, trade goods you hold are sold, even at a loss, until you have twice the floor. Off: held goods are never sold for this reason. Food first and the never-starve rule stay active.")]
+            HintText = "{=AutoTrader_Mcm_SellHeldGoodsWhenShort_Hint}If gold is still below the cash floor (wages for the days you keep, plus the grain missing for the grain reserve) after the normal sales, goods you hold are sold, even at a loss, until you have twice the floor. The grain reserve is never sold. Off: nothing held is sold for this reason.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public bool SellHeldGoodsWhenShort { get; set; } = true;
 
         // --- 2. Budget & Capacity -------------------------------------------
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_KeepWages_Name}Keep wages (days)", 0, 30, "0", Order = 0, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_KeepWages_Hint}Reserve enough gold to pay this many days of troop wages.")]
+            HintText = "{=AutoTrader_Mcm_KeepWages_Hint}Gold kept back for this many days of troop wages (part of the cash floor).")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public int KeepWages { get; set; } = 3;
 
@@ -153,7 +153,7 @@ namespace AutoTrader
 
         [SettingPropertyDropdown("{=AutoTrader_Mcm_CargoBasis_Name}Cargo basis", Order = 3, RequireRestart = false,
             HintText = "{=AutoTrader_Mcm_CargoBasis_Hint}Which capacity counts for weight limits. Fleet mode requires ships (War Sails). " +
-                "Under the fleet basis the trader buys no riding mounts or pack animals (at sea they only add weight to the hold); livestock is still bought for the food reserve but counted at its sea weight.")]
+                "Under the fleet basis the trader buys no riding mounts or pack animals (at sea they only add weight to the hold); livestock is still bought as food but counted at its sea weight.")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public Dropdown<string> CargoBasis { get; set; } = Choice(CargoBases, 0);
 
@@ -216,34 +216,34 @@ namespace AutoTrader
         public bool BuyConsumables { get; set; } = true;
 
         [SettingPropertyBool("{=AutoTrader_Mcm_SellConsumables_Name}Sell surplus food", Order = 1, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_SellConsumables_Hint}Sell food above the maximum amounts below.")]
+            HintText = "{=AutoTrader_Mcm_SellConsumables_Hint}Sell food above the per-stack maximums below. The grain reserve is never sold.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public bool SellConsumables { get; set; } = true;
 
         [SettingPropertyBool("{=AutoTrader_Mcm_Resupply_Name}Restock food automatically", Order = 2, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_Resupply_Hint}Rebuy food up to the minimum amounts below.")]
+            HintText = "{=AutoTrader_Mcm_Resupply_Hint}Buys grain up to the grain reserve and, while your gold is comfortable, tops food up to the food days below. Off: no food is bought for the reserve.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public bool Resupply { get; set; } = true;
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_KeepGrainDays_Name}Grain reserve (days)", 0, 30, "0", Order = 3, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_KeepGrainDays_Hint}Days of grain the party always keeps, a floor that is never undercut. The restock buys grain up to this in every gold band, " +
-                "grain below it is never sold, and the cash floor holds back the gold for the missing days. Grain above it is an ordinary trade good. If the town has no grain, other food is bought only as a stopgap. 0 turns the reserve off.")]
+            HintText = "{=AutoTrader_Mcm_KeepGrainDays_Hint}Days of grain the party always keeps: a floor that is never sold, stored or sold to cover wages. With 'Restock food automatically' on, grain is bought up to this at any gold, " +
+                "and the cash floor holds back the gold for it. Grain above it is an ordinary trade good. If the town has no grain, other food is bought only as a stopgap. 0 = off.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepGrainDays { get; set; } = 5;
 
-        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepFoodDays_Name}Keep food for (days)", 0, 60, "0", Order = 6, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_KeepFoodDays_Hint}Top-up target for all food together, used only while your gold is comfortable (at least twice the cash floor) and \"Restock food automatically\" is on: " +
-                "the cheapest food (grain first) is bought until the food lasts this many days. Below comfortable only the grain reserve above applies. Scales with the party, unlike a fixed item count.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepFoodDays_Name}Food days (top-up)", 0, 60, "0", Order = 6, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepFoodDays_Hint}Top-up target for all food together. Only while your gold is comfortable (at least twice the cash floor) and 'Restock food automatically' is on: " +
+                "the cheapest food, grain first, is bought until the food lasts this many days. With less gold only the grain reserve applies.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepFoodDays { get; set; } = 14;
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_KeepGrainsMax_Name}Max grain per stack", 0, 500, "0", Order = 4, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_KeepGrainsMax_Hint}Anti-hoarding cap for grain. With \"Restock food automatically\" on it never stops the reserve: the cap is raised to what the grain reserve needs. Grain above the cap may be sold.")]
+            HintText = "{=AutoTrader_Mcm_KeepGrainsMax_Hint}Anti-hoarding cap for grain. With 'Restock food automatically' on it is raised to what the grain reserve needs, so it never blocks the reserve. Grain above the cap may be sold.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepGrainsMax { get; set; } = 100;
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_KeepConsumablesMax_Name}Max other food per stack", 0, 200, "0", Order = 5, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_KeepConsumablesMax_Hint}Anti-hoarding cap per other food item (not grain). Other food is ordinary resale, not part of the reserve; more than this is sold and not bought.")]
+            HintText = "{=AutoTrader_Mcm_KeepConsumablesMax_Hint}Anti-hoarding cap per other food item (not grain). Other food is ordinary resale, not part of the grain reserve; more than this is sold, not bought.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepConsumablesMax { get; set; } = 20;
 
@@ -276,10 +276,9 @@ namespace AutoTrader
         // --- 5. Animals (single owner of every animal decision) --------------
 
         [SettingPropertyDropdown("{=AutoTrader_Mcm_MountManagement_Name}Mount management", Order = 0, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_MountManagement_Hint}Keeps one spare riding mount per foot soldier (the vanilla mounted-footmen speed bonus on land) and " +
-                "sells the rest. At sea mounts are only cargo weight; this setting does not look at ships. Off stops trading " +
-                "riding mounts for speed (selling them then follows the manual toggle); pack animals and livestock keep " +
-                "their own settings below.")]
+            HintText = "{=AutoTrader_Mcm_MountManagement_Hint}Keeps one spare riding mount per foot soldier (the mounted-footmen speed bonus on land) and " +
+                "sells the rest. Ignores ships: at sea mounts are only cargo weight. Off: no trading of riding mounts for speed " +
+                "(selling follows 'Sell horses'); pack animals and livestock keep their own settings below.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> MountManagement { get; set; } = Choice(MountModes, 1);
 
@@ -319,11 +318,11 @@ namespace AutoTrader
         public bool BuyLivestock { get; set; } = false;
 
         [SettingPropertyDropdown("{=AutoTrader_Mcm_LivestockPolicy_Name}Livestock", Order = 8, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_LivestockPolicy_Hint}Cattle/sheep add to the herd penalty and carry nothing. 'Keep' sells no livestock. 'Sell surplus' sells animals above the party size and keeps the food reserve below; with 'Buy livestock' on it keeps the rest of the herd too.")]
+            HintText = "{=AutoTrader_Mcm_LivestockPolicy_Hint}Cattle/sheep add to the herd penalty and carry nothing. 'Keep' sells no livestock. 'Sell surplus' sells animals above the party size and keeps the amount set below; with 'Buy livestock' on it keeps the rest of the herd too.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> LivestockPolicy { get; set; } = Choice(LivestockPolicies, 1);
 
-        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepLivestockReserve_Name}Keep livestock (food reserve)", 0, 200, "0", Order = 9, RequireRestart = false)]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepLivestockReserve_Name}Keep livestock (as food)", 0, 200, "0", Order = 9, RequireRestart = false)]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public int KeepLivestockReserve { get; set; } = 5;
 
@@ -353,14 +352,14 @@ namespace AutoTrader
         // --- 7. Diagnostics --------------------------------------------------
 
         [SettingPropertyBool("{=AutoTrader_Mcm_DebugMode_Name}Debug logging", Order = 0, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_DebugMode_Hint}Off by default. Writes every decision to AutoTrader.log " +
+            HintText = "{=AutoTrader_Mcm_DebugMode_Hint}Off by default. Adds the full decision trace to AutoTrader.log " +
                 "(Configs folder); the previous session is kept as AutoTrader.previous.log. Slows trading down.")]
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 6)]
         public bool DebugMode { get; set; } = false;
 
         [SettingPropertyBool("{=AutoTrader_Mcm_ProofLog_Name}Proof log", Order = 1, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_ProofLog_Hint}On by default. Writes one short line per trade, held good, cash floor decision and click of the trade report " +
-                "to AutoTrader.log (Configs folder), so a play session can be checked afterwards. Contains no personal data. Does not slow trading down.")]
+            HintText = "{=AutoTrader_Mcm_ProofLog_Hint}On by default. Writes one short line per run, trade, held good, cash floor decision and trade report click " +
+                "to AutoTrader.log (Configs folder), so a play session can be checked afterwards. No personal data, no slowdown.")]
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 6)]
         public bool ProofLog { get; set; } = true;
 
@@ -388,6 +387,11 @@ namespace AutoTrader
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly))
             {
                 if (!property.CanRead || !property.CanWrite || property.GetIndexParameters().Length > 0)
+                {
+                    continue;
+                }
+                // The two log switches are in the [session] line already.
+                if (property.Name == nameof(ProofLog) || property.Name == nameof(DebugMode))
                 {
                     continue;
                 }

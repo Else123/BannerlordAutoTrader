@@ -116,8 +116,7 @@ namespace AutoTrader
         {
             // Built before the lock: reading the MCM values and the version must not run under the log lock.
             List<string> lines = new List<string>();
-            lines.Add(ProofLines.Tagged("session", "AutoTrader " + ModVersionText() + " game=" + gameVersion
-                + " proofLog=" + ProofLines.ValueText(AutoTraderConfig.ProofLog) + " debugLog=" + ProofLines.ValueText(AutoTraderConfig.DebugMode)));
+            lines.Add(ProofLines.Session(ModVersionText(), gameVersion, AutoTraderConfig.ProofLog, AutoTraderConfig.DebugMode));
             lines.AddRange(ProofLines.Settings(AutoTraderMcmSettings.DumpValues()));
             lock (logLock)
             {
@@ -148,10 +147,15 @@ namespace AutoTrader
             }
         }
 
-        public static void PrintMessage(string message)
+        /// <param name="coveredByProofLog">The proof lines already say what this chat line says ([run] end, [buy]/[sell] with their
+        /// reasons). Such a line is written to the log only when the Proof log is off or Debug logging (the full trace) is on.</param>
+        public static void PrintMessage(string message, bool coveredByProofLog = false)
         {
             InformationManager.DisplayMessage(new InformationMessage(message, Color.FromUint(16753958U)));
-            Write(message);
+            if (!coveredByProofLog || !AutoTraderConfig.ProofLog || AutoTraderConfig.DebugMode)
+            {
+                Write(message);
+            }
         }
 
         /// <summary>A proof line "[tag] text", written when the Proof log setting is on (independent of Debug logging).</summary>

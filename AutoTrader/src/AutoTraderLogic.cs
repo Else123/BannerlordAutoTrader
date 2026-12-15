@@ -130,9 +130,7 @@ namespace AutoTrader
         private int _runStartAvailable;
         private bool _runAborted;
         private int _runForcedSales;
-        // Figures of the latest run for the [day] line, and what happened since the last [day] line.
-        private int _lastGrainDays;
-        private int _lastGrainTarget;
+        // What happened since the last [day] line.
         private int _dayRuns;
         private long _dayNet;
         private int _dayForcedSales;
@@ -438,7 +436,20 @@ namespace AutoTrader
                     AutoTraderHelpers.ProofLine(ProofLines.Held(report.Lines));
                 }
                 long net = _availablePlayerGold - _runStartAvailable;
-                AutoTraderHelpers.ProofLine(ProofLines.RunEnd(_unitsSold, _unitsBought, net, _runInitialGold, _runInitialGold + net, _runAborted));
+                int grainDays = int.MaxValue;
+                int foodDays = int.MaxValue;
+                try
+                {
+                    grainDays = GrainDaysNow();
+                    foodDays = _logicConnector.GetFoodDaysRemaining();
+                }
+                catch (Exception e)
+                {
+                    // A failed run may leave no readable party state; the line still has to come out.
+                    AutoTraderHelpers.LogError("AutoTraderLogic.ProofRunEnd food figures", e);
+                }
+                AutoTraderHelpers.ProofLine(ProofLines.RunEnd(_unitsSold, _unitsBought, net, _runInitialGold, _runInitialGold + net,
+                    grainDays, AutoTraderConfig.KeepGrainDaysValue, foodDays, _runAborted));
                 _dayRuns++;
                 _dayNet += net;
                 _dayForcedSales += _runForcedSales;
@@ -461,7 +472,7 @@ namespace AutoTrader
                 return null;
             }
             long gold = Hero.MainHero.Gold;
-            string line = ProofLines.Day(gold, CashFloor.BandOf(gold, _cashFloor).ToString(), _cashFloor, _lastGrainDays, _lastGrainTarget,
+            string line = ProofLines.Day(gold, CashFloor.BandOf(gold, _cashFloor).ToString(), _cashFloor,
                 MobileParty.MainParty.GetNumDaysForFoodToLast(), _dayRuns, _dayNet, _dayForcedSales, _dayStopgaps);
             _dayRuns = 0;
             _dayNet = 0;
@@ -683,7 +694,7 @@ namespace AutoTrader
                     .SetTextVariable("WHAT", what).SetTextVariable("LOSS", loss.ToString("N0", GameCulture()))
                 : new TextObject("{=AutoTrader_Msg_SoldToCoverWagesNoLoss}Sold {WHAT} to cover wages.")
                     .SetTextVariable("WHAT", what);
-            AutoTraderHelpers.PrintMessage(line.ToString());
+            AutoTraderHelpers.PrintMessage(line.ToString(), coveredByProofLog: true);
         }
 
         // The game's text language decides the number format, as in the trade report.
@@ -1228,7 +1239,7 @@ namespace AutoTrader
             {
                 summary += " " + new TextObject(AutoTrader.Report.ReportTexts.ChatSuffix).ToString();
             }
-            AutoTraderHelpers.PrintMessage(summary);
+            AutoTraderHelpers.PrintMessage(summary, coveredByProofLog: true);
         }
 
         // Returns false when the game refused the transfer; then nothing is booked.
@@ -1290,9 +1301,9 @@ namespace AutoTrader
                     StackKey.ItemIdOf(bookedKey), name, buyoutPrice, _pendingReason,
                     _logicConnector.IsBuying ? 0 : _pendingPurchasePrice);
             });
-            if (_logicConnector.IsConsumable())
+            if (_logicConnector.IsBuying && _logicConnector.IsConsumable())
             {
-                NoteFoodUnit(name, buyoutPrice, _pendingReason);
+                NoteFoodUnit(name, _pendingReason);
             }
             _proofTrades.Add(_logicConnector.IsBuying, name, buyoutPrice, _pendingReason, goldBefore, CurrentGold());
             if (!_logicConnector.IsBuying && _pendingReason == ReportReason.SoldToCoverWages)
@@ -1316,51 +1327,37 @@ namespace AutoTrader
             return true;
         }
 
-        // Books one food unit for the run's food log line and the grain reserve chat line.
-        private void NoteFoodUnit(string name, int price, ReportReason reason)
+        // Books one bought food unit for the grain reserve chat line and the [day] stopgap count.
+        private void NoteFoodUnit(string name, ReportReason reason)
         {
-            if (_logicConnector.IsBuying)
-            {
-                _foodLog.AddBought(name, price, reason == ReportReason.GrainReserve, reason == ReportReason.FoodStopgap);
-            }
-            else
-            {
-                _foodLog.AddSold(name, price);
-            }
+            _foodLog.AddBought(name, reason == ReportReason.GrainReserve, reason == ReportReason.FoodStopgap);
         }
 
-        // At the end of a run: the grain reserve row of the report, the one compact food log line (detailed logging
-        // only) and the one chat line (only when the reserve was bought or a stopgap happened).
+        // At the end of a run: the grain reserve row of the report and the one chat line (only when the reserve was
+        // bought or a stopgap happened). The log needs no food line of its own: [buy]/[sell] carry the units and reasons,
+        // [run] start/end the grain and food days.
         private void ReportFoodRun()
         {
             try
             {
-                int foodDays = _logicConnector.GetFoodDaysRemaining();
                 int grainDays = GrainDaysNow();
                 int keepDays = AutoTraderConfig.KeepGrainDaysValue;
-                int target = keepDays;
                 if (grainDays != int.MaxValue)
                 {
-                    _reportGuard.Run("grain reserve", () => _report.SetGrainReserve(grainDays, target));
-                }
-                _lastGrainDays = grainDays;
-                _lastGrainTarget = target;
-                if (AutoTraderConfig.ProofLog)
-                {
-                    AutoTraderHelpers.Proof("food", _foodLog.DescribeRun(_logicConnector.GetHeldFood(), grainDays, target, foodDays));
+                    _reportGuard.Run("grain reserve", () => _report.SetGrainReserve(grainDays, keepDays));
                 }
                 if (_foodLog.StopgapUnits > 0)
                 {
                     AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_FoodStopgap}No grain on sale here: bought {WHAT} as a stopgap (grain reserve {DAYS} of {TARGET} days).")
                         .SetTextVariable("WHAT", AutoTraderHelpers.TextSafe(_foodLog.DescribeStopgap()))
                         .SetTextVariable("DAYS", grainDays.ToString())
-                        .SetTextVariable("TARGET", keepDays.ToString()).ToString());
+                        .SetTextVariable("TARGET", keepDays.ToString()).ToString(), coveredByProofLog: true);
                 }
                 else if (_foodLog.GrainReserveUnits > 0)
                 {
                     AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_GrainReserve}Grain reserve: bought {UNITS} grain ({DAYS} days now).")
                         .SetTextVariable("UNITS", _foodLog.GrainReserveUnits.ToString())
-                        .SetTextVariable("DAYS", grainDays.ToString()).ToString());
+                        .SetTextVariable("DAYS", grainDays.ToString()).ToString(), coveredByProofLog: true);
                 }
             }
             catch (Exception e)

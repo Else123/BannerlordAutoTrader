@@ -116,7 +116,7 @@ neutrally):
 | Key | English fallback |
 |---|---|
 | `Msg_VersionMismatch` | You are using AutoTrader for {MOD_VERSION} with Bannerlord {GAME_VERSION}. If you encounter issues please check the mod page for a fitting version. |
-| `Msg_DebugActive` | WARNING: AutoTrader debug mode is active. This will make autotrading drastically slower. |
+| `Msg_DebugActive` | WARNING: AutoTrader Debug logging is on. This will make autotrading drastically slower. |
 | `Msg_NoFleet` | (existing `ATNoFleet` text, unchanged) |
 | `Msg_HeldForMarket` | Held for a better market: {WHAT} (the list inside {WHAT} is built engine-free by `LossFloor.DescribeHeld`) |
 | `Msg_RunFailed` | My Lord! Something terrible happened to our autotraders! The last we heard of them is: (exception text appended outside the TextObject) |
