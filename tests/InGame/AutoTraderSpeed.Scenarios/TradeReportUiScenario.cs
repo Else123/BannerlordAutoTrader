@@ -657,9 +657,10 @@ namespace AutoTraderSpeed.Scenarios
         }
 
         /// <summary>
-        /// ctx.Screenshot(name) once the harness has it. Looked up by reflection (a public instance method taking one
-        /// string and returning IEnumerable of ScenarioStep) so this scenario compiles and passes against a harness
-        /// without it; then only a log line says the shot was skipped. No check either way.
+        /// ctx.Screenshot(name) once the harness has it. Looked up by reflection (the harness extension method, or a
+        /// public instance method taking one string and returning IEnumerable of ScenarioStep) so this scenario compiles
+        /// and passes against a harness without it; then only a log line says the shot was skipped. The harness itself
+        /// records the screenshot checks.
         /// </summary>
         private static IEnumerable<ScenarioStep> Screenshot(IScenarioContext ctx, string name)
         {
@@ -711,6 +712,16 @@ namespace AutoTraderSpeed.Scenarios
         {
             try
             {
+                // The harness ships it as the extension method TestRig.Harness.Fixtures.ScreenshotExtensions.Screenshot
+                // (this IScenarioContext, string); an instance method on the context is accepted as well.
+                Type extensions = typeof(IScenarioContext).Assembly.GetType("TestRig.Harness.Fixtures.ScreenshotExtensions");
+                MethodInfo extension = extensions?.GetMethod("Screenshot", BindingFlags.Public | BindingFlags.Static, null,
+                    new[] { typeof(IScenarioContext), typeof(string) }, null);
+                if (extension != null && typeof(IEnumerable<ScenarioStep>).IsAssignableFrom(extension.ReturnType))
+                {
+                    return (IEnumerable<ScenarioStep>)extension.Invoke(null, new object[] { ctx, name });
+                }
+
                 MethodInfo method = ctx.GetType().GetMethod("Screenshot", BindingFlags.Public | BindingFlags.Instance, null,
                     new[] { typeof(string) }, null);
                 if (method == null || !typeof(IEnumerable<ScenarioStep>).IsAssignableFrom(method.ReturnType))
