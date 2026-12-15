@@ -28,13 +28,15 @@ namespace AutoTrader.UI
         private int _tab = TabBought;
 
         private string _contextText = string.Empty;
+        // Colour properties start valid: Gauntlet binds them on the empty state too, and its colour parser
+        // throws on "" (the window then never opens).
         private string _netGoldText = string.Empty;
-        private string _netGoldColor = string.Empty;
+        private string _netGoldColor = ColorOf(ReportStatus.Neutral);
         private string _profitText = string.Empty;
-        private string _profitColor = string.Empty;
+        private string _profitColor = ColorOf(ReportStatus.Neutral);
         private string _cargoText = string.Empty;
         private string _speedText = string.Empty;
-        private string _speedColor = string.Empty;
+        private string _speedColor = ColorOf(ReportStatus.Neutral);
         private string _boughtTabText = string.Empty;
         private string _soldTabText = string.Empty;
         private string _keptTabText = string.Empty;

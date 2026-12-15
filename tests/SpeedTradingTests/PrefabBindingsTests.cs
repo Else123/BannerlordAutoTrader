@@ -104,5 +104,47 @@ namespace SpeedTradingTests
             Assert.Single(Missing(prefab.Replace("\"{Rows}\"", "\"{Rowz}\""), sources));
             Assert.All(Missing(prefab.Replace("ExecuteClose", "ExecuteCloze"), sources), m => Assert.EndsWith("=ExecuteCloze", m));
         }
+
+        /// <summary>
+        /// Colour bindings whose backing field starts as an empty string or null. Gauntlet binds every property
+        /// when the movie loads, also on the empty state, and Color.ConvertStringToColor throws on "" (rig job
+        /// 20261215-081511-7e69: ArgumentOutOfRangeException, the window never opened). A colour property backed
+        /// by a field must therefore start with a valid "#RRGGBBAA" value.
+        /// </summary>
+        internal static List<string> EmptyStartingColors(string prefabXml, string sources)
+        {
+            var offenders = new List<string>();
+            IEnumerable<string> colorBindings = XDocument.Parse(prefabXml).Descendants().SelectMany(e => e.Attributes())
+                .Where(a => a.Name.LocalName.EndsWith("Color", StringComparison.Ordinal) && a.Value.Trim().StartsWith("@", StringComparison.Ordinal))
+                .Select(a => a.Value.Trim().Substring(1))
+                .Distinct();
+            foreach (string binding in colorBindings)
+            {
+                string field = "_" + char.ToLowerInvariant(binding[0]) + binding.Substring(1);
+                Match declaration = Regex.Match(sources, @"\bstring\s+" + Regex.Escape(field) + @"\s*(=\s*([^;]+))?;");
+                if (!declaration.Success)
+                    continue; // get-only property, assigned in the constructor
+                string initializer = declaration.Groups[2].Success ? declaration.Groups[2].Value.Trim() : "null";
+                if (initializer == "string.Empty" || initializer == "\"\"" || initializer == "null")
+                    offenders.Add(binding + " starts as " + initializer);
+            }
+            return offenders;
+        }
+
+        [Fact]
+        public void NoColorBindingStartsEmpty()
+        {
+            Assert.Empty(EmptyStartingColors(ReadPrefab(), ReadViewModelSources()));
+        }
+
+        [Fact]
+        public void AnEmptyStartingColorIsFound()
+        {
+            string prefab = ReadPrefab();
+            const string sources = "private string _netGoldColor = string.Empty; private string _profitColor; private string _speedColor = ColorOf(ReportStatus.Neutral);";
+            Assert.Contains("@NetGoldColor", prefab);
+            Assert.Equal(new[] { "NetGoldColor starts as string.Empty", "ProfitColor starts as null" },
+                EmptyStartingColors(prefab, sources).ToArray());
+        }
     }
 }
