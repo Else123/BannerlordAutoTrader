@@ -4,6 +4,12 @@
        mod -> harness -> this project with the same /p:BannerlordModulesPath, so the two referenced
        DLLs below come from that stage folder. See tests/InGame/README.md. -->
   <Import Project="..\..\..\AutoTrader\Directory.Build.props" />
+  <!-- T-0606: test modules never deploy into the game folder. Without /p:BannerlordModulesPath (the TestRig runner
+       always passes its stage folder) this project stages into obj\stage\Modules; the mod and TestRig.Harness it
+       references must then be built into that same folder first. -->
+  <PropertyGroup>
+    <BannerlordModulesPath>$(MSBuildProjectDirectory)\obj\stage\Modules</BannerlordModulesPath>
+  </PropertyGroup>
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
