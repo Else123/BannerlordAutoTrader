@@ -11,6 +11,7 @@
     <string id="AutoTrader_Msg_RunFailed" text="Mylord! Unseren Händlern ist etwas Schreckliches zugestoßen! Das Letzte, was wir von ihnen hörten:" />
     <string id="AutoTrader_Msg_NoFleet" text="Mylord! Eure Händler sind ratlos: Ihr habt verlangt, die Waren auf unsere Schiffe zu laden, aber wir haben keine Flotte! Ich habe angewiesen, sie auf unsere Karren zu laden, doch vielleicht solltet Ihr Eure Anweisungen überdenken." />
     <string id="AutoTrader_Msg_WarehouseStored" text="Lager: {WHAT} eingelagert. Es enthält jetzt {COUNT} Waren - siehe Festung, Offenes Versteck." />
+    <string id="AutoTrader_Msg_WarehouseUndoFailed" text="Lager: {COUNT} eingelagerte Waren konnten nach dem Zurücksetzen nicht wieder aus dem Lager genommen werden und sind womöglich doppelt vorhanden, in der Gruppe und im Lager. Bitte unter Festung, Offenes Versteck prüfen." />
     <string id="AutoTrader_Msg_TradeSummary" text="AutoTrader: {SOLD} verkauft, {BOUGHT} gekauft, Saldo {NET} Gold." />
     <string id="AutoTrader_Msg_TradeSummaryMounts" text="Reittiere +{BOUGHT}/-{SOLD}." />
     <string id="AutoTrader_Msg_TradeSummaryStored" text="{COUNT} im Lager eingelagert (Händler hat kein Gold mehr)." />

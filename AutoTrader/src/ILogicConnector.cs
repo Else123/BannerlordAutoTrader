@@ -72,6 +72,8 @@ namespace AutoTrader
         /// <summary>Stores the party's stack with this key in the town's stash; itemName is its display name.</summary>
         int DepositItemToStash(string stackKey, out string itemName);
         int GetStashItemCount();
+        /// <summary>Units this screen's run stored in the warehouse that a Reset/Cancel has not taken back.</summary>
+        int GetDepositedUnits();
         int GetHardwoodCount();
         int GetHardwoodUnitValue();
         int GetRefinableMaterialCount();

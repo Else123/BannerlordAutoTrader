@@ -104,6 +104,7 @@
     <Compile Include="LossFloorScenario.cs" />
     <Compile Include="BudgetDampingScenario.cs" />
     <Compile Include="WarehouseStorageScenario.cs" />
+    <Compile Include="WarehouseStashCancelScenario.cs" />
     <Compile Include="LocalizationDeScenario.cs" />
     <Compile Include="CustomPresetScenario.cs" />
     <Compile Include="SpeedModelScenario.cs" />

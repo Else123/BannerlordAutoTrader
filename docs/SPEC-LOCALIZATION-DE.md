@@ -112,6 +112,7 @@ neutrally):
 | `Msg_WarehouseStored` | Warehouse: stored {WHAT}. It now holds {COUNT} items - see them under Keep, Open stash. |
 | `Msg_WarehouseLoaded` | Warehouse ({TOWN}): {PARTY} loaded {COUNT} items for {GOLD} gold, {LEFT} left. |
 | `Msg_WarehouseConsigned` | Warehouse ({TOWN}): consigned {COUNT} items for {GOLD} gold, {LEFT} left. |
+| `Msg_WarehouseUndoFailed` | Warehouse: {COUNT} stored items could not be taken back out of the warehouse after the reset, so they may now be in your party and in the warehouse. Check them under Keep, Open stash. (T-0609) |
 | `Menu_TradeOption` | Automatically trade wares |
 | `Menu_CaravanOption` | I'd like to inspect your wares. (Autotrade) |
 

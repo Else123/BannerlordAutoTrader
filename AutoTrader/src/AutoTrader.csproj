@@ -216,6 +216,8 @@
     <Compile Include="Trading\SellRules.cs" />
     <Compile Include="Trading\TradeBuffer.cs" />
     <Compile Include="Warehouse\ConsignmentPlanner.cs" />
+    <Compile Include="Warehouse\DepositLedger.cs" />
+    <Compile Include="Warehouse\DepositUndoPlanner.cs" />
     <Compile Include="Warehouse\WarehouseBehavior.cs" />
     <Compile Include="SpeedTrading\PartySnapshot.cs" />
     <Compile Include="SpeedTrading\MountRecommendation.cs" />

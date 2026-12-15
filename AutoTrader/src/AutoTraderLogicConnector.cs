@@ -1,4 +1,5 @@
 ﻿using AutoTrader.Trading;
+using AutoTrader.Warehouse;
 using AutoTrader.Warsails;
 using Helpers;
 using System;
@@ -36,6 +37,8 @@ namespace AutoTrader
         // Distance to each other town, read once per run for the trade report (cleared in InitInventory).
         private readonly Dictionary<Town, float> _reportTownDistances = new Dictionary<Town, float>();
         private bool _reportScanFailureLogged;
+        // Warehouse deposits of the current trade screen, undone on Reset/Cancel (see TradeScreenDeposits).
+        private TradeScreenDeposits _screenDeposits;
 
         bool ILogicConnector.IsCaravan { get { return _isCaravan; } set { _isCaravan = value; } }
         bool ILogicConnector.IsBuying { get { return _isBuying; } set { _isBuying = value; } }
@@ -88,6 +91,11 @@ namespace AutoTrader
         public bool InitInventory(Action<bool> onTradeClosed)
         {
             ReleaseRunCaches();
+            if (_screenDeposits != null)
+            {
+                _screenDeposits.Detach();
+                _screenDeposits = null;
+            }
             RefreshQuestDemands();
             var merchantType = GetMerchantType();
             Action doneLogicExtras = () => ReportTradeClosed(onTradeClosed);
@@ -121,7 +129,7 @@ namespace AutoTrader
         // Runs from InventoryScreenHelper.CloseInventoryPresentation after Done AND after Cancel (v1.5.7, ilspy).
         // Cancel first calls InventoryLogic.Reset, which clears the transaction history and restores the rosters;
         // DoneLogic does not clear the history. So "something was bought or sold" tells Done from Cancel.
-        private static void ReportTradeClosed(Action<bool> onTradeClosed)
+        private void ReportTradeClosed(Action<bool> onTradeClosed)
         {
             bool booked = true;
             try
@@ -149,6 +157,11 @@ namespace AutoTrader
                 // Never interrupt vanilla's close path: a throw here would skip PopState and a second Done would book twice.
                 AutoTraderHelpers.PrintDebugMessage("ERROR: trade report close handler failed: " + e);
             }
+            // The screen is gone: no Reset can reach its deposit state any more. The stored units stay readable.
+            if (_screenDeposits != null)
+            {
+                _screenDeposits.Detach();
+            }
         }
 
         /// <summary>
@@ -163,6 +176,10 @@ namespace AutoTrader
                 AutoTraderHelpers.PrintDebugMessage("Failed to get active inventory logic!");
                 return false;
             }
+
+            // One state per screen: every screen has its own InventoryLogic.
+            _screenDeposits = new TradeScreenDeposits(_inventoryLogic);
+            _screenDeposits.Attach();
 
             if (_inventoryLogic.TotalAmountChange == null)
             {

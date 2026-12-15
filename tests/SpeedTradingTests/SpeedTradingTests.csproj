@@ -23,6 +23,8 @@
     <Compile Include="..\..\AutoTrader\src\SpeedTrading\MountRecommendation.cs" Link="SpeedTrading\MountRecommendation.cs" />
     <Compile Include="..\..\AutoTrader\src\SpeedTrading\PartySpeedAdvisor.cs" Link="SpeedTrading\PartySpeedAdvisor.cs" />
     <Compile Include="..\..\AutoTrader\src\Warehouse\ConsignmentPlanner.cs" Link="Warehouse\ConsignmentPlanner.cs" />
+    <Compile Include="..\..\AutoTrader\src\Warehouse\DepositLedger.cs" Link="Warehouse\DepositLedger.cs" />
+    <Compile Include="..\..\AutoTrader\src\Warehouse\DepositUndoPlanner.cs" Link="Warehouse\DepositUndoPlanner.cs" />
     <Compile Include="..\..\AutoTrader\src\Smithing\HardwoodTarget.cs" Link="Smithing\HardwoodTarget.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\SellGate.cs" Link="Trading\SellGate.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\BuyGate.cs" Link="Trading\BuyGate.cs" />

@@ -140,9 +140,10 @@ namespace AutoTrader
             _reportGuard.Run("begin", () => _report.Begin(_logicConnector.GetTradePlaceName(), _logicConnector.GetCampaignDay(),
                 _fleetFiguresActive, initialGold, weightBefore, _logicConnector.GetPartySpeed()));
             bool aborted = false;
-            // Warehouse moves bypass InventoryLogic, so Cancel does not revert them and the history does not show them (W2).
-            int storedAtClose = 0;
-            Action<bool> tradeClosed = inventoryBooked => onTradeClosed?.Invoke(PendingTradeReport.WasBooked(inventoryBooked, storedAtClose));
+            // Warehouse moves bypass InventoryLogic, so the history does not show them (W2). Reset/Cancel takes them
+            // back out of the stash, so the units still stored are read when the screen closes, not when the run ends.
+            Action<bool> tradeClosed = inventoryBooked => onTradeClosed?.Invoke(
+                PendingTradeReport.WasBooked(inventoryBooked, _logicConnector.GetDepositedUnits()));
 
             // Set trading state
             IsTradingActive = true;
@@ -186,7 +187,6 @@ namespace AutoTrader
             {
                 // Unset trading state
                 IsTradingActive = false;
-                storedAtClose = _storedUnits;
                 _logicConnector.ReleaseRunCaches();
             }
             return CloseReport(initialGold, startAvailableGold, aborted);
