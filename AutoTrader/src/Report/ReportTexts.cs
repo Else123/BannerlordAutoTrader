@@ -24,8 +24,13 @@ namespace AutoTrader.Report
         public const string LabelCargo = "{=AutoTrader_Report_Cargo}Cargo";
         public const string LabelSpeed = "{=AutoTrader_Report_Speed}Speed";
 
+        public const string SectionSummary = "{=AutoTrader_Report_SectionSummary}Summary";
+        public const string SectionGoods = "{=AutoTrader_Report_SectionGoods}Goods";
+        public const string HintNewerRun = "{=AutoTrader_Report_HintNewerRun}Newer run";
+        public const string HintOlderRun = "{=AutoTrader_Report_HintOlderRun}Older run";
+
         public const string RunOf = "{=AutoTrader_Report_RunOf}Run {I} of {N}";
-        public const string TownAndDay = "{=AutoTrader_Report_TownAndDay}{TOWN}, day {DAY}";
+        public const string TownAndDay = "{=AutoTrader_Report_TownAndDay}{TOWN}, {DATE}";
 
         public const string EmptyState = "{=AutoTrader_Report_Empty}No trade yet. Use 'Automatically trade wares' in a town or port.";
         public const string TabEmpty = "{=AutoTrader_Report_TabEmpty}Nothing to show in this list.";

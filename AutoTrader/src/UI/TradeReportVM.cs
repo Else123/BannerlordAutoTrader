@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using AutoTrader.Report;
+using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -62,6 +63,8 @@ namespace AutoTrader.UI
             EmptyText = new TextObject(ReportTexts.EmptyState).ToString();
             AbortedText = new TextObject(ReportTexts.AbortedNote).ToString();
             TabEmptyText = new TextObject(ReportTexts.TabEmpty).ToString();
+            SummaryHeader = new TextObject(ReportTexts.SectionSummary).ToString();
+            GoodsHeader = new TextObject(ReportTexts.SectionGoods).ToString();
             DoneText = new TextObject(ReportTexts.Done).ToString();
             NetGoldLabel = new TextObject(ReportTexts.LabelNetGold).ToString();
             ProfitLabel = new TextObject(ReportTexts.LabelRealisedProfit).ToString();
@@ -79,6 +82,8 @@ namespace AutoTrader.UI
             NetGoldHint = new HintViewModel(new TextObject(ReportTexts.HintNetGold), null);
             ProfitHint = new HintViewModel(new TextObject(ReportTexts.HintRealisedProfit), null);
             // The corner close button has no text label, so it needs a hint (rubric 5).
+            NewerHint = new HintViewModel(new TextObject(ReportTexts.HintNewerRun), null);
+            OlderHint = new HintViewModel(new TextObject(ReportTexts.HintOlderRun), null);
             CloseHint = new HintViewModel(new TextObject(ReportTexts.Done), null);
 
             ShowRun(0);
@@ -106,7 +111,7 @@ namespace AutoTrader.UI
             {
                 ContextText = new TextObject(ReportTexts.TownAndDay)
                     .SetTextVariable("TOWN", AutoTraderHelpers.TextSafe(_view.Town))
-                    .SetTextVariable("DAY", _view.Day.ToString(_culture)).ToString()
+                    .SetTextVariable("DATE", CampaignTime.Days(_view.Day).ToString()).ToString()
                     + "  -  "
                     + new TextObject(ReportTexts.RunOf)
                         .SetTextVariable("I", _view.RunIndex.ToString(_culture))
@@ -212,6 +217,8 @@ namespace AutoTrader.UI
         [DataSourceProperty] public string AbortedText { get; }
         [DataSourceProperty] public string TabEmptyText { get; }
         [DataSourceProperty] public string DoneText { get; }
+        [DataSourceProperty] public string SummaryHeader { get; }
+        [DataSourceProperty] public string GoodsHeader { get; }
         [DataSourceProperty] public string NetGoldLabel { get; }
         [DataSourceProperty] public string ProfitLabel { get; }
         [DataSourceProperty] public string CargoLabel { get; }
@@ -226,6 +233,8 @@ namespace AutoTrader.UI
         [DataSourceProperty] public HintViewModel SpeedHint { get; }
         [DataSourceProperty] public HintViewModel NetGoldHint { get; }
         [DataSourceProperty] public HintViewModel ProfitHint { get; }
+        [DataSourceProperty] public HintViewModel NewerHint { get; }
+        [DataSourceProperty] public HintViewModel OlderHint { get; }
         [DataSourceProperty] public HintViewModel CloseHint { get; }
 
         [DataSourceProperty] public MBBindingList<TradeReportRowVM> Rows { get { return _rows; } }
@@ -322,14 +331,28 @@ namespace AutoTrader.UI
         public bool CanShowNewer
         {
             get { return _canShowNewer; }
-            private set { if (_canShowNewer != value) { _canShowNewer = value; OnPropertyChangedWithValue(value, "CanShowNewer"); } }
+            private set
+            {
+                if (_canShowNewer != value)
+                {
+                    _canShowNewer = value;
+                    OnPropertyChangedWithValue(value, "CanShowNewer");
+                }
+            }
         }
 
         [DataSourceProperty]
         public bool CanShowOlder
         {
             get { return _canShowOlder; }
-            private set { if (_canShowOlder != value) { _canShowOlder = value; OnPropertyChangedWithValue(value, "CanShowOlder"); } }
+            private set
+            {
+                if (_canShowOlder != value)
+                {
+                    _canShowOlder = value;
+                    OnPropertyChangedWithValue(value, "CanShowOlder");
+                }
+            }
         }
 
         [DataSourceProperty]

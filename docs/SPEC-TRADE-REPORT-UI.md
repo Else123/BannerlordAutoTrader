@@ -205,3 +205,20 @@ CompanionSuite/SmithingSuite/CoherentWarAI windows.
 - `[V-BIN]` closed: item icons use `ItemImageIdentifierVM(ItemObject, string bannerCode = "")` with
   `ImageIdentifierWidget` as in `InventoryItemTuple.xml:114`.
 - `[A]` `MobileParty.Speed` while in a settlement reflects the party's map speed with the current cargo (rig check).
+
+## Design review 2026-12-15 (adopted per standing approval)
+
+Fixes to the window after the design review; the rubric (`docs/design/PRINZIPIEN.md`) needed no change.
+
+- Run arrows: they follow the vanilla encyclopedia back/forward buttons (`SandBox/GUI/Prefabs/Encyclopedia/EncyclopediaBar.xml`):
+  the "newer" (left) button uses `ButtonRightBigArrowBrush1` (unflipped `arrow_large_pointing_left`, points left), "older"
+  uses `ButtonLeftBigArrowBrush1` (flipped, points right), so each glyph points outward. Both brushes have a Disabled style
+  (`[V-SRC]` Native `GUI/Brushes/Main.xml`), so `IsEnabled=false` dims an inactive arrow. A widget `AlphaFactor` on the small
+  arrow brushes did not dim them on the rig (job 20261215-103423-2938), hence the switch. Each arrow has a hint
+  ("Newer run" / "Older run").
+- Context line shows the game date: `CampaignTime.Days(day).ToString()` (`[V-BIN]` v1.5.7: season, day, year) instead of
+  the raw day number; text `{TOWN}, {DATE}`. The stored int is unchanged (savegame format).
+- Section subtitles (`Clan.Subtitle.Text`): "Summary" above the summary block, "Goods" above the tabs and table.
+- Price, Total and Profit column headers carry the coin sprite (`General\Icons\Coin@2x`), not every cell.
+- Summary values sit right-aligned in a fixed 170 px cell, labels left.
+- Columns: icon 80, qty 70, price 90, total 105, profit 100, reason 370 (was 300), so the longest German reason fits on one line.

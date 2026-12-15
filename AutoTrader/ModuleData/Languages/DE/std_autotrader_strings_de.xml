@@ -164,7 +164,11 @@
     <string id="AutoTrader_Report_Cargo" text="Laderaum" />
     <string id="AutoTrader_Report_Speed" text="Tempo" />
     <string id="AutoTrader_Report_RunOf" text="Durchlauf {I} von {N}" />
-    <string id="AutoTrader_Report_TownAndDay" text="{TOWN}, Tag {DAY}" />
+    <string id="AutoTrader_Report_TownAndDay" text="{TOWN}, {DATE}" />
+    <string id="AutoTrader_Report_SectionSummary" text="Übersicht" />
+    <string id="AutoTrader_Report_SectionGoods" text="Waren" />
+    <string id="AutoTrader_Report_HintNewerRun" text="Neuerer Durchlauf" />
+    <string id="AutoTrader_Report_HintOlderRun" text="Älterer Durchlauf" />
     <string id="AutoTrader_Report_Empty" text="Noch kein Handel. Nutzt „Waren automatisch handeln“ in einer Stadt oder einem Hafen." />
     <string id="AutoTrader_Report_Aborted" text="Durchlauf abgebrochen - nur der gebuchte Teil wird gezeigt." />
     <string id="AutoTrader_Report_HintCargo" text="Getragenes Gewicht vor und nach dem Durchlauf im Vergleich zur Kapazität. Auf See zählt die ganze Flotte." />

@@ -58,6 +58,7 @@ namespace AutoTraderSpeed.Scenarios
         private const int SettleTicks = 5;
         private const double OpenTimeoutSeconds = 10;
         private const double WindowTimeoutSeconds = 10;
+        private const double LoadingTimeoutSeconds = 60;
         private const double FloatTolerance = 0.05;
 
         private const string CrashLogMarker = "Something terrible happened";
@@ -79,6 +80,13 @@ namespace AutoTraderSpeed.Scenarios
 
         public IEnumerable<ScenarioStep> Run(IScenarioContext ctx)
         {
+            // The scenario can start while the campaign's loading window is still up (rig job 20261215-102453-7a19:
+            // the first screenshot showed the loading screen). Test the window on the real map, like the player sees it.
+            yield return ScenarioStep.Until(() => !TaleWorlds.Engine.LoadingWindow.IsLoadingWindowActive, LoadingTimeoutSeconds,
+                "loading window gone");
+            ctx.Check("setup.loading-done", !TaleWorlds.Engine.LoadingWindow.IsLoadingWindowActive, "loading window gone",
+                TaleWorlds.Engine.LoadingWindow.IsLoadingWindowActive ? "still active" : "gone");
+
             AutoTraderMcmSettings settings = AutoTraderMcmSettings.Instance;
             ctx.Check("setup.mcm", settings != null, "AutoTraderMcmSettings.Instance != null", settings != null ? "ok" : "null");
             if (settings == null)

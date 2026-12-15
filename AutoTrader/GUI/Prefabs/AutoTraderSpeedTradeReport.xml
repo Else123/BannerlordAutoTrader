@@ -18,21 +18,22 @@
     <Constant Name="Header.Tab.Center.Width.Scaled" MultiplyResult="0.90" Value="!Header.Tab.Center.Width" />
     <Constant Name="Header.Tab.Center.Height.Scaled" MultiplyResult="0.90" Value="!Header.Tab.Center.Height" />
 
-    <Constant Name="Arrow.Width" BrushLayer="Default" BrushName="ButtonLeftArrowBrush1" BrushValueType="Width" />
-    <Constant Name="Arrow.Height" BrushLayer="Default" BrushName="ButtonLeftArrowBrush1" BrushValueType="Height" />
+    <!-- Run arrows: the vanilla encyclopedia back/forward buttons are 41x48 (EncyclopediaBar.xml); scaled to the 40 high context line. -->
+    <Constant Name="Arrow.Width" Value="34" />
+    <Constant Name="Arrow.Height" Value="40" />
 
     <!--
       Column widths. About 30 percent of room for German is planned in the text columns
-      (item stretches, reason 300). Numbers are right-aligned.
+      (item stretches, reason 370: the longest German reason fits on one line). Numbers are right-aligned.
     -->
-    <Constant Name="Col.Icon" Value="90" />
-    <Constant Name="Col.Qty" Value="80" />
-    <Constant Name="Col.Price" Value="100" />
-    <Constant Name="Col.Total" Value="120" />
-    <Constant Name="Col.Profit" Value="110" />
-    <Constant Name="Col.Reason" Value="300" />
+    <Constant Name="Col.Icon" Value="80" />
+    <Constant Name="Col.Qty" Value="70" />
+    <Constant Name="Col.Price" Value="90" />
+    <Constant Name="Col.Total" Value="105" />
+    <Constant Name="Col.Profit" Value="100" />
+    <Constant Name="Col.Reason" Value="370" />
     <!-- Reason column plus its 25 left margin: the profit hint sits left of it. -->
-    <Constant Name="Col.ReasonBlock" Value="325" />
+    <Constant Name="Col.ReasonBlock" Value="395" />
     <Constant Name="Row.Height" Value="50" />
   </Constants>
   <Window>
@@ -58,14 +59,22 @@
                 <ListPanel Id="Body" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="30" MarginRight="30" MarginBottom="25" StackLayout.LayoutMethod="VerticalTopToBottom">
                   <Children>
 
-                    <!--1. Title and context line-->
+                    <!--1. Title and context line. Run arrows follow the vanilla encyclopedia back/forward buttons (SandBox/GUI/Prefabs/Encyclopedia/EncyclopediaBar.xml): ButtonRightBigArrowBrush1 is the unflipped arrow_large_pointing_left (points left) and sits on the left, ButtonLeftBigArrowBrush1 is flipped (points right). Both have a Disabled style (Native/GUI/Brushes/Main.xml), so IsEnabled=false dims them; widget AlphaFactor did not dim the small arrow brushes (rig job 20261215-103423-2938).-->
                     <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="65" MarginTop="5" Brush="Popup.Title.Text" Text="@TitleText" />
 
                     <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="40" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight" IsVisible="@HasRuns">
                       <Children>
-                        <ButtonWidget Id="NewerButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Arrow.Width" SuggestedHeight="!Arrow.Height" VerticalAlignment="Center" Brush="ButtonLeftArrowBrush1" Command.Click="ExecuteShowNewer" IsEnabled="@CanShowNewer" />
+                        <ButtonWidget Id="NewerButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Arrow.Width" SuggestedHeight="!Arrow.Height" VerticalAlignment="Center" Brush="ButtonRightBigArrowBrush1" Command.Click="ExecuteShowNewer" IsEnabled="@CanShowNewer">
+                          <Children>
+                            <HintWidget DataSource="{NewerHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                          </Children>
+                        </ButtonWidget>
                         <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginLeft="15" MarginRight="15" VerticalAlignment="Center" Brush="Popup.Description.Text" Text="@ContextText" />
-                        <ButtonWidget Id="OlderButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Arrow.Width" SuggestedHeight="!Arrow.Height" VerticalAlignment="Center" Brush="ButtonRightArrowBrush1" Command.Click="ExecuteShowOlder" IsEnabled="@CanShowOlder" />
+                        <ButtonWidget Id="OlderButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Arrow.Width" SuggestedHeight="!Arrow.Height" VerticalAlignment="Center" Brush="ButtonLeftBigArrowBrush1" Command.Click="ExecuteShowOlder" IsEnabled="@CanShowOlder">
+                          <Children>
+                            <HintWidget DataSource="{OlderHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                          </Children>
+                        </ButtonWidget>
                       </Children>
                     </ListPanel>
 
@@ -79,7 +88,10 @@
                     <ListPanel Id="Report" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="VerticalTopToBottom" IsVisible="@HasRuns">
                       <Children>
 
-                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="10" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                        <!--Section subtitle (SandBox/GUI/Brushes/Clan.xml, used in ClanPartiesRightPanel.xml line 122); the brush centres, so left is set here.-->
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="8" Brush="Clan.Subtitle.Text" Brush.TextHorizontalAlignment="Left" Text="@SummaryHeader" />
+
+                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="6" StackLayout.LayoutMethod="HorizontalLeftToRight">
                           <Children>
 
                             <!--Net gold-->
@@ -88,7 +100,7 @@
                                 <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
                                   <Children>
                                     <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="220" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@NetGoldLabel" />
-                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.FontColor="@NetGoldColor" Text="@NetGoldText" />
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="170" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.TextHorizontalAlignment="Right" Brush.FontColor="@NetGoldColor" Text="@NetGoldText" />
                                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="30" SuggestedHeight="30" MarginLeft="8" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
                                   </Children>
                                 </ListPanel>
@@ -102,7 +114,7 @@
                                 <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
                                   <Children>
                                     <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="260" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@ProfitLabel" />
-                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.FontColor="@ProfitColor" Text="@ProfitText" />
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="170" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.TextHorizontalAlignment="Right" Brush.FontColor="@ProfitColor" Text="@ProfitText" />
                                     <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="30" SuggestedHeight="30" MarginLeft="8" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
                                   </Children>
                                 </ListPanel>
@@ -150,7 +162,7 @@
                                 <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
                                   <Children>
                                     <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="260" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@SpeedLabel" />
-                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.FontColor="@SpeedColor" Text="@SpeedText" />
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="170" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.TextHorizontalAlignment="Right" Brush.FontColor="@SpeedColor" Text="@SpeedText" />
                                   </Children>
                                 </ListPanel>
                                 <HintWidget DataSource="{SpeedHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
@@ -163,8 +175,10 @@
                         <!--Aborted note-->
                         <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="6" Brush="Popup.Description.Text" Text="@AbortedText" IsVisible="@IsAborted" />
 
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="12" Brush="Clan.Subtitle.Text" Brush.TextHorizontalAlignment="Left" Text="@GoodsHeader" />
+
                         <!--3. Tabs (ClanScreen.xml line 135 pattern)-->
-                        <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginTop="10" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                        <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginTop="6" StackLayout.LayoutMethod="HorizontalLeftToRight">
                           <Children>
                             <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Header.Tab.Center.Width.Scaled" SuggestedHeight="!Header.Tab.Center.Height.Scaled" Brush="Header.Tab.Center" Command.Click="ExecuteSelectBought" IsSelected="@IsBoughtSelected" UpdateChildrenStates="true">
                               <Children>
@@ -190,9 +204,36 @@
                             <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Icon" />
                             <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="InventoryHeaderFontBrush" Brush.TextVerticalAlignment="Center" Text="@ColumnItem" />
                             <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Qty" Brush="InventoryHeaderFontBrush" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ColumnQuantity" />
-                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Price" Brush="InventoryHeaderFontBrush" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ColumnPrice" />
-                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Total" Brush="InventoryHeaderFontBrush" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ColumnTotal" />
-                            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Profit" Brush="InventoryHeaderFontBrush" Brush.TextHorizontalAlignment="Right" Brush.TextVerticalAlignment="Center" Text="@ColumnProfit" />
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Price">
+                              <Children>
+                                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" Brush="InventoryHeaderFontBrush" Brush.TextVerticalAlignment="Center" Text="@ColumnPrice" />
+                                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="22" SuggestedHeight="22" MarginLeft="4" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
+                                  </Children>
+                                </ListPanel>
+                              </Children>
+                            </Widget>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Total">
+                              <Children>
+                                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" Brush="InventoryHeaderFontBrush" Brush.TextVerticalAlignment="Center" Text="@ColumnTotal" />
+                                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="22" SuggestedHeight="22" MarginLeft="4" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
+                                  </Children>
+                                </ListPanel>
+                              </Children>
+                            </Widget>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Profit">
+                              <Children>
+                                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" Brush="InventoryHeaderFontBrush" Brush.TextVerticalAlignment="Center" Text="@ColumnProfit" />
+                                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="22" SuggestedHeight="22" MarginLeft="4" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
+                                  </Children>
+                                </ListPanel>
+                              </Children>
+                            </Widget>
                             <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Col.Reason" MarginLeft="25" Brush="InventoryHeaderFontBrush" Brush.TextVerticalAlignment="Center" Text="@ColumnReason" />
                           </Children>
                         </ListPanel>
