@@ -121,14 +121,17 @@ namespace AutoTrader.UI
             _movie = null;
             _viewModel = null;
 
-            // Reverse of Open: lose focus, leave the screen, release the movie, finalize the VM.
+            // The movie goes first: RemoveLayer finalizes the layer, which asserts "Movie was not released
+            // before finalizing layer". Then lose focus, leave the screen, finalize the VM.
+            Guard(() => { if (layer != null && movie != null) { layer.ReleaseMovie(movie); } });
             Guard(() => { if (layer != null) { layer.IsFocusLayer = false; ScreenManager.TryLoseFocus(layer); } });
             Guard(() => { if (layer != null && screen != null) { screen.RemoveLayer(layer); } });
-            Guard(() => { if (layer != null && movie != null) { layer.ReleaseMovie(movie); } });
             Guard(() => { if (viewModel != null) { viewModel.OnFinalize(); } });
             Guard(RestoreTime);
             // The sprite categories are shared with whichever screen is on top now; only unload them while
-            // our screen still is the top one (otherwise a new screen may already draw from them).
+            // our screen still is the top one (otherwise a new screen may already draw from them). Deliberate:
+            // after a screen change they stay loaded once (a small, bounded leak) rather than risk pulling
+            // sprites from under the new screen.
             bool screenStillOnTop = screen != null && ScreenManager.TopScreen == screen;
             Guard(() => UnloadSpriteCategories(screenStillOnTop));
         }

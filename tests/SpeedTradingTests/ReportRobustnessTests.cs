@@ -103,6 +103,14 @@ namespace SpeedTradingTests
             Assert.Equal(expected, ReportCulture.FromLanguageId(languageId).TwoLetterISOLanguageName);
         }
 
+        [Fact]
+        public void Culture_LatinAmericanSpanishIsLatinAmerican()
+        {
+            var culture = ReportCulture.FromLanguageId("Espa\u00f1ol (LA)");
+            Assert.Equal("es-419", culture.Name);
+            Assert.Equal("1,234", 1234.ToString("N0", culture));
+        }
+
         [Theory]
         [InlineData(null)]
         [InlineData("")]

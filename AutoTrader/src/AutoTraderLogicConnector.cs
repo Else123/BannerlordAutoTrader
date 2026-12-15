@@ -35,6 +35,7 @@ namespace AutoTrader
         private int _inventoryDisplayRefreshTicks;
         // Distance to each other town, read once per run for the trade report (cleared in InitInventory).
         private readonly Dictionary<Town, float> _reportTownDistances = new Dictionary<Town, float>();
+        private bool _reportScanFailureLogged;
 
         bool ILogicConnector.IsCaravan { get { return _isCaravan; } set { _isCaravan = value; } }
         bool ILogicConnector.IsBuying { get { return _isBuying; } set { _isBuying = value; } }
@@ -86,7 +87,7 @@ namespace AutoTrader
 
         public bool InitInventory()
         {
-            _reportTownDistances.Clear();
+            ReleaseRunCaches();
             RefreshQuestDemands();
             var merchantType = GetMerchantType();
             if (merchantType == MerchantType.Town)

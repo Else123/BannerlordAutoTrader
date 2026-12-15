@@ -108,9 +108,38 @@ namespace AutoTrader
             return offers;
         }
 
+        public void ReleaseRunCaches()
+        {
+            _reportTownDistances.Clear();
+            _reportScanFailureLogged = false;
+        }
+
+        // Never throws: whatever could be read is returned, the report simply shows fewer nearby prices.
         public IReadOnlyList<MarketOffer> GetNearbyReportOffers()
         {
             var offers = new List<MarketOffer>();
+            try
+            {
+                ReadNearbyReportOffers(offers);
+            }
+            catch (Exception e)
+            {
+                LogReportScanFailure(e);
+            }
+            return offers;
+        }
+
+        private void LogReportScanFailure(Exception e)
+        {
+            if (!_reportScanFailureLogged)
+            {
+                _reportScanFailureLogged = true;
+                AutoTraderHelpers.PrintDebugMessage("Trade report: a nearby price could not be read (first failure of this run): " + e.ToString());
+            }
+        }
+
+        private void ReadNearbyReportOffers(List<MarketOffer> offers)
+        {
             Settlement current = _isCaravan ? null : Settlement.CurrentSettlement;
             Town currentTown = current != null && current.IsTown ? current.Town : null;
             bool unlimitedRadius = AutoTraderConfig.UseWeightedValue || AutoTraderConfig.SearchRadiusValue > 999;
@@ -139,12 +168,12 @@ namespace AutoTrader
                     float price = town.MarketData.GetPrice(_currentItemRosterElement.EquipmentElement.Item, PartyBase.MainParty.MobileParty, true);
                     offers.Add(new MarketOffer((int)price, distance, town.Name.ToString()));
                 }
-                catch (Exception)
+                catch (Exception e)
                 {
                     // One unreadable town only drops its own offer; the report is a courtesy, not a trade input.
+                    LogReportScanFailure(e);
                 }
             }
-            return offers;
         }
 
         public int GetItemPrice()

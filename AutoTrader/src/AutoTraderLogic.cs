@@ -77,6 +77,8 @@ namespace AutoTrader
         // (ProcessTransaction), where the sell pass holds goods back, and by the warehouse.
         private readonly TradeReportRecorder _report = new TradeReportRecorder();
         // Every recorder call goes through this: a failing report switches itself off, never the run.
+        // Set when the optional nearby-price scan failed; the rest of the run skips it (the report stays on).
+        private bool _nearbyScanFailed;
         private readonly TradeReportGuard _reportGuard = new TradeReportGuard(AutoTraderHelpers.PrintDebugMessage);
         // Report reason and purchase record of the unit CanBuy/CanSell just approved; booked with it.
         private ReportReason _pendingReason;
@@ -128,6 +130,7 @@ namespace AutoTrader
             LogEffectiveSettings();
             ComputeMountBudgets();
             _reportGuard.Reset();
+            _nearbyScanFailed = false;
             float weightBefore = _lastWeight;
             _reportGuard.Run("begin", () => _report.Begin(_logicConnector.GetTradePlaceName(), _logicConnector.GetCampaignDay(),
                 _fleetFiguresActive, initialGold, weightBefore, _logicConnector.GetPartySpeed()));
@@ -174,6 +177,7 @@ namespace AutoTrader
             {
                 // Unset trading state
                 IsTradingActive = false;
+                _logicConnector.ReleaseRunCaches();
             }
             return CloseReport(initialGold, startAvailableGold, aborted);
         }
@@ -427,7 +431,20 @@ namespace AutoTrader
                 }
 
                 var nearby = new List<NearbyPrice>();
-                IReadOnlyList<MarketOffer> offers = getOffers();
+                // The nearby prices are optional: a failed scan leaves the line without them and the report on.
+                IReadOnlyList<MarketOffer> offers = null;
+                if (!_nearbyScanFailed)
+                {
+                    try
+                    {
+                        offers = getOffers();
+                    }
+                    catch (Exception e)
+                    {
+                        _nearbyScanFailed = true;
+                        AutoTraderHelpers.PrintDebugMessage("Trade report: nearby prices skipped for the rest of this run: " + e.ToString());
+                    }
+                }
                 if (offers != null)
                 {
                     foreach (MarketOffer offer in offers)
@@ -711,8 +728,11 @@ namespace AutoTrader
                 summary += " " + new TextObject("{=AutoTrader_Msg_TradeSummaryStored}Stored {COUNT} in the warehouse (merchant out of gold).")
                     .SetTextVariable("COUNT", _storedUnits.ToString()).ToString();
             }
-            // Points to the window that holds the details (rubric 8).
-            summary += " " + new TextObject(AutoTrader.Report.ReportTexts.ChatSuffix).ToString();
+            // Points to the window that holds the details (rubric 8), only when the run's report will be kept.
+            if (!_reportGuard.Disabled && _report.HasLines)
+            {
+                summary += " " + new TextObject(AutoTrader.Report.ReportTexts.ChatSuffix).ToString();
+            }
             AutoTraderHelpers.PrintMessage(summary);
         }
 

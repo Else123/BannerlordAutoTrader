@@ -22,6 +22,12 @@ namespace AutoTrader.Report
             get { return _report != null; }
         }
 
+        /// <summary>True while a report is open and has at least one line (it would be kept in the history).</summary>
+        public bool HasLines
+        {
+            get { return _report != null && _report.Lines.Count > 0; }
+        }
+
         /// <summary>Starts a new report; an unclosed earlier one is discarded.</summary>
         public void Begin(string town, int day, bool atSea, int goldBefore, float weightBefore, float speedBefore)
         {

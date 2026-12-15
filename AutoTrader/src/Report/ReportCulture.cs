@@ -19,7 +19,7 @@ namespace AutoTrader.Report
             { "Fran\u00e7ais", "fr" },
             { "Italiano", "it" },
             { "Polski", "pl" },
-            { "Espa\u00f1ol (LA)", "es" },
+            { "Espa\u00f1ol (LA)", "es-419" }, // Latin America; resolves on net48 (NLS) and net10 (ICU), checked
             { "Portugu\u00eas (BR)", "pt-BR" },
             { "T\u00fcrk\u00e7e", "tr" },
             { "\u0420\u0443\u0441\u0441\u043a\u0438\u0439", "ru" },
