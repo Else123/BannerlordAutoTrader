@@ -21,6 +21,7 @@ namespace AutoTrader.UI
             }
             catch (Exception e)
             {
+                AutoTraderHelpers.LogError("UiExtensionBridge.Register", e);
                 // Not PrintDebugMessage: the debug setting is not read yet at module load, so it would always be silent.
                 TaleWorlds.Library.Debug.Print("AutoTraderSpeed: UIExtenderEx unavailable (" + e.GetType().Name + ": " + e.Message
                     + "): the trade report button is disabled, everything else is unaffected");

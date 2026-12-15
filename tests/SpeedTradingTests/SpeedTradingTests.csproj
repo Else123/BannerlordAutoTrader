@@ -26,6 +26,7 @@
     <Compile Include="..\..\AutoTrader\src\Warehouse\DepositLedger.cs" Link="Warehouse\DepositLedger.cs" />
     <Compile Include="..\..\AutoTrader\src\Warehouse\DepositUndoPlanner.cs" Link="Warehouse\DepositUndoPlanner.cs" />
     <Compile Include="..\..\AutoTrader\src\Smithing\HardwoodTarget.cs" Link="Smithing\HardwoodTarget.cs" />
+    <Compile Include="..\..\AutoTrader\src\Diagnostics\ProofLines.cs" Link="Diagnostics\ProofLines.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\SellGate.cs" Link="Trading\SellGate.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\BuyGate.cs" Link="Trading\BuyGate.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\BuyRanking.cs" Link="Trading\BuyRanking.cs" />
@@ -35,6 +36,8 @@
     <Compile Include="..\..\AutoTrader\src\Trading\StackKey.cs" Link="Trading\StackKey.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\LossFloor.cs" Link="Trading\LossFloor.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\CashFloor.cs" Link="Trading\CashFloor.cs" />
+    <Compile Include="..\..\AutoTrader\src\Trading\FoodReserve.cs" Link="Trading\FoodReserve.cs" />
+    <Compile Include="..\..\AutoTrader\src\Trading\FoodRunLog.cs" Link="Trading\FoodRunLog.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\SellRules.cs" Link="Trading\SellRules.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\TradeBuffer.cs" Link="Trading\TradeBuffer.cs" />
     <Compile Include="..\..\AutoTrader\src\Menu\MenuPlacement.cs" Link="Menu\MenuPlacement.cs" />

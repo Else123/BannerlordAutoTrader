@@ -12,6 +12,7 @@
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
+    <ModVersion>1.5.7</ModVersion>
     <NuGetPackageImportStamp>
     </NuGetPackageImportStamp>
   </PropertyGroup>
@@ -214,6 +215,7 @@
     <Compile Include="UI\UiExtensionBridge.cs" />
     <Compile Include="UI\TradeReportButtonMixin.cs" />
     <Compile Include="UI\TradeReportButtonPatch.cs" />
+    <Compile Include="Diagnostics\ProofLines.cs" />
     <Compile Include="Trading\SellGate.cs" />
     <Compile Include="Trading\BuyGate.cs" />
     <Compile Include="Trading\BuyRanking.cs" />
@@ -223,6 +225,8 @@
     <Compile Include="Trading\StackKey.cs" />
     <Compile Include="Trading\LossFloor.cs" />
     <Compile Include="Trading\CashFloor.cs" />
+    <Compile Include="Trading\FoodReserve.cs" />
+    <Compile Include="Trading\FoodRunLog.cs" />
     <Compile Include="CashFloorApi.cs" />
     <Compile Include="Trading\SellRules.cs" />
     <Compile Include="Trading\TradeBuffer.cs" />
@@ -245,6 +249,37 @@
     </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!--
+    Version stamp for the proof log's session line: AssemblyVersion/AssemblyInformationalVersion = "<ModVersion>+<short git commit>"
+    ("-dirty" with uncommitted changes, "unknown" when git is not available). ModVersion must match SubModule.xml.
+  -->
+  <Target Name="StampVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <GitCommit>unknown</GitCommit>
+      <GitDirty></GitDirty>
+    </PropertyGroup>
+    <Exec Command="git rev-parse --short HEAD" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true" ContinueOnError="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitCommitOutput" />
+      <Output TaskParameter="ExitCode" PropertyName="GitCommitExit" />
+    </Exec>
+    <PropertyGroup Condition="'$(GitCommitExit)' == '0' And '$(GitCommitOutput)' != ''">
+      <GitCommit>$(GitCommitOutput.Trim())</GitCommit>
+    </PropertyGroup>
+    <Exec Condition="'$(GitCommit)' != 'unknown'" Command="git diff --quiet HEAD" WorkingDirectory="$(MSBuildProjectDirectory)" IgnoreExitCode="true" ContinueOnError="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="GitDiffExit" />
+    </Exec>
+    <PropertyGroup Condition="'$(GitDiffExit)' == '1'">
+      <GitDirty>-dirty</GitDirty>
+    </PropertyGroup>
+    <ItemGroup>
+      <StampLine Include="[assembly: System.Reflection.AssemblyVersion(&quot;$(ModVersion).0&quot;)]" />
+      <StampLine Include="[assembly: System.Reflection.AssemblyInformationalVersion(&quot;$(ModVersion)+$(GitCommit)$(GitDirty)&quot;)]" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)VersionStamp.g.cs" Lines="@(StampLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)VersionStamp.g.cs" />
+    </ItemGroup>
+  </Target>
   <!-- Post-build: Copy to Bannerlord Modules directory with correct structure -->
   <Target Name="CopyToBannerlord" AfterTargets="Build">
     <PropertyGroup>

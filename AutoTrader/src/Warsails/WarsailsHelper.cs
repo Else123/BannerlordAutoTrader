@@ -118,6 +118,7 @@ namespace AutoTrader.Warsails
             }
             catch (Exception ex)
             {
+                AutoTraderHelpers.LogError("WarsailsHelper.GetFleetCargoCapacity", ex);
                 AutoTraderHelpers.PrintDebugMessage($"WarsailsHelper: Error getting fleet capacity: {ex.Message}");
                 AutoTraderHelpers.PrintDebugMessage($"WarsailsHelper: Stack trace: {ex.StackTrace}");
                 return 0;
@@ -177,6 +178,7 @@ namespace AutoTrader.Warsails
             }
             catch (Exception ex)
             {
+                AutoTraderHelpers.LogError("WarsailsHelper.GetFleetTotalWeightCarried", ex);
                 AutoTraderHelpers.PrintDebugMessage($"WarsailsHelper: Error getting fleet total weight: {ex.Message}");
                 AutoTraderHelpers.PrintDebugMessage($"WarsailsHelper: Stack trace: {ex.StackTrace}");
                 return 0;
@@ -207,6 +209,7 @@ namespace AutoTrader.Warsails
             }
             catch (Exception ex)
             {
+                AutoTraderHelpers.LogError("WarsailsHelper.GetItemSeaWeight", ex);
                 AutoTraderHelpers.PrintDebugMessage($"WarsailsHelper: Error getting the sea weight: {ex.Message}");
                 return -1f;
             }

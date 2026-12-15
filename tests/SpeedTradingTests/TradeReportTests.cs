@@ -443,12 +443,12 @@ namespace SpeedTradingTests
         [Fact]
         public void Gates_CarryCodes()
         {
-            var sell = new SellSettings(3, true, false, 0, 0, 0, true, false, 0, 10, 3, 50, 50, false);
+            var sell = new SellSettings(3, true, false, 0, 0, 0, true, false, 0, 10, 3, 1.0, 50, 50, false);
             var horse = new ItemView(100, 1, 1, false, false, false, 0, false, true, false, false, false, false, false, false);
             Assert.Equal(ReportReason.SpareMount, SellGate.Evaluate(horse, sell, new SellBudgets(1, 0, 0, 0, 0)).Code);
             Assert.Equal(ReportReason.NeededForUpgradesOrSpeed, SellGate.Evaluate(horse, sell, new SellBudgets(0, 0, 0, 0, 0)).Code);
 
-            var buy = new BuySettings(true, true, false, false, false, false, 0, 0, 0, 0, true, 1, 3, 50, 50);
+            var buy = new BuySettings(true, true, false, false, false, false, 0, 0, 0, 0, true, 1, 1, 5, 14, false, 1.0, true, 50, 50);
             Assert.Equal(ReportReason.RidingMountForSpeed, BuyGate.Evaluate(horse, buy, new BuyBudgets(1, 0), 0).Code);
             Assert.Equal(ReportReason.None, BuyGate.Evaluate(horse, buy, new BuyBudgets(0, 0), 0).Code);
         }

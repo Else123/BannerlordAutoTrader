@@ -38,6 +38,7 @@ namespace AutoTrader.UI
         private string _cargoText = string.Empty;
         private string _speedText = string.Empty;
         private string _cashFloorText = string.Empty;
+        private string _grainReserveText = string.Empty;
         private string _speedColor = ColorOf(ReportStatus.Neutral);
         private string _boughtTabText = string.Empty;
         private string _soldTabText = string.Empty;
@@ -78,6 +79,7 @@ namespace AutoTrader.UI
             CargoLabel = new TextObject(ReportTexts.LabelCargo).ToString();
             SpeedLabel = new TextObject(ReportTexts.LabelSpeed).ToString();
             CashFloorLabel = new TextObject(ReportTexts.LabelCashFloor).ToString();
+            GrainReserveLabel = new TextObject(ReportTexts.LabelGrainReserve).ToString();
             ColumnItem = new TextObject(ReportTexts.ColumnItem).ToString();
             ColumnQuantity = new TextObject(ReportTexts.ColumnQuantity).ToString();
             ColumnPrice = new TextObject(ReportTexts.ColumnPrice).ToString();
@@ -88,6 +90,7 @@ namespace AutoTrader.UI
             CargoHint = new HintViewModel(new TextObject(ReportTexts.HintCargo), null);
             SpeedHint = new HintViewModel(new TextObject(ReportTexts.HintSpeed), null);
             CashFloorHint = new HintViewModel(new TextObject(ReportTexts.HintCashFloor), null);
+            GrainReserveHint = new HintViewModel(new TextObject(ReportTexts.HintGrainReserve), null);
             NetGoldHint = new HintViewModel(new TextObject(ReportTexts.HintNetGold), null);
             ProfitHint = new HintViewModel(new TextObject(ReportTexts.HintRealisedProfit), null);
             // The run arrows and the corner close button have no text label, so they need a hint (rubric 5).
@@ -139,6 +142,7 @@ namespace AutoTrader.UI
                 SpeedText = _view.SpeedBeforeText + " -> " + _view.SpeedAfterText + " (" + _view.SpeedDeltaText + ")";
                 SpeedColor = ColorOf(_view.SpeedStatus);
                 CashFloorText = _view.CashFloorText;
+                GrainReserveText = _view.GrainReserveText;
                 IsAborted = _view.Aborted;
                 BoughtTabText = TabText(ReportTexts.TabBought, _view.Bought.Count);
                 SoldTabText = TabText(ReportTexts.TabSold, _view.Sold.Count);
@@ -164,6 +168,7 @@ namespace AutoTrader.UI
             }
             catch (Exception e)
             {
+                AutoTraderHelpers.LogError("TradeReportVM.GameCulture", e);
                 AutoTraderHelpers.PrintDebugMessage("Trade report: language lookup failed, using invariant numbers: " + e.Message);
                 return CultureInfo.InvariantCulture;
             }
@@ -194,24 +199,33 @@ namespace AutoTrader.UI
 
         // --- commands --------------------------------------------------------
 
-        public void ExecuteSelectBought() { SelectTab(TabBought); }
-        public void ExecuteSelectSold() { SelectTab(TabSold); }
-        public void ExecuteSelectKept() { SelectTab(TabKept); }
+        public void ExecuteSelectBought() { SelectTab(TabBought); ProofTab("bought"); }
+        public void ExecuteSelectSold() { SelectTab(TabSold); ProofTab("sold"); }
+        public void ExecuteSelectKept() { SelectTab(TabKept); ProofTab("kept"); }
+
+        // Proof log: the click and its result (the tab now shown and its row count).
+        private void ProofTab(string tab)
+        {
+            AutoTraderHelpers.Proof("ui", "click tab " + tab + " -> run " + (_runIndex + 1) + "/" + _history.Count + " rows=" + _rows.Count);
+        }
 
         /// <summary>"&lt;": the next newer run.</summary>
         public void ExecuteShowNewer()
         {
             if (CanShowNewer) { ShowRun(_runIndex - 1); }
+            AutoTraderHelpers.Proof("ui", "click newer run -> run " + (_runIndex + 1) + "/" + _history.Count);
         }
 
         /// <summary>"&gt;": the next older run.</summary>
         public void ExecuteShowOlder()
         {
             if (CanShowOlder) { ShowRun(_runIndex + 1); }
+            AutoTraderHelpers.Proof("ui", "click older run -> run " + (_runIndex + 1) + "/" + _history.Count);
         }
 
         public void ExecuteClose()
         {
+            AutoTraderHelpers.Proof("ui", "click close/done");
             if (_close != null) { _close(); }
         }
 
@@ -240,6 +254,7 @@ namespace AutoTrader.UI
         [DataSourceProperty] public string CargoLabel { get; }
         [DataSourceProperty] public string SpeedLabel { get; }
         [DataSourceProperty] public string CashFloorLabel { get; }
+        [DataSourceProperty] public string GrainReserveLabel { get; }
         [DataSourceProperty] public string ColumnItem { get; }
         [DataSourceProperty] public string ColumnQuantity { get; }
         [DataSourceProperty] public string ColumnPrice { get; }
@@ -249,6 +264,7 @@ namespace AutoTrader.UI
         [DataSourceProperty] public HintViewModel CargoHint { get; }
         [DataSourceProperty] public HintViewModel SpeedHint { get; }
         [DataSourceProperty] public HintViewModel CashFloorHint { get; }
+        [DataSourceProperty] public HintViewModel GrainReserveHint { get; }
         [DataSourceProperty] public HintViewModel NetGoldHint { get; }
         [DataSourceProperty] public HintViewModel ProfitHint { get; }
         [DataSourceProperty] public HintViewModel NewerHint { get; }
@@ -322,6 +338,13 @@ namespace AutoTrader.UI
         {
             get { return _cashFloorText; }
             private set { if (_cashFloorText != value) { _cashFloorText = value; OnPropertyChangedWithValue(value, "CashFloorText"); } }
+        }
+
+        [DataSourceProperty]
+        public string GrainReserveText
+        {
+            get { return _grainReserveText; }
+            private set { if (_grainReserveText != value) { _grainReserveText = value; OnPropertyChangedWithValue(value, "GrainReserveText"); } }
         }
 
         [DataSourceProperty]

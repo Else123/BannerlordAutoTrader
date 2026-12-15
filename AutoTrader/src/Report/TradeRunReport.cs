@@ -30,6 +30,9 @@ namespace AutoTrader.Report
         public ReportAction Action { get; internal set; }
         public int Quantity { get; internal set; }
 
+        /// <summary>Kept only: units of the stack held back when the rule applied. For the proof log; not shown, not stored in the history.</summary>
+        public int KeptUnits { get; internal set; }
+
         /// <summary>Total gold of the units of this line (0 for Kept).</summary>
         public int Total { get; internal set; }
 
@@ -72,6 +75,10 @@ namespace AutoTrader.Report
 
         /// <summary>The cash floor C of the run (Trading.CashFloor); null for a report stored before it was recorded.</summary>
         public int? CashFloor { get; internal set; }
+
+        /// <summary>Days the grain lasts after the run and the grain reserve R (SPEC-GRAIN-RESERVE.md); null for a report stored before it was recorded.</summary>
+        public int? GrainDays { get; internal set; }
+        public int? GrainTarget { get; internal set; }
 
         /// <summary>The run stopped on an error; the lines hold what was booked until then.</summary>
         public bool Aborted { get; internal set; }

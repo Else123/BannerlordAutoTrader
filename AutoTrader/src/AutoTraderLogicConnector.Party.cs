@@ -292,6 +292,40 @@ namespace AutoTrader
             return result > 0.0 ? result : 0.0;
         }
 
+        public int GetFoodUnits()
+        {
+            return MobileParty.MainParty.ItemRoster.TotalFood;
+        }
+
+        public int GetGrainCount()
+        {
+            return PartyBase.MainParty.ItemRoster.GetItemNumber(DefaultItems.Grain);
+        }
+
+        public IReadOnlyList<KeyValuePair<string, int>> GetHeldFood()
+        {
+            var held = new List<KeyValuePair<string, int>>();
+            foreach (ItemRosterElement element in PartyBase.MainParty.ItemRoster)
+            {
+                ItemObject item = element.EquipmentElement.Item;
+                if (item == null || element.Amount <= 0 || !AutoTraderHelpers.IsConsumable(item))
+                {
+                    continue;
+                }
+                string name = item.Name.ToString();
+                int index = held.FindIndex(h => h.Key == name);
+                if (index < 0)
+                {
+                    held.Add(new KeyValuePair<string, int>(name, element.Amount));
+                }
+                else
+                {
+                    held[index] = new KeyValuePair<string, int>(name, held[index].Value + element.Amount);
+                }
+            }
+            return held;
+        }
+
         public int GetHardwoodCount()
         {
             return PartyBase.MainParty.ItemRoster.GetItemNumber(DefaultItems.HardWood);

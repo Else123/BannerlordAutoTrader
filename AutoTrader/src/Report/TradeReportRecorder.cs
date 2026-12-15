@@ -37,6 +37,16 @@ namespace AutoTrader.Report
             }
         }
 
+        /// <summary>Notes the days the grain lasts at the end of the run and the grain reserve R.</summary>
+        public void SetGrainReserve(int grainDays, int target)
+        {
+            if (_report != null)
+            {
+                _report.GrainDays = grainDays;
+                _report.GrainTarget = target;
+            }
+        }
+
         /// <summary>Starts a new report; an unclosed earlier one is discarded.</summary>
         public void Begin(string town, int day, bool atSea, int goldBefore, float weightBefore, float speedBefore)
         {
@@ -124,7 +134,7 @@ namespace AutoTrader.Report
         /// (<see cref="ReportReasons.IsReportedKeep"/>), and only the first one per stack.
         /// </summary>
         /// <returns>True when a new kept line was added.</returns>
-        public bool RecordKept(string stackKey, string itemId, string itemName, ReportReason reason, string detail)
+        public bool RecordKept(string stackKey, string itemId, string itemName, ReportReason reason, string detail, int keptUnits = 0)
         {
             if (_report == null || !ReportReasons.IsReportedKeep(reason))
             {
@@ -135,7 +145,7 @@ namespace AutoTrader.Report
                 return false;
             }
 
-            GetOrAddLine(ReportAction.Kept, stackKey, itemId, itemName, reason, detail);
+            GetOrAddLine(ReportAction.Kept, stackKey, itemId, itemName, reason, detail).KeptUnits = keptUnits;
             return true;
         }
 

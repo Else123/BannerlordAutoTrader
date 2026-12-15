@@ -77,6 +77,9 @@ namespace AutoTrader.Report
         /// <summary>The cash floor C, grouped; "-" for a run stored before it was recorded.</summary>
         public string CashFloorText { get; internal set; }
 
+        /// <summary>"6 / 5": days the grain lasts after the run and the grain reserve; a dash when not recorded.</summary>
+        public string GrainReserveText { get; internal set; }
+
         public string SpeedBeforeText { get; internal set; }
         public string SpeedAfterText { get; internal set; }
         public ReportStatus SpeedStatus { get; internal set; }

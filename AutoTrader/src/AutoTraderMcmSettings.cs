@@ -130,7 +130,7 @@ namespace AutoTrader
         public int MinResaleProfitPercent { get; set; } = Trading.MinResaleProfit.DefaultMinPercent;
 
         [SettingPropertyBool("{=AutoTrader_Mcm_SellHeldGoodsWhenShort_Name}Sell held goods when cash is short", Order = 11, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_SellHeldGoodsWhenShort_Hint}When the gold is still below the cash floor (wages for the days you keep, plus the food missing for five days) after the normal sales, trade goods you hold are sold, even at a loss, until you have twice the floor. Off: held goods are never sold for this reason. Food first and the never-starve rule stay active.")]
+            HintText = "{=AutoTrader_Mcm_SellHeldGoodsWhenShort_Hint}When the gold is still below the cash floor (wages for the days you keep, plus the grain missing for the grain reserve) after the normal sales, trade goods you hold are sold, even at a loss, until you have twice the floor. Off: held goods are never sold for this reason. Food first and the never-starve rule stay active.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public bool SellHeldGoodsWhenShort { get; set; } = true;
 
@@ -225,19 +225,25 @@ namespace AutoTrader
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public bool Resupply { get; set; } = true;
 
-        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepFoodDays_Name}Keep food for (days)", 0, 60, "0", Order = 3, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_KeepFoodDays_Hint}The food floor: never sell food below this many days of marching, and restock up to it. " +
-                "Scales with the party, unlike a fixed item count.")]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepGrainDays_Name}Grain reserve (days)", 0, 30, "0", Order = 3, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepGrainDays_Hint}Days of grain the party always keeps, a floor that is never undercut. The restock buys grain up to this in every gold band, " +
+                "grain below it is never sold, and the cash floor holds back the gold for the missing days. Grain above it is an ordinary trade good. If the town has no grain, other food is bought only as a stopgap. 0 turns the reserve off.")]
+        [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
+        public int KeepGrainDays { get; set; } = 5;
+
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepFoodDays_Name}Keep food for (days)", 0, 60, "0", Order = 6, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepFoodDays_Hint}Top-up target for all food together, used only while your gold is comfortable (at least twice the cash floor) and \"Restock food automatically\" is on: " +
+                "the cheapest food (grain first) is bought until the food lasts this many days. Below comfortable only the grain reserve above applies. Scales with the party, unlike a fixed item count.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepFoodDays { get; set; } = 14;
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_KeepGrainsMax_Name}Max grain per stack", 0, 500, "0", Order = 4, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_KeepGrainsMax_Hint}Anti-hoarding cap for grain, applied only above the food reserve.")]
+            HintText = "{=AutoTrader_Mcm_KeepGrainsMax_Hint}Anti-hoarding cap for grain. With \"Restock food automatically\" on it never stops the reserve: the cap is raised to what the grain reserve needs. Grain above the cap may be sold.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepGrainsMax { get; set; } = 100;
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_KeepConsumablesMax_Name}Max other food per stack", 0, 200, "0", Order = 5, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_KeepConsumablesMax_Hint}Anti-hoarding cap per other food item, applied only above the food reserve.")]
+            HintText = "{=AutoTrader_Mcm_KeepConsumablesMax_Hint}Anti-hoarding cap per other food item (not grain). Other food is ordinary resale, not part of the reserve; more than this is sold and not bought.")]
         [SettingPropertyGroup(SuppliesGroup, GroupOrder = 3)]
         public int KeepConsumablesMax { get; set; } = 20;
 
@@ -352,6 +358,12 @@ namespace AutoTrader
         [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 6)]
         public bool DebugMode { get; set; } = false;
 
+        [SettingPropertyBool("{=AutoTrader_Mcm_ProofLog_Name}Proof log", Order = 1, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_ProofLog_Hint}On by default. Writes one short line per trade, held good, cash floor decision and click of the trade report " +
+                "to AutoTrader.log (Configs folder), so a play session can be checked afterwards. Contains no personal data. Does not slow trading down.")]
+        [SettingPropertyGroup(DiagnosticsGroup, GroupOrder = 6)]
+        public bool ProofLog { get; set; } = true;
+
         // --- 8. Trade report -------------------------------------------------
 
         [SettingPropertyBool(ReportTexts.McmShowAfterRunName, Order = 0, RequireRestart = false,
@@ -360,6 +372,45 @@ namespace AutoTrader
         // Renamed from ShowTradeReport (default was on): MCM stores a value under the property name, so saved
         // files with the old key keep every other setting and only this one falls back to its default (off).
         public bool OpenTradeReportAfterRun { get; set; } = false;
+
+        /// <summary>
+        /// Every setting of this page as name/value, for the proof log's session header. Read by reflection over the
+        /// properties this class declares, so a new setting shows up without touching the log code; a dropdown is its selected index.
+        /// </summary>
+        public static IEnumerable<KeyValuePair<string, string>> DumpValues()
+        {
+            AutoTraderMcmSettings s = Instance;
+            if (s == null)
+            {
+                yield break;
+            }
+            foreach (System.Reflection.PropertyInfo property in typeof(AutoTraderMcmSettings).GetProperties(
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly))
+            {
+                if (!property.CanRead || !property.CanWrite || property.GetIndexParameters().Length > 0)
+                {
+                    continue;
+                }
+                // One bad getter must not drop the rest of the dump (a yield may not sit in a try with a catch).
+                string text;
+                try
+                {
+                    object value = property.GetValue(s, null);
+                    System.Reflection.PropertyInfo selected = value == null ? null : value.GetType().GetProperty("SelectedIndex");
+                    if (selected != null)
+                    {
+                        value = selected.GetValue(value, null);
+                    }
+                    text = AutoTrader.Diagnostics.ProofLines.ValueText(value);
+                }
+                catch (System.Exception e)
+                {
+                    AutoTraderHelpers.LogError("AutoTraderMcmSettings.DumpValues " + property.Name, e);
+                    text = "?";
+                }
+                yield return new KeyValuePair<string, string>(property.Name, text);
+            }
+        }
 
         /// <summary>
         /// Translates this page into the effective <see cref="AutoTraderConfig"/> the logic reads.
@@ -414,6 +465,7 @@ namespace AutoTrader
             AutoTraderConfig.SellConsumablesValue = s.SellConsumables;
             AutoTraderConfig.ResupplyValue = s.Resupply;
             AutoTraderConfig.KeepFoodDaysValue = s.KeepFoodDays;
+            AutoTraderConfig.KeepGrainDaysValue = s.KeepGrainDays;
             AutoTraderConfig.KeepGrainsMaxValue = s.KeepGrainsMax;
             AutoTraderConfig.KeepConsumablesMaxValue = s.KeepConsumablesMax;
 
@@ -453,6 +505,7 @@ namespace AutoTrader
             AutoTraderConfig.CaravanCommissionPercentValue = s.CaravanCommission;
 
             AutoTraderConfig.DebugMode = s.DebugMode;
+            AutoTraderConfig.ProofLog = s.ProofLog;
             AutoTraderConfig.ShowTradeReport = s.OpenTradeReportAfterRun;
         }
 

@@ -1,7 +1,9 @@
 ﻿using System;
+using AutoTrader.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using TaleWorlds.CampaignSystem;
@@ -20,6 +22,15 @@ namespace AutoTrader
         // still be analysed after a restart.
         private static PlatformFilePath previousLogFilePath = new PlatformFilePath(EngineFilePaths.ConfigsPath, "AutoTrader.previous.log");
 
+        // The log is capped: past this size the file is moved to AutoTrader.previous.log (one generation) and a new one starts.
+        private const long MaxLogBytes = 20L * 1024 * 1024;
+        private static readonly LogSizeCap logSize = new LogSizeCap(MaxLogBytes);
+        // The session header (version, settings) is written again at the top of a rotated file.
+        private static readonly List<string> sessionLines = new List<string>();
+        private static bool rotating;
+        private static bool rotationFailed;
+        private static readonly object logLock = new object();
+
         public static void Initialize()
         {
             if (FileHelper.FileExists(AutoTraderHelpers.debugLogFilePath))
@@ -31,17 +42,157 @@ namespace AutoTrader
                 }
                 FileHelper.DeleteFile(AutoTraderHelpers.debugLogFilePath);
             }
-            FileHelper.SaveFileString(debugLogFilePath, "AutoTrader log - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            StartLogFile("AutoTrader log - ");
+            Write("Proof log (MCM: Diagnostics -> Proof log, on by default): one tagged line per decision, no personal data. Debug logging is the verbose trace (off by default).");
+            Write("The previous session is kept as AutoTrader.previous.log; the log is capped at " + (MaxLogBytes / (1024 * 1024)) + " MB.");
+        }
+
+        private static void StartLogFile(string title)
+        {
+            FileHelper.SaveFileString(debugLogFilePath, title + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             FileHelper.AppendLineToFileString(debugLogFilePath, "------------------------------------------------------------------------------");
-            FileHelper.AppendLineToFileString(debugLogFilePath, "Detailed logging is ON by default in this test build (Options -> Mod Options -> Diagnostics).");
-            FileHelper.AppendLineToFileString(debugLogFilePath, "It slows autotrading down noticeably; the previous session is kept as AutoTrader.previous.log.");
-            FileHelper.AppendLineToFileString(debugLogFilePath, "------------------------------------------------------------------------------");
+            logSize.Reset(200);
+        }
+
+        // The one place that writes the log file: scrubs the OS user name and rotates at the size cap. The lock guards the
+        // rotation state (size counter, session lines, flags) against writes from more than one thread.
+        private static void Write(string line)
+        {
+            lock (logLock)
+            {
+                string text = ProofLines.Scrub(line, Environment.UserName);
+                FileHelper.AppendLineToFileString(debugLogFilePath, text);
+                if (logSize.Add(text) && !rotating && !rotationFailed)
+                {
+                    Rotate();
+                }
+            }
+        }
+
+        // Moves the full log to AutoTrader.previous.log and starts a new file. The current log is deleted only after the
+        // previous-log save succeeded, so a locked or full disk never loses data. After one failure rotation stays off
+        // for the session (one [error] line) instead of retrying on every line. If the delete of the current log fails, the
+        // previous log already holds a full copy and the current log is left as it is: it keeps growing without rotation,
+        // nothing is lost and nothing is written twice.
+        private static void Rotate()
+        {
+            rotating = true;
+            try
+            {
+                string current = FileHelper.GetFileContentString(debugLogFilePath);
+                if (string.IsNullOrEmpty(current))
+                {
+                    throw new InvalidOperationException("the log could not be read for rotation");
+                }
+                SaveResult saved = FileHelper.SaveFileString(previousLogFilePath, current);
+                if (saved != SaveResult.Success)
+                {
+                    throw new InvalidOperationException("the previous log could not be saved: " + saved);
+                }
+                FileHelper.DeleteFile(debugLogFilePath);
+                StartLogFile("AutoTrader log (continued, the log hit its size cap; earlier part in AutoTrader.previous.log) - ");
+                if (AutoTraderConfig.ProofLog)
+                {
+                    foreach (string line in sessionLines)
+                    {
+                        Write(line);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                rotationFailed = true;
+                logSize.Reset(0);
+                LogError("AutoTraderHelpers.Rotate (log rotation is off for this session)", e);
+            }
+            finally
+            {
+                rotating = false;
+            }
+        }
+
+        /// <summary>The session header once per campaign load: mod version, game version, all MCM values.</summary>
+        public static void LogSessionHeader(string gameVersion)
+        {
+            // Built before the lock: reading the MCM values and the version must not run under the log lock.
+            List<string> lines = new List<string>();
+            lines.Add(ProofLines.Tagged("session", "AutoTrader " + ModVersionText() + " game=" + gameVersion
+                + " proofLog=" + ProofLines.ValueText(AutoTraderConfig.ProofLog) + " debugLog=" + ProofLines.ValueText(AutoTraderConfig.DebugMode)));
+            lines.AddRange(ProofLines.Settings(AutoTraderMcmSettings.DumpValues()));
+            lock (logLock)
+            {
+                sessionLines.Clear();
+                sessionLines.AddRange(lines);
+                foreach (string line in sessionLines)
+                {
+                    if (AutoTraderConfig.ProofLog)
+                    {
+                        Write(line);
+                    }
+                }
+            }
+        }
+
+        // "1.5.7+abc1234" (or "+unknown" without git, "-dirty" for uncommitted changes): stamped at build time, see AutoTrader.csproj.
+        public static string ModVersionText()
+        {
+            try
+            {
+                var attribute = (AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+                    typeof(AutoTraderHelpers).Assembly, typeof(AssemblyInformationalVersionAttribute));
+                return attribute != null ? attribute.InformationalVersion : "unstamped";
+            }
+            catch (Exception)
+            {
+                return "unstamped";
+            }
         }
 
         public static void PrintMessage(string message)
         {
             InformationManager.DisplayMessage(new InformationMessage(message, Color.FromUint(16753958U)));
-            FileHelper.AppendLineToFileString(debugLogFilePath, message);
+            Write(message);
+        }
+
+        /// <summary>A proof line "[tag] text", written when the Proof log setting is on (independent of Debug logging).</summary>
+        public static void Proof(string tag, string text)
+        {
+            ProofLine(ProofLines.Tagged(tag, text));
+        }
+
+        public static void ProofLine(string line)
+        {
+            if (AutoTraderConfig.ProofLog && line != null)
+            {
+                Write(line);
+            }
+        }
+
+        /// <summary>"[error] where: type: message", always written, whatever the settings.</summary>
+        public static void LogError(string where, Exception e)
+        {
+            try
+            {
+                Write(ProofLines.Error(where, e.GetType().Name, e.Message));
+            }
+            catch (Exception)
+            {
+                // The log itself failing must not break the caller.
+            }
+        }
+
+        /// <summary>A failure reported as text by a component that has no exception at hand (the report guard, the history parser).</summary>
+        public static void LogErrorText(string text)
+        {
+            try
+            {
+                string body = text != null && text.StartsWith("ERROR: ") ? text.Substring(7) : text;
+                Write(ProofLines.Tagged("error", ProofLines.Flatten(body)));
+            }
+            catch (Exception)
+            {
+                // See LogError.
+            }
         }
 
         // A TextObject parses the text of a variable again as a template, so braces in a name from the
@@ -63,9 +214,8 @@ namespace AutoTrader
         {
             if (AutoTraderConfig.DebugMode)
             {
-                FileHelper.AppendLineToFileString(debugLogFilePath, message);
+                Write(message);
             }
-                
         }
 
         public static bool IsArmor(ItemObject itemObject)

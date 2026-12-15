@@ -114,6 +114,7 @@
     <Compile Include="SpeedModelScenario.cs" />
     <Compile Include="TradeReportUiScenario.cs" />
     <Compile Include="EarlyGameScenario.cs" />
+    <Compile Include="GrainReserveScenario.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The README's example preset file, embedded so the scenario writes exactly the documented text. -->

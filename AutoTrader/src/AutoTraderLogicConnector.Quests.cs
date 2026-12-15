@@ -43,14 +43,15 @@ namespace AutoTrader
                     _questDemands = QuestDemands.Collect<QuestBase>(
                         quests,
                         quest => quest.IsOngoing ? ReadQuestDemands(quest) : null,
-                        (quest, ex) => AutoTraderHelpers.PrintDebugMessage(
-                            " - [quest] could not read " + (quest?.GetType().Name ?? "a quest") + ": " + ex.Message));
+                        (quest, ex) => AutoTraderHelpers.LogErrorText(
+                            "ERROR: AutoTraderLogicConnector.Quests.RefreshQuestDemands: could not read " + (quest?.GetType().Name ?? "a quest") + ": " + ex.Message));
                 }
 
                 AutoTraderHelpers.PrintDebugMessage(" - [quest] protecting: " + _questDemands.Describe());
             }
             catch (Exception ex)
             {
+                AutoTraderHelpers.LogError("AutoTraderLogicConnector.Quests.RefreshQuestDemands", ex);
                 _questDemands = QuestDemands.None;
                 AutoTraderHelpers.PrintMessage(
                     new TextObject("{=AutoTrader_Msg_QuestReadFailed}Quest goods are not protected this run, the quests could not be read:").ToString()

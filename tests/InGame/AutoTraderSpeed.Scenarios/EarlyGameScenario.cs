@@ -42,7 +42,6 @@ namespace AutoTraderSpeed.Scenarios
         private const int TroopCount = 20;
         private const int GoldA = 500;
         private const int GoldD = 50000;
-        private const int MinFoodDays = 5;
         private const int ObservedDays = 2;
         private const string ForcedSaleMarker = "to cover wages";
         private const string CashFloorSkipMarker = "[buy] Skip: cash floor";
@@ -238,9 +237,11 @@ namespace AutoTraderSpeed.Scenarios
                 + ", food days " + foodDaysBefore + ", weight " + party.TotalWeightCarried + " of capacity " + party.InventoryCapacity
                 + ", town gold " + town.Town.Gold);
             ctx.Log(tag + " stacks before: " + Describe(stacksBefore));
-            if (!variant.FoodSurplus && foodDaysBefore >= MinFoodDays)
+            int keepGrainDays = settings.KeepGrainDays;
+            int grainDaysBefore = GrainDaysNow(items);
+            if (!variant.FoodSurplus && grainDaysBefore >= keepGrainDays)
             {
-                ctx.Log(tag + " NOTE: food days " + foodDaysBefore + " are not below " + MinFoodDays + " although only " + BaseGrainCount
+                ctx.Log(tag + " NOTE: grain days " + grainDaysBefore + " are not below the grain reserve " + keepGrainDays + " although only " + BaseGrainCount
                     + " grain is seeded; the food-poor premise does not hold in this run");
             }
 
@@ -281,9 +282,11 @@ namespace AutoTraderSpeed.Scenarios
             Dictionary<string, int> stacksAfter = SeedCounts(items);
             int goldAfter = Hero.MainHero.Gold;
             int foodDaysAfter = party.GetNumDaysForFoodToLast();
+            // The food check follows SPEC-GRAIN-RESERVE: the reserve is grain days (KeepGrainDays), not all food.
+            int grainDaysAfter = GrainDaysNow(items);
             int potteryAfter = CountOf(items.LossGood);
             ctx.Log(tag + " after: gold " + goldAfter + " (delta " + (goldAfter - goldBefore) + "), TotalWage " + party.TotalWage
-                + ", food days " + foodDaysAfter + " (before " + foodDaysBefore + ")"
+                + ", food days " + foodDaysAfter + " (before " + foodDaysBefore + "), grain days " + grainDaysAfter + " (before " + grainDaysBefore + ")"
                 + ", town gold " + town.Town.Gold + " (delta " + (town.Town.Gold - before.TownGold) + ")");
             ctx.Log(tag + " stacks after: " + Describe(stacksAfter));
             ctx.Log(tag + " party delta (sold -, bought +): " + DeltaText.Describe(delta));
@@ -321,12 +324,12 @@ namespace AutoTraderSpeed.Scenarios
                 case "a":
                     CheckHeld(ctx, tag, items, potteryBefore, potteryAfter);
                     ctx.Check(tag + ".no-forced-sale", forcedLines == 0, "no chat line containing '" + ForcedSaleMarker + "'", forcedLines + " line(s)");
-                    CheckFoodBeforeHardwood(ctx, tag, boughtNames, foodDaysAfter);
+                    CheckFoodBeforeHardwood(ctx, tag, boughtNames, grainDaysAfter, keepGrainDays);
                     break;
 
                 case "b":
                     foreach (ScenarioStep step in CheckTrap(ctx, tag, items, trade, newestBefore, runFloor, decisionFloor, goldBefore, goldAfter,
-                        potteryBefore, potteryAfter, foodDaysAfter, forcedLines, party))
+                        potteryBefore, potteryAfter, grainDaysAfter, keepGrainDays, forcedLines, party))
                     {
                         yield return step;
                     }
@@ -337,7 +340,7 @@ namespace AutoTraderSpeed.Scenarios
                     break;
 
                 case "d":
-                    CheckHeld(ctx, tag, items, potteryBefore, potteryAfter);
+                    CheckNotReleased(ctx, tag, items, log, potteryBefore, potteryAfter);
                     ctx.Check(tag + ".no-forced-sale", forcedLines == 0, "no chat line containing '" + ForcedSaleMarker + "'", forcedLines + " line(s)");
                     int skips = CountLines(log, CashFloorSkipMarker);
                     ctx.Check(tag + ".no-cash-floor-skips", skips == 0, "no '" + CashFloorSkipMarker + "' line in this run's log", skips + " line(s)");
@@ -355,26 +358,41 @@ namespace AutoTraderSpeed.Scenarios
             ctx.Check(tag + ".pottery-held", after == before, items.LossGood.StringId + " stays held (count " + before + " unchanged)", before + " -> " + after);
         }
 
+        // Above 2C the cash floor changes nothing: no unit of the loss good leaves for the wages and no release pass runs.
+        // Normal market sales (the loss-floor rule, price logic) are allowed; the count may fall, and the actual text says
+        // which [sell] lines of the run took the units.
+        private static void CheckNotReleased(IScenarioContext ctx, string tag, SeedItems items, string log, int before, int after)
+        {
+            string name = items.LossGood.Name.ToString();
+            List<string> sells = log.Split('\n').Where(l => l.IndexOf("[sell] " + name, StringComparison.Ordinal) >= 0).Select(l => l.Trim()).ToList();
+            int forced = sells.Count(l => l.IndexOf("reason=SoldToCoverWages", StringComparison.Ordinal) >= 0);
+            int releases = CountLines(log, "[floor] release start");
+            ctx.Check(tag + ".pottery-held", forced == 0 && releases == 0,
+                "no " + items.LossGood.StringId + " sold for the wages (reason SoldToCoverWages) and no cash-floor release; normal market sales are allowed",
+                items.LossGood.StringId + " " + before + " -> " + after + "; wage sales " + forced + ", release passes " + releases
+                + "; [sell] lines: " + (sells.Count == 0 ? "none" : string.Join(" | ", sells.ToArray())));
+        }
+
         // Food before hardwood: the first food purchase in the mod log comes before the first hardwood purchase (or no hardwood
-        // is bought), and food days after are at least MinFoodDays or a food item was bought. Evidence: the buy order is logged.
-        private static void CheckFoodBeforeHardwood(IScenarioContext ctx, string tag, List<string> bought, int foodDaysAfter)
+        // is bought), and grain days after are at least KeepGrainDays or a food item was bought. Evidence: the buy order is logged.
+        private static void CheckFoodBeforeHardwood(IScenarioContext ctx, string tag, List<string> bought, int grainDaysAfter, int keepGrainDays)
         {
             HashSet<string> food = FoodNames();
             string hardwood = HardwoodName();
             int firstFood = bought.FindIndex(food.Contains);
             int firstHardwood = hardwood == null ? -1 : bought.FindIndex(n => n == hardwood);
             bool foodFirst = firstFood >= 0 && (firstHardwood < 0 || firstFood < firstHardwood);
-            bool enough = foodDaysAfter >= MinFoodDays || firstFood >= 0;
+            bool enough = grainDaysAfter >= keepGrainDays || firstFood >= 0;
             ctx.Check(tag + ".food-before-hardwood", foodFirst && enough,
-                "first food purchase (index >= 0) before the first hardwood purchase (or none), and food days after >= " + MinFoodDays + " or food bought",
+                "first food purchase (index >= 0) before the first hardwood purchase (or none), and grain days after >= KeepGrainDays (" + keepGrainDays + ") or food bought",
                 "first food index " + firstFood + (firstFood >= 0 ? " (" + bought[firstFood] + ")" : "") + ", first hardwood index " + firstHardwood
-                + ", food days after " + foodDaysAfter + ", order: " + (bought.Count == 0 ? "no purchases" : string.Join(", ", bought)));
+                + ", grain days after " + grainDaysAfter + ", order: " + (bought.Count == 0 ? "no purchases" : string.Join(", ", bought)));
         }
 
         // The trap: the release pass sells pottery, the run ends at 2C or more, one chat line, a SoldToCoverWages report line,
         // food covered, and the gold survives ObservedDays campaign days (wages are paid at the daily tick).
         private static IEnumerable<ScenarioStep> CheckTrap(IScenarioContext ctx, string tag, SeedItems items, TradeBehavior trade, TradeRunReport newestBefore,
-            int floor, int decisionFloor, int goldBefore, int goldAfter, int potteryBefore, int potteryAfter, int foodDaysAfter, int forcedLines, MobileParty party)
+            int floor, int decisionFloor, int goldBefore, int goldAfter, int potteryBefore, int potteryAfter, int grainDaysAfter, int keepGrainDays, int forcedLines, MobileParty party)
         {
             ctx.Check(tag + ".premise", floor > 0 && goldBefore < floor, "gold at the start (" + goldBefore + ") below the run's C",
                 "gold " + goldBefore + ", C " + floor);
@@ -389,7 +407,7 @@ namespace AutoTraderSpeed.Scenarios
             ctx.Check(tag + ".report-reason", reasonLines > 0, "the new report (a report newer than the one from before the run) has a Sold line with reason SoldToCoverWages",
                 newest == null ? "no new report (history " + trade.TradeReports.Count + ")" : reasonLines + " such line(s) of " + newest.Lines.Count + ", reasons: "
                 + string.Join(", ", newest.Lines.Where(l => l.Action == ReportAction.Sold).Select(l => l.ItemName + "=" + l.Reason)));
-            ctx.Check(tag + ".food-days", foodDaysAfter >= MinFoodDays, "food days after >= " + MinFoodDays, "food days after " + foodDaysAfter);
+            ctx.Check(tag + ".food-days", grainDaysAfter >= keepGrainDays, "grain days after >= KeepGrainDays (" + keepGrainDays + "; SPEC-GRAIN-RESERVE)", "grain days after " + grainDaysAfter);
 
             // Observed days: let ObservedDays day changes pass (Days(1) each, the daily tick pays the wages) and take the lowest gold.
             int minGold = goldAfter;
@@ -432,6 +450,12 @@ namespace AutoTraderSpeed.Scenarios
         private static int CountLines(string log, string marker)
         {
             return log.Split('\n').Count(l => l.IndexOf(marker, StringComparison.Ordinal) >= 0);
+        }
+
+        // Days the grain alone lasts (FoodReserve.GrainDays, daily use = -FoodChange), as the mod figures the reserve.
+        private static int GrainDaysNow(SeedItems items)
+        {
+            return FoodReserve.GrainDays(CountOf(items.Grain), -MobileParty.MainParty.FoodChange);
         }
 
         private static int CountOf(ItemObject item)
@@ -670,7 +694,7 @@ namespace AutoTraderSpeed.Scenarios
         }
 
         /// <summary>The public settable int/bool/dropdown values of the settings page, by property name.</summary>
-        private static class SettingsValues
+        internal static class SettingsValues
         {
             public static Dictionary<string, object> Read(AutoTraderMcmSettings source)
             {

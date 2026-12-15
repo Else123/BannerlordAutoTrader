@@ -32,6 +32,7 @@ namespace AutoTrader.UI
         [DataSourceMethod]
         public void ExecuteAtOpenTradeReport()
         {
+            AutoTraderHelpers.Proof("ui", "click open-report button");
             TradeBehavior trade = Campaign.Current?.GetCampaignBehavior<TradeBehavior>();
             if (trade == null)
             {

@@ -45,11 +45,13 @@ namespace AutoTrader
         }
 
         /// <summary>
-        /// Moves the whole remaining stack with this stack key from the party into this town's
-        /// warehouse (the vanilla stash) and returns how many units were stored. Quest items are
-        /// never stored: the stash is filled directly, past InventoryLogic, which would refuse them.
+        /// Moves the remaining stack with this stack key from the party into this town's
+        /// warehouse (the vanilla stash) and returns how many units were stored. A food stack moves only as
+        /// many units as <paramref name="foodLeavable"/> (isGrain, stack units) allows, so the grain reserve
+        /// is never undercut; everything else moves whole. Quest items are never stored: the stash is filled
+        /// directly, past InventoryLogic, which would refuse them.
         /// </summary>
-        public int DepositItemToStash(string stackKey, out string itemName)
+        public int DepositItemToStash(string stackKey, Func<bool, int, int> foodLeavable, out string itemName)
         {
             itemName = null;
             Settlement settlement = Settlement.CurrentSettlement;
@@ -73,6 +75,16 @@ namespace AutoTrader
                 {
                     AutoTraderHelpers.PrintDebugMessage(" - [warehouse] quest item kept, not stored");
                     return 0;
+                }
+
+                if (AutoTraderHelpers.IsConsumable(item))
+                {
+                    amount = Math.Min(amount, Math.Max(0, foodLeavable(item == DefaultItems.Grain, amount)));
+                    if (amount <= 0)
+                    {
+                        AutoTraderHelpers.PrintDebugMessage(" - [warehouse] food reserve kept, not stored");
+                        return 0;
+                    }
                 }
 
                 itemName = item.Name.ToString();
@@ -149,6 +161,7 @@ namespace AutoTrader
                 }
                 catch (Exception e)
                 {
+                    AutoTraderHelpers.LogError("AutoTraderLogicConnector.Warehouse.OnReset", e);
                     // Never interrupt vanilla's reset path.
                     AutoTraderHelpers.PrintDebugMessage("ERROR: undoing the warehouse deposits failed: " + e);
                 }
@@ -186,6 +199,7 @@ namespace AutoTrader
                     }
                     catch (Exception e)
                     {
+                        AutoTraderHelpers.LogError("AutoTraderLogicConnector.Warehouse.Undo", e);
                         failed += entry.Value;
                         AutoTraderHelpers.PrintDebugMessage("ERROR: undoing a warehouse deposit failed: " + e);
                     }

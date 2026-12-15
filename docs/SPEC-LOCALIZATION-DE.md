@@ -41,6 +41,13 @@ Update T-0628 (2026-12-15): the cash floor (`docs/SPEC-CASH-FLOOR.md`) adds 7 te
 short" (1 name, 1 hint), two chat lines (`AutoTrader_Msg_SoldToCoverWages`, `AutoTrader_Msg_SoldToCoverWagesNoLoss`), the report reason
 `AutoTrader_Report_Reason_SoldToCoverWages`, the summary label `AutoTrader_Report_CashFloor` and its hint: 218 `<string>` entries in the DE XML now.
 
+Update T-0647 (grain reserve, `docs/SPEC-GRAIN-RESERVE.md`): 8 more `<string>` entries (name and hint of "Grain reserve (days)",
+two chat lines `Msg_GrainReserve` and `Msg_FoodStopgap`, the reasons `Report_Reason_GrainReserve` and `Report_Reason_FoodStopgap`,
+the summary label `Report_GrainReserve` and its hint) and five reworded hints (`KeepFoodDays`, `KeepGrainsMax`, `KeepConsumablesMax`,
+`SellHeldGoodsWhenShort`, `Report_HintCashFloor`): 226 `<string>` entries in the DE XML now.
+
+Update T-0647 (proof log): 2 more `<string>` entries (name and hint of the MCM switch "Proof log"): 228 `<string>` entries in the DE XML now.
+
 `DisplayName` (`:37`, "AutoTrader Speed") is a proper name and is not localized by MCM (see below).
 
 Messages and menu texts (current literals; keys and variables are fixed in the design section):

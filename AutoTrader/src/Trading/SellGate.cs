@@ -99,8 +99,30 @@ namespace AutoTrader.Trading
         public readonly bool SpeedAwareMounts;
         public readonly bool ProtectPackAnimals;
         public readonly int KeepMountsAboveValue;
+
+        /// <summary>Grain units the party holds (the reserve floor is measured in units, see <see cref="FoodReserve.MayLeave"/>).</summary>
+        public readonly int GrainUnits;
+
+        /// <summary>The grain reserve R in days (KeepGrainDays): a floor grain never goes below.</summary>
+        public readonly int GrainTarget;
+
+        /// <summary>Food items held right now, all kinds together (the game's <c>ItemRoster.TotalFood</c>).</summary>
+        public readonly int FoodUnits;
+
+        /// <summary>The food restock (Resupply) is on: only then the grain cap is raised to what the reserve needs.</summary>
+        public readonly bool RestockFood;
+
+        /// <summary>Food items the party eats per day.</summary>
+        public readonly double DailyFoodUse;
+
+        /// <summary>Days all food together lasts (the game's figure); read only with the food restock off.</summary>
         public readonly int FoodDaysRemaining;
+
+        /// <summary>KeepFoodDays: with the restock off, all food is kept while it lasts no more than this (as on main).</summary>
         public readonly int KeepFoodDays;
+
+        /// <summary>Reading the daily food use failed this run: all food stays (fail-closed).</summary>
+        public readonly bool FoodUseUnknown;
         public readonly int KeepGrainsMax;
         public readonly int KeepConsumablesMax;
         public readonly bool JunkCattle;
@@ -119,10 +141,17 @@ namespace AutoTrader.Trading
 
         public SellSettings(int sellUpToTier, bool keepPlayerCraftedWeapons, bool collectSmeltFodder,
             int hardwoodCount, int hardwoodTarget, int hardwoodUnitValue, bool speedAwareMounts,
-            bool protectPackAnimals, int keepMountsAboveValue, int foodDaysRemaining, int keepFoodDays,
-            int keepGrainsMax, int keepConsumablesMax, bool junkCattle, bool hardwoodTargetActive = false,
-            int bufferPercent = 0, bool buyLivestock = false, bool keepLivestock = false)
+            bool protectPackAnimals, int keepMountsAboveValue, int grainUnits, int grainTarget,
+            double dailyFoodUse, int keepGrainsMax, int keepConsumablesMax, bool junkCattle, bool hardwoodTargetActive = false,
+            int bufferPercent = 0, bool buyLivestock = false, bool keepLivestock = false,
+            int foodUnits = int.MaxValue, bool restockFood = true, int foodDaysRemaining = int.MaxValue, int keepFoodDays = 0,
+            bool foodUseUnknown = false)
         {
+            FoodDaysRemaining = foodDaysRemaining;
+            KeepFoodDays = keepFoodDays;
+            FoodUseUnknown = foodUseUnknown;
+            FoodUnits = foodUnits;
+            RestockFood = restockFood;
             BuyLivestock = buyLivestock;
             KeepLivestock = keepLivestock;
             HardwoodTargetActive = hardwoodTargetActive;
@@ -136,8 +165,9 @@ namespace AutoTrader.Trading
             SpeedAwareMounts = speedAwareMounts;
             ProtectPackAnimals = protectPackAnimals;
             KeepMountsAboveValue = keepMountsAboveValue;
-            FoodDaysRemaining = foodDaysRemaining;
-            KeepFoodDays = keepFoodDays;
+            GrainUnits = grainUnits;
+            GrainTarget = grainTarget;
+            DailyFoodUse = dailyFoodUse;
             KeepGrainsMax = keepGrainsMax;
             KeepConsumablesMax = keepConsumablesMax;
             JunkCattle = junkCattle;
@@ -214,12 +244,18 @@ namespace AutoTrader.Trading
 
             if (item.IsConsumable)
             {
-                if (item.Amount > 0 && s.FoodDaysRemaining <= s.KeepFoodDays)
+                // Grain up to the reserve R is a floor that never goes; other food only while the party still eats
+                // enough afterwards (FoodReserve.MayLeave). What may leave is ordinary resale (price logic, caps).
+                // Without the food restock the main rule holds in addition: all food stays while it lasts no more than
+                // KeepFoodDays. An unreadable daily food use keeps all food (fail-closed).
+                if (item.Amount > 0 && (s.FoodUseUnknown
+                    || (!s.RestockFood && s.FoodDaysRemaining <= s.KeepFoodDays)
+                    || !FoodReserve.MayLeave(item.IsGrain, s.GrainUnits, s.FoodUnits, s.GrainTarget, s.DailyFoodUse)))
                 {
                     return new SellDecision(SellVerdict.Keep, "food reserve not covered", code: ReportReason.FoodReserve);
                 }
 
-                int max = item.IsGrain ? s.KeepGrainsMax : s.KeepConsumablesMax;
+                int max = item.IsGrain ? FoodReserve.GrainCap(s.KeepGrainsMax, s.GrainTarget, s.DailyFoodUse, s.RestockFood) : s.KeepConsumablesMax;
                 if (item.Amount > max)
                 {
                     return new SellDecision(SellVerdict.Sell, "more food of this kind than we keep", code: ReportReason.FoodAboveStackLimit);

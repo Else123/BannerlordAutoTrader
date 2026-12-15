@@ -32,8 +32,13 @@ namespace AutoTrader.Trading
         public readonly float ExpectedSellPrice;
         public readonly BuyPurpose Purpose;
 
-        public BuyCandidate(string stackKey, int price, float weight, float expectedSellPrice, BuyPurpose purpose)
+        /// <summary>The stack is grain: in the food-first tier it goes before every other food.</summary>
+        public readonly bool IsGrain;
+
+        public BuyCandidate(string stackKey, int price, float weight, float expectedSellPrice, BuyPurpose purpose,
+            bool isGrain = false)
         {
+            IsGrain = isGrain;
             StackKey = stackKey;
             Price = price;
             Weight = weight;
@@ -141,7 +146,7 @@ namespace AutoTrader.Trading
 
         /// <summary>
         /// Purpose tiers first (food first, riding mount, pack animal, hardwood, smelt fodder), then score
-        /// descending (within the food-first tier: unit price ascending, then score). Equal keys keep the input order. Without a positive budget the resale
+        /// descending (within the food-first tier: grain first, then unit price ascending, then score). Equal keys keep the input order. Without a positive budget the resale
         /// goods keep the input order.
         /// </summary>
         public static List<BuyCandidate> Order(IEnumerable<BuyCandidate> candidates, float gold, float capacity)
@@ -177,6 +182,11 @@ namespace AutoTrader.Trading
             // cheapest unit price is the cheapest food day; profit/share would buy beer before grain.
             if (a.Candidate.Purpose == BuyPurpose.FoodFirst)
             {
+                // Grain is the reserve: it goes before every other food, whatever the price.
+                if (a.Candidate.IsGrain != b.Candidate.IsGrain)
+                {
+                    return a.Candidate.IsGrain ? -1 : 1;
+                }
                 int byPrice = a.Candidate.Price.CompareTo(b.Candidate.Price);
                 if (byPrice != 0)
                 {

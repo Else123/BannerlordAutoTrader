@@ -15,7 +15,7 @@ namespace AutoTrader
     public static class CashFloorApi
     {
         /// <summary>
-        /// The cash floor C (wages for the configured days plus the food missing for five days) of the main
+        /// The cash floor C (wages for the configured days plus the grain missing for the grain reserve days) of the main
         /// party right now, computed with the same formula as a trade run (<see cref="CashFloor"/>).
         /// 0 when there is no campaign or main party; never throws. Outside a trade screen the food price is
         /// the cheapest food in the current town's market, else the cheapest food item's base value.
@@ -42,7 +42,9 @@ namespace AutoTrader
 
                     int wageNeed = AutoTraderConfig.KeepWagesValue * party.TotalWage;
                     double dailyFoodUse = Math.Max(0.0, -(double)party.FoodChange);
-                    int foodNeed = CashFloor.FoodNeed(party.GetNumDaysForFoodToLast(), dailyFoodUse, CheapestFoodPrice(party));
+                    int grainDays = FoodReserve.GrainDays(party.ItemRoster.GetItemNumber(DefaultItems.Grain), dailyFoodUse);
+                    int foodNeed = CashFloor.FoodNeed(AutoTraderConfig.KeepGrainDaysValue, grainDays, dailyFoodUse,
+                        FoodReserve.ReservePrice(GrainPrice(party), CheapestFoodPrice(party)));
                     int floor = CashFloor.Compute(wageNeed, foodNeed);
                     _cachedHour = hour;
                     _cachedParty = party;
@@ -51,11 +53,12 @@ namespace AutoTrader
                 }
                 catch (Exception e)
                 {
+                    AutoTraderHelpers.LogError("CashFloorApi.CashFloor", e);
                     try
                     {
                         AutoTraderHelpers.PrintDebugMessage("CashFloorApi: could not compute the cash floor: " + e.Message);
                     }
-                    catch
+                    catch (Exception)
                     {
                         // The getter never throws, not even from its own logging.
                     }
@@ -67,6 +70,18 @@ namespace AutoTrader
         private static long _cachedHour = -1;
         private static MobileParty _cachedParty;
         private static int _cachedFloor;
+
+        // The grain price in the current town's market (the item's base value outside a town); 0 never, grain always has one.
+        private static int GrainPrice(MobileParty party)
+        {
+            Town town = Settlement.CurrentSettlement == null ? null : Settlement.CurrentSettlement.Town;
+            ItemObject grain = DefaultItems.Grain;
+            if (grain == null)
+            {
+                return 0;
+            }
+            return town != null ? (int)town.MarketData.GetPrice(grain, party, false) : grain.Value;
+        }
 
         private static int CheapestFoodPrice(MobileParty party)
         {

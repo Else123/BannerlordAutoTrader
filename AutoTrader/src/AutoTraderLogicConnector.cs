@@ -149,6 +149,7 @@ namespace AutoTrader
             }
             catch (Exception e)
             {
+                AutoTraderHelpers.LogError("AutoTraderLogicConnector.ReportTradeClosed", e);
                 AutoTraderHelpers.PrintDebugMessage("Could not tell Done from Cancel, keeping the report: " + e.Message);
             }
             try
@@ -157,6 +158,7 @@ namespace AutoTrader
             }
             catch (Exception e)
             {
+                AutoTraderHelpers.LogError("AutoTraderLogicConnector.ReportTradeClosed", e);
                 // Never interrupt vanilla's close path: a throw here would skip PopState and a second Done would book twice.
                 AutoTraderHelpers.PrintDebugMessage("ERROR: trade report close handler failed: " + e);
             }

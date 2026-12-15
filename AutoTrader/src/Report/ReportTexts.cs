@@ -24,6 +24,7 @@ namespace AutoTrader.Report
         public const string LabelCargo = "{=AutoTrader_Report_Cargo}Cargo";
         public const string LabelSpeed = "{=AutoTrader_Report_Speed}Speed";
         public const string LabelCashFloor = "{=AutoTrader_Report_CashFloor}Cash floor";
+        public const string LabelGrainReserve = "{=AutoTrader_Report_GrainReserve}Grain reserve (days)";
 
         public const string SectionSummary = "{=AutoTrader_Report_SectionSummary}Summary";
         public const string SectionGoods = "{=AutoTrader_Report_SectionGoods}Goods";
@@ -39,7 +40,8 @@ namespace AutoTrader.Report
 
         public const string HintCargo = "{=AutoTrader_Report_HintCargo}Weight carried before and after the run, against the capacity. At sea the whole fleet counts.";
         public const string HintSpeed = "{=AutoTrader_Report_HintSpeed}Map speed of your party before and after the run.";
-        public const string HintCashFloor = "{=AutoTrader_Report_HintCashFloor}Gold the trader keeps back: wages for the days you set, plus the food missing for five days. Below it, held goods are sold; at twice this amount it stops.";
+        public const string HintCashFloor = "{=AutoTrader_Report_HintCashFloor}Gold the trader keeps back: wages for the days you set, plus the grain missing for the grain reserve. Below it, held goods are sold; at twice this amount it stops.";
+        public const string HintGrainReserve = "{=AutoTrader_Report_HintGrainReserve}Days the grain in your inventory lasts after the run, against the grain target. Food is based on grain; other food is not part of the reserve.";
         public const string HintNetGold = "{=AutoTrader_Report_HintNetGold}Gold gained or spent by this run, from the trades it booked.";
         public const string HintRealisedProfit = "{=AutoTrader_Report_HintRealisedProfit}Sale price minus your average purchase price, summed over the sold lines that have a purchase record.";
         public const string HintNoProfit = "{=AutoTrader_Report_HintNoProfit}No purchase record (bought before this save, found, or with a quality modifier).";
@@ -64,6 +66,8 @@ namespace AutoTrader.Report
                 // Bought
                 case ReportReason.ResaleProfit: return "{=AutoTrader_Report_Reason_ResaleProfit}Resale profit";
                 case ReportReason.FoodReserveRestock: return "{=AutoTrader_Report_Reason_FoodReserveRestock}Food reserve";
+                case ReportReason.GrainReserve: return "{=AutoTrader_Report_Reason_GrainReserve}Grain reserve";
+                case ReportReason.FoodStopgap: return "{=AutoTrader_Report_Reason_FoodStopgap}Food stopgap, no grain";
                 case ReportReason.RidingMountForSpeed: return "{=AutoTrader_Report_Reason_RidingMountForSpeed}Riding mount for speed";
                 case ReportReason.PackAnimalForCargo: return "{=AutoTrader_Report_Reason_PackAnimalForCargo}Pack animal for cargo";
                 case ReportReason.LivestockForHerd: return "{=AutoTrader_Report_Reason_LivestockForHerd}Livestock for the herd";

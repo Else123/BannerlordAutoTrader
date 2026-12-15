@@ -91,6 +91,23 @@ namespace AutoTrader
             return cheapest;
         }
 
+        public int GetGrainPrice()
+        {
+            ItemRoster merchant = GetMerchantType() == MerchantType.Caravan
+                ? MobileParty.ConversationParty.ItemRoster
+                : Settlement.CurrentSettlement.ItemRoster;
+            int price = 0;
+            foreach (ItemRosterElement element in merchant)
+            {
+                if (element.EquipmentElement.Item == DefaultItems.Grain && element.Amount > 0)
+                {
+                    price = _inventoryLogic.GetItemPrice(element.EquipmentElement, true);
+                    break;
+                }
+            }
+            return price > 0 ? price : 0;
+        }
+
         public int GetAveragePurchasePrice()
         {
             // GetProjectedProfit(element, 0) is -round(average paid); 0 without a record and for
@@ -125,6 +142,7 @@ namespace AutoTrader
                 }
                 catch (Exception e)
                 {
+                    AutoTraderHelpers.LogError("AutoTraderLogicConnector.Market.GetNearbySellOffers", e);
                     AutoTraderHelpers.PrintDebugMessage("ERROR: Could not retrieve sell offer for town: " + e.ToString());
                 }
             }
@@ -147,6 +165,7 @@ namespace AutoTrader
             }
             catch (Exception e)
             {
+                AutoTraderHelpers.LogError("AutoTraderLogicConnector.Market.GetNearbyReportOffers", e);
                 LogReportScanFailure(e);
             }
             return offers;
@@ -193,6 +212,7 @@ namespace AutoTrader
                 }
                 catch (Exception e)
                 {
+                    AutoTraderHelpers.LogError("AutoTraderLogicConnector.Market.ReadNearbyReportOffers", e);
                     // One unreadable town only drops its own offer; the report is a courtesy, not a trade input.
                     LogReportScanFailure(e);
                 }

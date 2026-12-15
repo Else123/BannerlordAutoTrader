@@ -55,7 +55,7 @@ Each item links to its spec, which has the details and the acceptance results.
   report already lists that run with a note that it is applied with Done (Cancel discards it). MCM group "Trade report" can open it after each run
   (off by default). [SPEC-REPORT-ON-DEMAND](docs/SPEC-REPORT-ON-DEMAND.md), [SPEC-TRADE-REPORT-UI](docs/SPEC-TRADE-REPORT-UI.md).
 - **Cash floor first**: each run works out a cash floor C = wages for the "Keep wages" days plus the cost of the
-  food missing for five days (shown in the trade report summary). If your gold is still below C after the normal
+  grain missing for the grain reserve (shown in the trade report summary). If your gold is still below C after the normal
   sales, goods you hold (price too low, held for a better market) are sold, smallest relative loss first, until you
   have twice C; one chat line and the report ("Sold to cover wages") say what went and what it cost. With "Restock food
   automatically" on, food ranks first below three days of food (with it off, no food is bought for the cash
@@ -65,6 +65,15 @@ Each item links to its spec, which has the details and the acceptance results.
   Save note: the trade report history is now saved in a new format. Older saves load fine, and removing the mod
   stays safe, but downgrading to an earlier AutoTrader Speed version empties the trade report history.
   [SPEC-CASH-FLOOR](docs/SPEC-CASH-FLOOR.md).
+- **Grain is the food basis**: the party always keeps a grain reserve of a few days ("Grain reserve (days)", Supplies,
+  default 5). "Restock food automatically" buys grain, the cheapest food, up to that reserve in every gold band, and while your
+  gold is comfortable tops all food up to "Keep food for (days)" (cheapest first, grain first). The reserve is a floor
+  that is never undercut; grain above it is an ordinary trade good. Other food is ordinary resale, but never sold if
+  that would leave the party with less than the reserve days of food. A town without grain gets one exception: a small stopgap of other
+  food, cheapest first, and only up to the shortfall. The cash floor holds back the gold for the missing grain days,
+  the trade report summary shows "Grain reserve (days)", and one chat line says when the reserve was bought or a
+  stopgap was needed. Save note: the trade report history format changed again; older saves load fine, but
+  downgrading empties the history. [SPEC-GRAIN-RESERVE](docs/SPEC-GRAIN-RESERVE.md).
 - **German translation** of the MCM page and the on-screen messages (the game language selects it).
   [SPEC-LOCALIZATION-DE](docs/SPEC-LOCALIZATION-DE.md).
 
@@ -135,6 +144,18 @@ To make your own profile as an MCM preset:
    to their default when the preset is chosen, not kept as they are (MCM starts from a fresh settings object).
 3. MCM reads this folder for the presets of AutoTrader Speed, so the preset should show up in the preset
    dropdown of its page in Mod Options (restart the game if it does not).
+
+## Logging
+
+AutoTrader writes a short log so a play session can be checked afterwards: `Documents\Mount and Blade II Bannerlord\Configs\AutoTrader.log`
+(the previous session stays as `AutoTrader.previous.log`; each file is capped at 20 MB).
+
+- **Proof log** (on by default, MCM: Diagnostics -> Proof log): one short line per trade, held good, cash floor decision, daily summary and
+  click in the trade report window, plus the mod version and all MCM values at the start of each game. It contains no user name and
+  does not slow trading down. Errors are always logged, whatever the switches say.
+- **Debug logging** (off by default, MCM: Diagnostics -> Debug logging): the verbose trace of every filter check. It slows trading down; switch it on only to track down a problem.
+
+The line formats are listed in [docs/SPEC-GRAIN-RESERVE.md](docs/SPEC-GRAIN-RESERVE.md#proof-log).
 
 ## Tests
 

@@ -28,6 +28,8 @@
         // Days of marching the party must always have food for. Replaces the old fixed item
         // minimums, which starved a large party and overstocked a small one.
         public static int KeepFoodDaysValue { get; set; } = 14;
+        // Days of grain the party always keeps (Trading.FoodReserve, SPEC-GRAIN-RESERVE.md): the cash floor pays for it.
+        public static int KeepGrainDaysValue { get; set; } = 5;
         public static int KeepGrainsMinValue { get; set; } = 10;
         public static int KeepGrainsMaxValue { get; set; } = 100;
         public static int KeepConsumablesMinValue { get; set; } = 4;
@@ -37,7 +39,7 @@
         // Buy-back buffer: percent band that keeps buy and sell targets from meeting at one number.
         public static int TradeBufferPercentValue { get; set; } = 10;
         public static int KeepWagesValue { get; set; } = 3;
-        // Cash floor (Trading.CashFloor): sell held goods when the gold is below wages plus food for five days.
+        // Cash floor (Trading.CashFloor): sell held goods when the gold is below wages plus the grain reserve.
         public static bool SellHeldGoodsWhenShortValue { get; set; } = true;
         public static int SearchRadiusValue { get; set; } = 300;
         // Loss floor: do not sell below the purchase price while a nearby town pays at least that
@@ -118,6 +120,10 @@
         // On by default while this fork is in testing: the decision log is what makes in-game
         // behaviour diagnosable afterwards.
         public static bool DebugMode { get; set; } = false;
+
+        // The proof log: one compact tagged line per decision (docs/SPEC-GRAIN-RESERVE.md, "Proof log"). On by default until
+        // the public release; independent of DebugMode.
+        public static bool ProofLog { get; set; } = true;
 
         // Open the trade report window after a menu-started run (MCM, default off: the report is opened on
         // demand with the "Trade report" button of the trade screen).

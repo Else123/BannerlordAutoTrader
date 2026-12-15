@@ -23,16 +23,16 @@ namespace SpeedTradingTests
         // --- C = W + F ------------------------------------------------------
 
         [Theory]
-        [InlineData(5, 4.0, 10, 0)]     // food lasts MinFoodDays: nothing missing
+        [InlineData(5, 4.0, 10, 0)]     // the grain lasts the reserve days: nothing missing
         [InlineData(9, 4.0, 10, 0)]     // more than needed
         [InlineData(3, 4.0, 10, 80)]    // 2 days x 4 per day x 10
         [InlineData(0, 2.0, 12, 120)]   // 5 x 2 x 12
         [InlineData(4, 1.5, 7, 11)]     // 10.5 rounds up
         [InlineData(2, 0.0, 10, 0)]     // no daily use known
         [InlineData(2, 4.0, 0, 0)]      // merchant sells no food
-        public void FoodNeed_IsMissingDaysTimesUseTimesCheapestPrice(int foodDays, double use, int price, int expected)
+        public void FoodNeed_IsMissingGrainDaysTimesUseTimesGrainPrice(int grainDays, double use, int price, int expected)
         {
-            Assert.Equal(expected, CashFloor.FoodNeed(foodDays, use, price));
+            Assert.Equal(expected, CashFloor.FoodNeed(5, grainDays, use, price));
         }
 
         [Fact]
@@ -48,7 +48,7 @@ namespace SpeedTradingTests
         {
             Assert.Equal(0, CashFloor.Compute(-5, -5));
             Assert.Equal(int.MaxValue, CashFloor.Compute(int.MaxValue, 100));
-            Assert.Equal(int.MaxValue, CashFloor.FoodNeed(0, 1e12, 1000));
+            Assert.Equal(int.MaxValue, CashFloor.FoodNeed(5, 0, 1e12, 1000));
         }
 
         // --- bands ----------------------------------------------------------
@@ -334,7 +334,7 @@ namespace SpeedTradingTests
             Assert.False(Eligible(tradeGood: false));            // gear
             Assert.False(Eligible(horse: true));
             Assert.False(Eligible(livestock: true));
-            Assert.False(Eligible(consumable: true));            // food
+            Assert.True(Eligible(consumable: true));             // food above the reserve is ordinary resale (the floor is per unit)
             Assert.False(Eligible(verdict: SellVerdict.Keep));   // smithing reserves, equipped, crafted
             Assert.False(Eligible(verdict: SellVerdict.Sell));   // the normal pass handles these
         }
@@ -356,8 +356,8 @@ namespace SpeedTradingTests
         public void FloorIsRecomputed_FoodBoughtByTheRestockLowersIt()
         {
             int wage = 300;
-            int before = CashFloor.Compute(wage, CashFloor.FoodNeed(3, 4.0, 5));    // 2 days x 4 x 5 = 40
-            int after = CashFloor.Compute(wage, CashFloor.FoodNeed(5, 4.0, 5));     // food covered
+            int before = CashFloor.Compute(wage, CashFloor.FoodNeed(5, 3, 4.0, 5));    // 2 days x 4 x 5 = 40
+            int after = CashFloor.Compute(wage, CashFloor.FoodNeed(5, 5, 4.0, 5));     // food covered
             Assert.Equal(340, before);
             Assert.Equal(300, after);
             // A run at gold 320 was Short against the first figure and is not against the second.
@@ -384,8 +384,7 @@ namespace SpeedTradingTests
 
             Assert.Equal(CashBand.Comfortable, now);
             Assert.False(CashFloor.SkipsDiscretionary(now));               // even if the gold later drops below 2C
-            Assert.False(CashFloor.FoodFirst(3, now, true));
-            Assert.Equal(14, CashFloor.FoodKeepDays(14, CashFloor.FoodFirst(3, now, true)));
+            Assert.False(CashFloor.FoodFirst(3, 3, 5, now, true));
         }
 
         [Fact]
@@ -394,7 +393,7 @@ namespace SpeedTradingTests
             CashBand now = CashFloor.RunBand(CashBand.Comfortable, true);
             Assert.Equal(CashBand.Short, now);
             Assert.True(CashFloor.SkipsDiscretionary(now));
-            Assert.True(CashFloor.FoodFirst(4, now, true));
+            Assert.True(CashFloor.FoodFirst(4, 4, 5, now, true));
         }
 
         [Fact]
@@ -410,31 +409,31 @@ namespace SpeedTradingTests
             long goldAfterRelease = 1117;
             CashBand band = CashFloor.RunBand(start, true);
 
-            Assert.True(CashFloor.FoodFirst(3, band, true));                              // food days 3 is not < 3, but the run is Short
+            Assert.True(CashFloor.FoodFirst(3, 3, 5, band, true));                           // food days 3 is not < 3, but the run is Short and the grain is short
             Assert.True(CashFloor.SkipsDiscretionary(band));                        // no horse, no hardwood
             Assert.Equal(1117 - 642, CashFloor.AfterReleaseBudget(goldAfterRelease, floor));
-            // The default KeepFoodDays 14 path: food-first lifts it to at least 5 days only.
-            Assert.Equal(14, CashFloor.FoodKeepDays(14, CashFloor.FoodFirst(3, band, true)));
+            // Short band: no top-up to KeepFoodDays (only Comfortable tops up), the reserve is 5 grain days.
+            Assert.False(FoodReserve.TopUpWanted(true, band == CashBand.Comfortable, 6, 14));
 
             // Food up to 5 days: the normal gold, whatever it costs within it.
-            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 3, 900, goldAfterRelease, floor));
-            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 4, 900, goldAfterRelease, floor));
+            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 3, 5, 900, goldAfterRelease, floor));
+            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 4, 5, 900, goldAfterRelease, floor));
             // Food beyond 5 days and any non-food buy: only gold above 642 (475 here).
-            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 5, 476, goldAfterRelease, floor));
-            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 5, 475, goldAfterRelease, floor));
-            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.PackAnimalForCargo, 3, 476, goldAfterRelease, floor));
-            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.LivestockForHerd, 3, 476, goldAfterRelease, floor));
-            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.ResaleProfit, 3, 476, goldAfterRelease, floor));
-            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.ResaleProfit, 3, 475, goldAfterRelease, floor));
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 5, 5, 476, goldAfterRelease, floor));
+            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 5, 5, 475, goldAfterRelease, floor));
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.PackAnimalForCargo, 3, 5, 476, goldAfterRelease, floor));
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.LivestockForHerd, 3, 5, 476, goldAfterRelease, floor));
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.ResaleProfit, 3, 5, 476, goldAfterRelease, floor));
+            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.ResaleProfit, 3, 5, 475, goldAfterRelease, floor));
         }
 
         [Fact]
         public void AllowedAfterRelease_NothingAboveTwiceTheFloor_OnlyFoodUpToFiveDays()
         {
-            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.ResaleProfit, 3, 1, 642, 321));
-            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.PackAnimalForCargo, 3, 1, 300, 321));
-            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 4, 50, 300, 321));
-            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 6, 50, 300, 321));
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.ResaleProfit, 3, 5, 1, 642, 321));
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.PackAnimalForCargo, 3, 5, 1, 300, 321));
+            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 4, 5, 50, 300, 321));
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.FoodReserveRestock, 6, 5, 50, 300, 321));
         }
 
         [Fact]
@@ -474,13 +473,13 @@ namespace SpeedTradingTests
 
         [Theory]
         [InlineData(true, ReportReason.FoodReserveRestock, 4, true)]
-        [InlineData(true, ReportReason.FoodReserveRestock, 5, false)]   // MinFoodDays reached
+        [InlineData(true, ReportReason.FoodReserveRestock, 5, false)]   // the grain reserve days reached
         [InlineData(true, ReportReason.ResaleProfit, 2, false)]         // food found through the resale price path
         [InlineData(true, ReportReason.HardwoodForSmithing, 2, false)]
         [InlineData(false, ReportReason.FoodReserveRestock, 2, false)]  // not food-only: never
         public void WageReserve_OnlyForTheFoodRestockInFoodOnlyMode(bool foodOnly, ReportReason reason, int foodDays, bool expected)
         {
-            Assert.Equal(expected, CashFloor.WageReserveSpendable(foodOnly, reason, foodDays));
+            Assert.Equal(expected, CashFloor.WageReserveSpendable(foodOnly, reason, foodDays, 5));
         }
 
         // --- food first -------------------------------------------------------
@@ -489,25 +488,13 @@ namespace SpeedTradingTests
         [InlineData(0, 1000000, true)]    // starving: any gold
         [InlineData(2, 1000000, true)]
         [InlineData(3, 1000000, false)]   // at 3 days and Comfortable: as today
-        [InlineData(4, 150, true)]        // below 2C up to MinFoodDays
+        [InlineData(4, 150, true)]        // below 2C up to the grain reserve days
         [InlineData(4, 50, true)]         // Short
-        [InlineData(5, 150, false)]       // MinFoodDays reached
+        [InlineData(5, 150, false)]       // the grain reserve days reached
         [InlineData(4, 200, false)]       // 2C reached
         public void FoodFirst_Cases(int foodDays, int gold, bool expected)
         {
-            Assert.Equal(expected, CashFloor.FoodFirst(foodDays, gold, 100, true));
-        }
-
-        [Fact]
-        public void FoodKeepDays_RaisedToMinFoodDaysOnlyWhileFoodFirst()
-        {
-            for (int configured = 0; configured <= 20; configured++)
-            {
-                // Food-first buys at least up to MinFoodDays and never fewer than the player configured.
-                Assert.Equal(System.Math.Max(configured, CashFloor.MinFoodDays), CashFloor.FoodKeepDays(configured, true));
-                // Not food-first: the configured value, untouched.
-                Assert.Equal(configured, CashFloor.FoodKeepDays(configured, false));
-            }
+            Assert.Equal(expected, CashFloor.FoodFirst(foodDays, foodDays, 5, gold, 100, true));
         }
 
         [Fact]
@@ -614,10 +601,9 @@ namespace SpeedTradingTests
         public void AtOrAboveTwiceTheFloorWithFoodDaysAtLeastThree_NothingChanges()
         {
             // Food first off, discretionary buys allowed, no food-only mode: the ranking of before the cash floor.
-            Assert.False(CashFloor.FoodFirst(3, 200, 100, true));
+            Assert.False(CashFloor.FoodFirst(3, 3, 5, 200, 100, true));
             Assert.False(CashFloor.SkipsDiscretionary(CashFloor.BandOf(200, 100)));
             Assert.False(CashFloor.FoodOnly(200, 0, 60, true));
-            Assert.Equal(14, CashFloor.FoodKeepDays(14, CashFloor.FoodFirst(3, 200, 100, true)));
         }
 
         // --- food switch (Resupply) off: the cash floor buys no food ------------
@@ -626,12 +612,13 @@ namespace SpeedTradingTests
         [InlineData(0, 50)]     // Short, food gone
         [InlineData(0, 50000)]  // Comfortable, food gone
         [InlineData(2, 150)]    // Tight
-        [InlineData(5, 120)]    // Tight, below MinFoodDays
-        public void ResupplyOff_FoodIsNeverFirst_AndKeepDaysStayAsConfigured(int foodDays, int gold)
+        [InlineData(5, 120)]    // Tight, grain at the reserve days
+        public void ResupplyOff_FoodIsNeverFirst_AndNoTopUp(int foodDays, int gold)
         {
-            bool foodFirst = CashFloor.FoodFirst(foodDays, gold, 100, false);
+            bool foodFirst = CashFloor.FoodFirst(foodDays, foodDays, 5, gold, 100, false);
             Assert.False(foodFirst);
-            Assert.Equal(14, CashFloor.FoodKeepDays(14, foodFirst));
+            // The top-up is off with Resupply off, whatever the band.
+            Assert.False(FoodReserve.TopUpWanted(false, CashFloor.BandOf(gold, 100) == CashBand.Comfortable, foodDays, 14));
         }
 
         [Theory]
@@ -647,7 +634,7 @@ namespace SpeedTradingTests
         public void ResupplyOff_FoodFirstPurposeIsNotReachedBecauseTheFlagStaysFalse()
         {
             // The caller passes foodFirst && IsConsumable into BuyRanking.PurposeFor; with the switch off the flag is false.
-            bool foodFirst = CashFloor.FoodFirst(0, CashBand.Short, false);
+            bool foodFirst = CashFloor.FoodFirst(0, 0, 5, CashBand.Short, false);
             Assert.NotEqual(BuyPurpose.FoodFirst, BuyRanking.PurposeFor(false, false, false, false, true, true, 0, 0, 100, foodFirst));
         }
 
@@ -695,7 +682,7 @@ namespace SpeedTradingTests
             Assert.Equal(CashBand.Short, CashFloor.BandOf(gold, floor));
             Assert.True(CashFloor.ReleaseNeeded(true, gold, 0, floor));        // the pass runs, finds nothing
             Assert.True(CashFloor.FoodOnly(gold, 0, 120, true));                      // so only food is bought
-            Assert.True(CashFloor.FoodFirst(2, gold, floor, true));                // and it ranks first
+            Assert.True(CashFloor.FoodFirst(2, 2, 5, gold, floor, true));                // and it ranks first
         }
 
         // --- report summary persistence ---------------------------------------

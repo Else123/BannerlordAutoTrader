@@ -1,3 +1,4 @@
+using AutoTrader.Report;
 using AutoTrader.Trading;
 using Xunit;
 
@@ -8,11 +9,13 @@ namespace SpeedTradingTests
         private static BuySettings Settings(bool buyPack = true, bool speedAware = true, bool fleet = false,
             bool buyWeapons = false, bool collectFodder = false, bool buyHardwood = false, int hardwoodCount = 0,
             int carriedYield = 0, int hardwoodTarget = 0, int hardwoodUnitValue = 10, bool restockFood = true,
-            int foodDays = 30, int keepFoodDays = 14, int keepGrainsMax = 100, int keepConsumablesMax = 20)
+            int foodDays = 30, int grainDays = 30, int keepGrainDays = 5, int keepFoodDays = 14, bool comfortable = false,
+            double dailyUse = 1.0, bool grainOnSale = true, int keepGrainsMax = 100, int keepConsumablesMax = 20)
         {
             return new BuySettings(buyPack, speedAware, fleet, buyWeapons, collectFodder, buyHardwood,
                 hardwoodCount, carriedYield, hardwoodTarget, hardwoodUnitValue, restockFood,
-                foodDays, keepFoodDays, keepGrainsMax, keepConsumablesMax);
+                foodDays, grainDays, keepGrainDays, keepFoodDays, comfortable, dailyUse, grainOnSale,
+                keepGrainsMax, keepConsumablesMax);
         }
 
         private static ItemView Mount(bool pack = false, bool war = false, bool noble = false, int price = 100)
@@ -260,16 +263,71 @@ namespace SpeedTradingTests
         }
 
         [Fact]
-        public void FoodIsRestockedWhileTheReserveIsShort()
+        public void GrainIsRestockedWhileTheGrainReserveIsShort()
         {
-            var d = BuyGate.Evaluate(Food(), Settings(foodDays: 6, keepFoodDays: 14), new BuyBudgets(0, 0), 0);
+            var d = BuyGate.Evaluate(Food(grain: true), Settings(grainDays: 3), new BuyBudgets(0, 0), 0);
             Assert.Equal(BuyVerdict.Buy, d.Verdict);
+            Assert.Equal(ReportReason.GrainReserve, d.Code);
+        }
+
+        [Fact]
+        public void GrainIsNotBoughtForTheReserveOnceTheTargetIsReached()
+        {
+            var d = BuyGate.Evaluate(Food(grain: true), Settings(grainDays: 5), new BuyBudgets(0, 0), 0);
+            Assert.Equal(BuyVerdict.CheckPrice, d.Verdict);
+        }
+
+        [Fact]
+        public void OtherFoodIsNotBoughtForTheReserveWhileTheMarketSellsGrain()
+        {
+            // Wine-like trade foods must not be used up as food: the shortage is only filled with grain.
+            var d = BuyGate.Evaluate(Food(), Settings(foodDays: 1, grainDays: 0, grainOnSale: true),
+                new BuyBudgets(0, 0), 0);
+            Assert.Equal(BuyVerdict.CheckPrice, d.Verdict);
+        }
+
+        [Fact]
+        public void OtherFoodIsBoughtAsAStopgapOnlyWithoutGrainAndWhileTheLiveTotalIsShort()
+        {
+            var shortOnFood = Settings(foodDays: 2, grainDays: 0, keepGrainDays: 5, grainOnSale: false);
+            var d = BuyGate.Evaluate(Food(), shortOnFood, new BuyBudgets(0, 0), 0);
+            Assert.Equal(BuyVerdict.Buy, d.Verdict);
+            Assert.Equal(ReportReason.FoodStopgap, d.Code);
+
+            // All food together already lasts the reserve days: no stopgap. The shortfall is read live, never frozen.
+            Assert.Equal(BuyVerdict.CheckPrice, BuyGate.Evaluate(Food(),
+                Settings(foodDays: 5, grainDays: 0, keepGrainDays: 5, grainOnSale: false), new BuyBudgets(0, 0), 0).Verdict);
+        }
+
+        [Fact]
+        public void StopgapAndGrainReserveBuyNothingWhenRestockIsOff()
+        {
+            Assert.Equal(BuyVerdict.CheckPrice, BuyGate.Evaluate(Food(grain: true),
+                Settings(restockFood: false, grainDays: 0), new BuyBudgets(0, 0), 0).Verdict);
+            Assert.Equal(BuyVerdict.CheckPrice, BuyGate.Evaluate(Food(),
+                Settings(restockFood: false, foodDays: 0, grainDays: 0, grainOnSale: false), new BuyBudgets(0, 0), 0).Verdict);
+        }
+
+        [Fact]
+        public void GrainCapNeverBlocksTheReserve()
+        {
+            // 100 grain held, cap 100 - but a party eating 30 a day needs 5 x 30 = 150 for the reserve.
+            var s = Settings(grainDays: 3, dailyUse: 30.0, keepGrainsMax: 100);
+            Assert.Equal(BuyVerdict.Buy, BuyGate.Evaluate(Food(grain: true), s, new BuyBudgets(0, 0), 100).Verdict);
+            Assert.Equal(BuyVerdict.Skip, BuyGate.Evaluate(Food(grain: true), s, new BuyBudgets(0, 0), 150).Verdict);
+        }
+
+        [Fact]
+        public void GrainCapStillAppliesWithASmallTarget()
+        {
+            var s = Settings(grainDays: 3, dailyUse: 2.0, keepGrainsMax: 100);
+            Assert.Equal(BuyVerdict.Skip, BuyGate.Evaluate(Food(grain: true), s, new BuyBudgets(0, 0), 100).Verdict);
         }
 
         [Fact]
         public void FoodIsNotStockpiledBeyondTheKeepAmount()
         {
-            var d = BuyGate.Evaluate(Food(), Settings(foodDays: 6, keepConsumablesMax: 20),
+            var d = BuyGate.Evaluate(Food(), Settings(foodDays: 6, keepConsumablesMax: 20, grainOnSale: false),
                 new BuyBudgets(0, 0), ownAmount: 20);
             Assert.Equal(BuyVerdict.Skip, d.Verdict);
         }

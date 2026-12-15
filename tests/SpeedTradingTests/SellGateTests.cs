@@ -1,3 +1,4 @@
+using AutoTrader.Report;
 using AutoTrader.Trading;
 using Xunit;
 
@@ -8,13 +9,15 @@ namespace SpeedTradingTests
         private static SellSettings Settings(int sellUpToTier = 2, bool keepCrafted = true,
             bool collectFodder = false, int hardwoodCount = 0, int hardwoodTarget = 0, int hardwoodUnitValue = 10,
             bool speedAware = true, bool protectPack = false, int keepMountsAbove = 2000,
-            int foodDays = 30, int keepFoodDays = 14, int keepGrainsMax = 100, int keepConsumablesMax = 20,
+            int grainUnits = 30, int grainTarget = 14, double dailyUse = 1.0, int keepGrainsMax = 100, int keepConsumablesMax = 20,
             bool junkCattle = false, bool hardwoodActive = false, int bufferPercent = 0,
-            bool buyLivestock = false, bool keepLivestock = false)
+            bool buyLivestock = false, bool keepLivestock = false, int foodUnits = int.MaxValue, bool restockFood = true,
+            int foodDaysRemaining = int.MaxValue, int keepFoodDays = 0, bool foodUseUnknown = false)
         {
             return new SellSettings(sellUpToTier, keepCrafted, collectFodder, hardwoodCount, hardwoodTarget,
-                hardwoodUnitValue, speedAware, protectPack, keepMountsAbove, foodDays, keepFoodDays,
-                keepGrainsMax, keepConsumablesMax, junkCattle, hardwoodActive, bufferPercent, buyLivestock, keepLivestock);
+                hardwoodUnitValue, speedAware, protectPack, keepMountsAbove, grainUnits, grainTarget,
+                dailyUse, keepGrainsMax, keepConsumablesMax, junkCattle, hardwoodActive, bufferPercent, buyLivestock, keepLivestock,
+                foodUnits, restockFood, foodDaysRemaining, keepFoodDays, foodUseUnknown);
         }
 
         private static ItemView Hardwood()
@@ -117,25 +120,78 @@ namespace SpeedTradingTests
         // --- food ---------------------------------------------------------------
 
         [Fact]
-        public void FoodIsKeptWhileTheReserveIsNotCovered()
+        public void GrainIsKeptWhileTheReserveIsNotCovered()
         {
-            var d = SellGate.Evaluate(Food(amount: 500), Settings(foodDays: 10, keepFoodDays: 14), Budgets());
+            var d = SellGate.Evaluate(Food(amount: 500, grain: true), Settings(grainUnits: 5, grainTarget: 5), Budgets());
             Assert.Equal(SellVerdict.Keep, d.Verdict);
+            Assert.Equal(ReportReason.FoodReserve, d.Code);
         }
 
         [Fact]
-        public void SurplusFoodIsSoldOnceTheReserveIsCovered()
+        public void OtherFoodIsOrdinaryResaleEvenWhileTheGrainReserveIsShort()
         {
-            var d = SellGate.Evaluate(Food(amount: 500), Settings(foodDays: 30, keepFoodDays: 14,
-                keepConsumablesMax: 20), Budgets());
+            var d = SellGate.Evaluate(Food(amount: 10), Settings(grainUnits: 0, grainTarget: 5, keepConsumablesMax: 20), Budgets());
+            Assert.Equal(SellVerdict.CheckPrice, d.Verdict);
+        }
+
+        [Fact]
+        public void OtherFoodAboveTheAntiHoardingCapIsSoldEvenWhileTheGrainReserveIsShort()
+        {
+            var d = SellGate.Evaluate(Food(amount: 500), Settings(grainUnits: 0, grainTarget: 5, keepConsumablesMax: 20), Budgets());
             Assert.Equal(SellVerdict.Sell, d.Verdict);
         }
 
         [Fact]
-        public void FoodWithinTheKeepAmountFallsThroughToThePriceLogic()
+        public void SurplusGrainIsSoldOnceTheReserveIsCoveredAndTheCapIsExceeded()
         {
-            var d = SellGate.Evaluate(Food(amount: 10), Settings(foodDays: 30, keepConsumablesMax: 20), Budgets());
+            var d = SellGate.Evaluate(Food(amount: 500, grain: true), Settings(grainUnits: 30, grainTarget: 14, dailyUse: 2.0,
+                keepGrainsMax: 100), Budgets());
+            Assert.Equal(SellVerdict.Sell, d.Verdict);
+        }
+
+        [Fact]
+        public void GrainCapIsRaisedToWhatTheTargetNeeds()
+        {
+            // 9 days x 30 per day = 270 units: 250 grain is within the raised cap, so it is not "surplus".
+            var d = SellGate.Evaluate(Food(amount: 250, grain: true), Settings(grainUnits: 300, grainTarget: 9, dailyUse: 30.0,
+                keepGrainsMax: 100), Budgets());
             Assert.Equal(SellVerdict.CheckPrice, d.Verdict);
+        }
+
+        [Fact]
+        public void RestockOff_KeepsAllFoodWhileItLastsNoMoreThanKeepFoodDays_AsOnMain()
+        {
+            // Resupply off: main kept all food while foodDays <= KeepFoodDays, whatever the grain reserve.
+            var off = Settings(grainUnits: 500, grainTarget: 5, restockFood: false, foodDaysRemaining: 14, keepFoodDays: 14);
+            var d = SellGate.Evaluate(Food(amount: 500, grain: true), off, Budgets());
+            Assert.Equal(SellVerdict.Keep, d.Verdict);
+            Assert.Equal(ReportReason.FoodReserve, d.Code);
+            Assert.Equal(SellVerdict.Keep, SellGate.Evaluate(Food(amount: 10), off, Budgets()).Verdict);
+
+            var offCovered = Settings(grainUnits: 500, grainTarget: 5, restockFood: false, foodDaysRemaining: 15, keepFoodDays: 14);
+            Assert.Equal(SellVerdict.Sell, SellGate.Evaluate(Food(amount: 500, grain: true), offCovered, Budgets()).Verdict);
+        }
+
+        [Fact]
+        public void RestockOff_StillHoldsTheGrainFloor_AndRestockOnIgnoresTheMainRule()
+        {
+            var offAboveMain = Settings(grainUnits: 5, grainTarget: 5, restockFood: false, foodDaysRemaining: 99, keepFoodDays: 14);
+            Assert.Equal(SellVerdict.Keep, SellGate.Evaluate(Food(amount: 500, grain: true), offAboveMain, Budgets()).Verdict);
+
+            var on = Settings(grainUnits: 500, grainTarget: 5, restockFood: true, foodDaysRemaining: 3, keepFoodDays: 14);
+            Assert.Equal(SellVerdict.Sell, SellGate.Evaluate(Food(amount: 500, grain: true), on, Budgets()).Verdict);
+        }
+
+        [Fact]
+        public void UnreadableDailyFoodUse_KeepsAllFood_FailClosed()
+        {
+            var unknown = Settings(grainUnits: 5000, grainTarget: 5, dailyUse: 0.0, foodUseUnknown: true);
+            Assert.Equal(SellVerdict.Keep, SellGate.Evaluate(Food(amount: 500, grain: true), unknown, Budgets()).Verdict);
+            Assert.Equal(SellVerdict.Keep, SellGate.Evaluate(Food(amount: 500), unknown, Budgets()).Verdict);
+
+            // A real daily use of 0 is not a failure: nothing is eaten, the food is ordinary trade goods.
+            var zero = Settings(grainUnits: 5000, grainTarget: 5, dailyUse: 0.0);
+            Assert.Equal(SellVerdict.Sell, SellGate.Evaluate(Food(amount: 500), zero, Budgets()).Verdict);
         }
 
         // --- animals -------------------------------------------------------------

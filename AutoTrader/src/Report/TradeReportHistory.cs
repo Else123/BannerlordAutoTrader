@@ -65,10 +65,13 @@ namespace AutoTrader.Report
     /// </summary>
     public static class TradeReportSerializer
     {
-        public const string Header = "ATR2";
+        public const string Header = "ATR3";
 
         // The first format, without the cash floor of each report; still read.
         private const string HeaderV1 = "ATR1";
+
+        // The second format, without the grain reserve figures of each report; still read.
+        private const string HeaderV2 = "ATR2";
 
         // Guards against absurd counts in damaged data before anything is allocated.
         private const int MaxCount = 100000;
@@ -92,6 +95,8 @@ namespace AutoTrader.Report
                 Put(sb, r.SpeedAfter);
                 Put(sb, r.Aborted ? 1 : 0);
                 Put(sb, r.CashFloor.HasValue ? r.CashFloor.Value.ToString(CultureInfo.InvariantCulture) : string.Empty);
+                Put(sb, r.GrainDays.HasValue ? r.GrainDays.Value.ToString(CultureInfo.InvariantCulture) : string.Empty);
+                Put(sb, r.GrainTarget.HasValue ? r.GrainTarget.Value.ToString(CultureInfo.InvariantCulture) : string.Empty);
                 Put(sb, r.Lines.Count);
                 foreach (ReportLine l in r.Lines)
                 {
@@ -127,7 +132,7 @@ namespace AutoTrader.Report
             {
                 var reader = new Reader(data);
                 string header = reader.Next();
-                if (header != Header && header != HeaderV1)
+                if (header != Header && header != HeaderV1 && header != HeaderV2)
                 {
                     Note(log, "unknown header");
                     return new List<TradeRunReport>();
@@ -151,10 +156,17 @@ namespace AutoTrader.Report
                         SpeedAfter = reader.NextFloat(),
                         Aborted = reader.NextInt() != 0
                     };
-                    if (header == Header)
+                    if (header != HeaderV1)
                     {
                         string floor = reader.Next();
                         r.CashFloor = floor.Length == 0 ? (int?)null : int.Parse(floor, CultureInfo.InvariantCulture);
+                    }
+                    if (header == Header)
+                    {
+                        string grainDays = reader.Next();
+                        r.GrainDays = grainDays.Length == 0 ? (int?)null : int.Parse(grainDays, CultureInfo.InvariantCulture);
+                        string grainTarget = reader.Next();
+                        r.GrainTarget = grainTarget.Length == 0 ? (int?)null : int.Parse(grainTarget, CultureInfo.InvariantCulture);
                     }
 
                     int lineCount = reader.NextCount();

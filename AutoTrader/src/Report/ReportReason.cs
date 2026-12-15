@@ -24,7 +24,15 @@ namespace AutoTrader.Report
 
         // Bought
         ResaleProfit,
+
+        /// <summary>The pre-grain food reserve buy; no longer produced, kept so stored reports still read.</summary>
         FoodReserveRestock,
+
+        /// <summary>Grain bought up to the grain reserve (Trading.FoodReserve).</summary>
+        GrainReserve,
+
+        /// <summary>Other food bought for the reserve because the market sold no grain.</summary>
+        FoodStopgap,
         RidingMountForSpeed,
         PackAnimalForCargo,
         LivestockForHerd,

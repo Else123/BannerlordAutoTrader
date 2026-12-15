@@ -112,30 +112,28 @@ namespace AutoTrader.Trading
 
     /// <summary>
     /// The cash floor (T-0628): the gold the party must not fall below, <c>C = W + F</c> with W the
-    /// wage need and F the cost of the food missing for <see cref="MinFoodDays"/>. Decides the band
+    /// wage need and F the cost of the grain missing for the grain reserve (KeepGrainDays, SPEC-GRAIN-RESERVE.md). Decides the band
     /// the gold is in, which held goods are sold to climb out of Short and in which order, and when
     /// food outranks everything else. Engine-free; AutoTraderLogic feeds it the live figures.
     /// </summary>
     public static class CashFloor
     {
-        /// <summary>The food reserve in days that C pays for and that food-first buys up to.</summary>
-        public const int MinFoodDays = 5;
-
         /// <summary>Below this many food days food restock outranks every other purpose, whatever the gold.</summary>
         public const int UrgentFoodDays = 3;
 
         /// <summary>
-        /// F: <c>max(0, MinFoodDays - foodDays) x dailyFoodUse x cheapestFoodPrice</c>, rounded up.
+        /// F: <c>max(0, keepGrainDays - grainDays) x dailyFoodUse x unitPrice</c>, rounded up, with the grain price
+        /// of the market (the cheapest food price when it sells no grain, see <see cref="FoodReserve.ReservePrice"/>).
         /// <paramref name="dailyFoodUse"/> is the party's food items eaten per day (positive).
         /// </summary>
-        public static int FoodNeed(int foodDays, double dailyFoodUse, int cheapestFoodPrice)
+        public static int FoodNeed(int keepGrainDays, int grainDays, double dailyFoodUse, int unitPrice)
         {
-            int missingDays = MinFoodDays - foodDays;
-            if (missingDays <= 0 || dailyFoodUse <= 0.0 || cheapestFoodPrice <= 0)
+            int missingDays = keepGrainDays - grainDays;
+            if (missingDays <= 0 || dailyFoodUse <= 0.0 || unitPrice <= 0)
             {
                 return 0;
             }
-            return Clamp(Math.Ceiling(missingDays * dailyFoodUse * cheapestFoodPrice));
+            return Clamp(Math.Ceiling(missingDays * dailyFoodUse * unitPrice));
         }
 
         /// <summary>C = W + F, never negative.</summary>
@@ -164,7 +162,7 @@ namespace AutoTrader.Trading
         }
 
         /// <summary>
-        /// After a release: gold a buy may spend on anything but food up to <see cref="MinFoodDays"/>, only the
+        /// After a release: gold a buy may spend on anything but the food reserve, only the
         /// gold above 2C, so the pass cannot spend the proceeds back down.
         /// </summary>
         public static long AfterReleaseBudget(long gold, int floor)
@@ -173,23 +171,32 @@ namespace AutoTrader.Trading
         }
 
         /// <summary>
-        /// Whether a buy is allowed after a release: the food restock while food lasts less than
-        /// <see cref="MinFoodDays"/> days is free (normal gold); everything else (resale, food beyond that,
-        /// pack animals, livestock, ...) must fit into <see cref="AfterReleaseBudget"/>.
+        /// Whether a buy is allowed after a release: the food reserve buy (grain, or the stopgap) while the grain
+        /// lasts less than <paramref name="keepGrainDays"/> days is free (normal gold); everything else (resale,
+        /// food beyond that, pack animals, livestock, ...) must fit into <see cref="AfterReleaseBudget"/>.
         /// </summary>
-        public static bool AllowedAfterRelease(ReportReason reason, int foodDays, long price, long gold, int floor)
+        public static bool AllowedAfterRelease(ReportReason reason, int grainDays, int keepGrainDays, long price, long gold, int floor)
         {
-            if (reason == ReportReason.FoodReserveRestock && foodDays < MinFoodDays)
+            if (IsFoodReserveBuy(reason) && grainDays < keepGrainDays)
             {
                 return true;
             }
             return price <= AfterReleaseBudget(gold, floor);
         }
 
+        /// <summary>A buy made for the food reserve (grain, the stopgap, or the pre-grain code kept for stored reports).</summary>
+        public static bool IsFoodReserveBuy(ReportReason reason)
+        {
+            return reason == ReportReason.GrainReserve || reason == ReportReason.FoodStopgap
+                || reason == ReportReason.FoodReserveRestock;
+        }
+
         /// <summary>
-        /// A held stack the release pass may sell: a plain trade good the normal pass did not sell. Food,
-        /// animals, gear, filtered (locked, quest, already traded) and bought-this-run stacks are never released,
-        /// and only a "check price" verdict of the sell gate qualifies (smithing reserves and the like keep theirs).
+        /// A held stack the release pass may sell: a plain trade good the normal pass did not sell. Animals,
+        /// gear, filtered (locked, quest, already traded) and bought-this-run stacks are never released. Food is ordinary
+        /// resale above the reserve and may go: the sell gate and the release loop's per-unit check
+        /// (<see cref="FoodReserve.MayLeave"/>) keep the reserve floor. Only a "check price" verdict of the sell gate
+        /// qualifies (smithing reserves and the like keep theirs).
         /// </summary>
         public static bool IsReleasable(bool filteredOrBoughtThisRun, int amount, bool isTradeGood, bool isHorse,
             bool isLivestock, bool isConsumable, SellVerdict verdict)
@@ -198,7 +205,7 @@ namespace AutoTrader.Trading
             {
                 return false;
             }
-            if (!isTradeGood || isHorse || isLivestock || isConsumable)
+            if (isHorse || isLivestock || (!isTradeGood && !isConsumable))
             {
                 return false;
             }
@@ -243,18 +250,19 @@ namespace AutoTrader.Trading
         }
 
         /// <summary>
-        /// Food restock ranks first: always while food lasts less than <see cref="UrgentFoodDays"/> days,
-        /// and below 2C while it lasts less than <see cref="MinFoodDays"/> days. Only while the player lets the
+        /// Food restock ranks first: always while all food together lasts less than <see cref="UrgentFoodDays"/>
+        /// days (<paramref name="foodDays"/>), and below 2C while the grain lasts less than
+        /// <paramref name="keepGrainDays"/> days (<paramref name="grainDays"/>). Only while the player lets the
         /// mod restock food (<paramref name="resupplyOn"/> = the Resupply switch, the one gating the food restock
         /// on main); with it off food is never first and the cash floor buys no food.
         /// </summary>
-        public static bool FoodFirst(int foodDays, long gold, int floor, bool resupplyOn)
+        public static bool FoodFirst(int foodDays, int grainDays, int keepGrainDays, long gold, int floor, bool resupplyOn)
         {
-            return FoodFirst(foodDays, BandOf(gold, floor), resupplyOn);
+            return FoodFirst(foodDays, grainDays, keepGrainDays, BandOf(gold, floor), resupplyOn);
         }
 
         /// <summary>As above, with the band given (a run uses the band it started in, see <see cref="RunBand"/>).</summary>
-        public static bool FoodFirst(int foodDays, CashBand band, bool resupplyOn)
+        public static bool FoodFirst(int foodDays, int grainDays, int keepGrainDays, CashBand band, bool resupplyOn)
         {
             if (!resupplyOn)
             {
@@ -264,7 +272,7 @@ namespace AutoTrader.Trading
             {
                 return true;
             }
-            return band != CashBand.Comfortable && foodDays < MinFoodDays;
+            return band != CashBand.Comfortable && grainDays < keepGrainDays;
         }
 
         /// <summary>
@@ -274,12 +282,6 @@ namespace AutoTrader.Trading
         public static CashBand RunBand(CashBand startBand, bool releasePassRan)
         {
             return releasePassRan ? CashBand.Short : startBand;
-        }
-
-        /// <summary>The food days the restock buys up to while food-first is in force: never fewer than <see cref="MinFoodDays"/>.</summary>
-        public static int FoodKeepDays(int configuredKeepDays, bool foodFirst)
-        {
-            return foodFirst ? Math.Max(configuredKeepDays, MinFoodDays) : configuredKeepDays;
         }
 
         /// <summary>
@@ -315,13 +317,13 @@ namespace AutoTrader.Trading
         }
 
         /// <summary>
-        /// In food-only mode the wage reserve may be spent only on the food restock while food lasts less than
-        /// <see cref="MinFoodDays"/> days; every other buy (also food found through the resale price path) is
+        /// In food-only mode the wage reserve may be spent only on the food reserve buy while the grain lasts less than
+        /// <paramref name="keepGrainDays"/> days; every other buy (also food found through the resale price path) is
         /// limited to the normal gold. Outside food-only mode the reserve is never spendable.
         /// </summary>
-        public static bool WageReserveSpendable(bool foodOnly, ReportReason buyReason, int foodDays)
+        public static bool WageReserveSpendable(bool foodOnly, ReportReason buyReason, int grainDays, int keepGrainDays)
         {
-            return foodOnly && buyReason == ReportReason.FoodReserveRestock && foodDays < MinFoodDays;
+            return foodOnly && IsFoodReserveBuy(buyReason) && grainDays < keepGrainDays;
         }
 
         public enum ReleaseStop

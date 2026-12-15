@@ -31,6 +31,15 @@ namespace AutoTrader
 				? $"{versionParts[0]}.{versionParts[1]}.{versionParts[2]}"
 				: fullVersion;
 
+			try
+			{
+				AutoTraderHelpers.LogSessionHeader(fullVersion);
+			}
+			catch (System.Exception e)
+			{
+				AutoTraderHelpers.LogError("AutoTraderSubModule.LogSessionHeader", e);
+			}
+
 			if (!version.Equals(AutoTraderConfig.AutoTraderGameVersion))
 			{
 				AutoTraderHelpers.PrintMessage(new TextObject("{=AutoTrader_Msg_VersionMismatch}You are using AutoTrader for {MOD_VERSION} with Bannerlord {GAME_VERSION}. If you encounter issues please check the mod page for a fitting version.")

@@ -192,6 +192,23 @@
                           </Children>
                         </ListPanel>
 
+                        <!--Grain reserve (Trading.FoodReserve): days the grain lasts against the target-->
+                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="560" SuggestedHeight="40">
+                              <Children>
+                                <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="220" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@GrainReserveLabel" />
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="170" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.TextHorizontalAlignment="Right" Text="@GrainReserveText" />
+                                  </Children>
+                                </ListPanel>
+                                <HintWidget DataSource="{GrainReserveHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                              </Children>
+                            </Widget>
+                          </Children>
+                        </ListPanel>
+
                         <!--Aborted note-->
                         <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="6" Brush="Popup.Description.Text" Text="@AbortedText" IsVisible="@IsAborted" />
 

@@ -69,15 +69,36 @@ namespace AutoTrader.Trading
         public readonly int HardwoodTarget;
         public readonly int HardwoodUnitValue;
         public readonly bool RestockFood;
+
+        /// <summary>Days all food together lasts (the game's figure).</summary>
         public readonly int FoodDaysRemaining;
+
+        /// <summary>Days the grain alone lasts (<see cref="FoodReserve.GrainDays"/>).</summary>
+        public readonly int GrainDays;
+
+        /// <summary>The grain reserve R in days (KeepGrainDays): the grain restock and the stopgap buy up to it.</summary>
+        public readonly int KeepGrainDays;
+
+        /// <summary>The total food top-up target in days (KeepFoodDays), used only while the gold is Comfortable.</summary>
         public readonly int KeepFoodDays;
+
+        /// <summary>The run's band is Comfortable (the top-up is allowed).</summary>
+        public readonly bool Comfortable;
+
+        /// <summary>Food items the party eats per day.</summary>
+        public readonly double DailyFoodUse;
+
+        /// <summary>The merchant has grain on sale.</summary>
+        public readonly bool GrainOnSale;
+
         public readonly int KeepGrainsMax;
         public readonly int KeepConsumablesMax;
 
         public BuySettings(bool buyPackAnimals, bool speedAwareMounts, bool fleetCargoMode,
             bool buyWeapons, bool collectSmeltFodder, bool buyHardwoodDirectly, int hardwoodCount,
             int carriedHardwoodYield, int hardwoodTarget, int hardwoodUnitValue, bool restockFood,
-            int foodDaysRemaining, int keepFoodDays, int keepGrainsMax, int keepConsumablesMax)
+            int foodDaysRemaining, int grainDays, int keepGrainDays, int keepFoodDays, bool comfortable, double dailyFoodUse,
+            bool grainOnSale, int keepGrainsMax, int keepConsumablesMax)
         {
             BuyPackAnimals = buyPackAnimals;
             SpeedAwareMounts = speedAwareMounts;
@@ -91,7 +112,12 @@ namespace AutoTrader.Trading
             HardwoodUnitValue = hardwoodUnitValue;
             RestockFood = restockFood;
             FoodDaysRemaining = foodDaysRemaining;
+            GrainDays = grainDays;
+            KeepGrainDays = keepGrainDays;
             KeepFoodDays = keepFoodDays;
+            Comfortable = comfortable;
+            DailyFoodUse = dailyFoodUse;
+            GrainOnSale = grainOnSale;
             KeepGrainsMax = keepGrainsMax;
             KeepConsumablesMax = keepConsumablesMax;
         }
@@ -206,14 +232,40 @@ namespace AutoTrader.Trading
 
             if (item.IsConsumable)
             {
-                int max = item.IsGrain ? s.KeepGrainsMax : s.KeepConsumablesMax;
-                if (ownAmount >= max)
+                // Grain is the reserve R, a floor: bought up to R, and in a Comfortable run on to the total food top-up
+                // (grain first, the cheapest food). Other food fills the reserve only as a stopgap while the market has
+                // no grain; the top-up takes it only then too. Everything else is resale (the price logic) under the
+                // anti-hoarding caps, grain above R included.
+                bool topUp = FoodReserve.TopUpWanted(s.RestockFood, s.Comfortable, s.FoodDaysRemaining, s.KeepFoodDays);
+                if (item.IsGrain)
                 {
-                    return new BuyDecision(BuyVerdict.Skip, "already holding enough of this food");
+                    if (ownAmount >= FoodReserve.GrainCap(s.KeepGrainsMax, s.KeepGrainDays, s.DailyFoodUse, s.RestockFood))
+                    {
+                        return new BuyDecision(BuyVerdict.Skip, "already holding enough grain");
+                    }
+                    if (s.RestockFood && s.GrainDays < s.KeepGrainDays)
+                    {
+                        return new BuyDecision(BuyVerdict.Buy, "restocking the grain reserve", code: ReportReason.GrainReserve);
+                    }
+                    if (topUp)
+                    {
+                        return new BuyDecision(BuyVerdict.Buy, "topping up the food", code: ReportReason.FoodReserveRestock);
+                    }
                 }
-                if (s.RestockFood && s.FoodDaysRemaining < s.KeepFoodDays)
+                else
                 {
-                    return new BuyDecision(BuyVerdict.Buy, "restocking the food reserve", code: ReportReason.FoodReserveRestock);
+                    if (ownAmount >= s.KeepConsumablesMax)
+                    {
+                        return new BuyDecision(BuyVerdict.Skip, "already holding enough of this food");
+                    }
+                    if (FoodReserve.StopgapAllowed(s.RestockFood, s.GrainOnSale, s.FoodDaysRemaining, s.KeepGrainDays))
+                    {
+                        return new BuyDecision(BuyVerdict.Buy, "no grain on sale: food stopgap", code: ReportReason.FoodStopgap);
+                    }
+                    if (topUp && !s.GrainOnSale)
+                    {
+                        return new BuyDecision(BuyVerdict.Buy, "no grain on sale: topping up the food", code: ReportReason.FoodReserveRestock);
+                    }
                 }
             }
 

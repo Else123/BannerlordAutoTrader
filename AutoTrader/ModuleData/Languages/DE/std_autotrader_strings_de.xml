@@ -12,6 +12,8 @@
     <string id="AutoTrader_Msg_SoldToCoverWagesNoLoss" text="{WHAT} verkauft, um die Löhne zu decken." />
     <string id="AutoTrader_Msg_RunFailed" text="Mylord! Unseren Händlern ist etwas Schreckliches zugestoßen! Das Letzte, was wir von ihnen hörten:" />
     <string id="AutoTrader_Msg_NoFleet" text="Mylord! Eure Händler sind ratlos: Ihr habt verlangt, die Waren auf unsere Schiffe zu laden, aber wir haben keine Flotte! Ich habe angewiesen, sie auf unsere Karren zu laden, doch vielleicht solltet Ihr Eure Anweisungen überdenken." />
+    <string id="AutoTrader_Msg_GrainReserve" text="Getreidevorrat: {UNITS} Getreide gekauft (jetzt {DAYS} Tage)." />
+    <string id="AutoTrader_Msg_FoodStopgap" text="Hier gibt es kein Getreide: {WHAT} als Notbehelf gekauft (Getreidevorrat {DAYS} von {TARGET} Tagen)." />
     <string id="AutoTrader_Msg_WarehouseStored" text="Lager: {WHAT} eingelagert. Es enthält jetzt {COUNT} Waren - siehe Festung, Offenes Versteck." />
     <string id="AutoTrader_Msg_WarehouseUndoFailed" text="Lager: {COUNT} eingelagerte Waren konnten nach dem Zurücksetzen nicht wieder aus dem Lager genommen werden und sind womöglich doppelt vorhanden, in der Gruppe und im Lager. Bitte unter Festung, Offenes Versteck prüfen." />
     <string id="AutoTrader_Msg_TradeSummary" text="AutoTrader: {SOLD} verkauft, {BOUGHT} gekauft, Saldo {NET} Gold." />
@@ -69,7 +71,7 @@
     <string id="AutoTrader_Mcm_MinResaleProfitPercent_Name" text="Mindestgewinn beim Weiterverkauf (% des Goldes)" />
     <string id="AutoTrader_Mcm_MinResaleProfitPercent_Hint" text="Dieselbe Untergrenze als Anteil deines verfügbaren Goldes, damit eine reiche Gruppe kleine Geschäfte auslässt. Standardmäßig aus (0); die größere der beiden Untergrenzen zählt, 0 und 0 schalten die Regel ab." />
     <string id="AutoTrader_Mcm_SellHeldGoodsWhenShort_Name" text="Gehaltene Waren verkaufen, wenn das Geld knapp ist" />
-    <string id="AutoTrader_Mcm_SellHeldGoodsWhenShort_Hint" text="Liegt das Gold nach den normalen Verkäufen noch unter der Bargeldgrenze (Löhne für die eingestellten Tage plus die für fünf Tage fehlende Nahrung), werden Handelswaren aus deinem Besitz verkauft, auch mit Verlust, bis du das Doppelte der Grenze hast. Aus: gehaltene Waren werden aus diesem Grund nie verkauft. Nahrung zuerst und die Regel gegen Verhungern bleiben aktiv." />
+    <string id="AutoTrader_Mcm_SellHeldGoodsWhenShort_Hint" text="Liegt das Gold nach den normalen Verkäufen noch unter der Bargeldgrenze (Löhne für die eingestellten Tage plus das für den Getreidevorrat fehlende Getreide), werden Handelswaren aus deinem Besitz verkauft, auch mit Verlust, bis du das Doppelte der Grenze hast. Aus: gehaltene Waren werden aus diesem Grund nie verkauft. Nahrung zuerst und die Regel gegen Verhungern bleiben aktiv." />
     <string id="AutoTrader_Mcm_LossFloorMarginPercent_Name" text="Aufschlag auf den Einkaufspreis (%)" />
     <string id="AutoTrader_Mcm_LossFloorMarginPercent_Hint" text="Nur mit „Nie unter Einkaufspreis verkaufen“: Der Preis, den eine Ware einbringen muss (in Prozent über dem Einkaufspreis), damit sie hier verkauft wird, ohne andere Städte zu prüfen." />
     <string id="AutoTrader_Mcm_TransportPercentPer100Distance_Name" text="Transportkosten (% pro 100 Entfernung)" />
@@ -103,12 +105,14 @@
     <string id="AutoTrader_Mcm_SellConsumables_Hint" text="Nahrung oberhalb der unten genannten Höchstmengen verkaufen." />
     <string id="AutoTrader_Mcm_Resupply_Name" text="Nahrung automatisch auffüllen" />
     <string id="AutoTrader_Mcm_Resupply_Hint" text="Nahrung bis zu den unten genannten Mindestmengen nachkaufen." />
+    <string id="AutoTrader_Mcm_KeepGrainDays_Name" text="Getreidevorrat (Tage)" />
+    <string id="AutoTrader_Mcm_KeepGrainDays_Hint" text="Tage an Getreide, die die Gruppe immer behält, eine Untergrenze, die nie unterschritten wird. Das Auffüllen kauft in jedem Goldbereich Getreide bis hierhin, Getreide darunter wird nie verkauft, und die Bargeldgrenze hält das Gold für die fehlenden Tage zurück. Getreide darüber ist eine normale Handelsware. Gibt es in der Stadt kein Getreide, wird andere Nahrung nur als Notbehelf gekauft. 0 schaltet den Vorrat ab." />
     <string id="AutoTrader_Mcm_KeepFoodDays_Name" text="Nahrung behalten für (Tage)" />
-    <string id="AutoTrader_Mcm_KeepFoodDays_Hint" text="Der Nahrungsvorrat: Nahrung wird nie unter so viele Marschtage verkauft und bis dorthin aufgefüllt. Wächst mit der Gruppe, anders als eine feste Stückzahl." />
+    <string id="AutoTrader_Mcm_KeepFoodDays_Hint" text="Auffüllziel für die gesamte Nahrung, nur solange dein Gold komfortabel ist (mindestens das Doppelte der Bargeldgrenze) und &quot;Nahrung automatisch auffüllen&quot; an ist: die günstigste Nahrung (Getreide zuerst) wird gekauft, bis die Nahrung so viele Tage reicht. Darunter gilt nur der Getreidevorrat oben. Wächst mit der Gruppe, anders als eine feste Stückzahl." />
     <string id="AutoTrader_Mcm_KeepGrainsMax_Name" text="Max. Getreide je Stapel" />
-    <string id="AutoTrader_Mcm_KeepGrainsMax_Hint" text="Obergrenze gegen Hamstern für Getreide, gilt nur oberhalb des Nahrungsvorrats." />
+    <string id="AutoTrader_Mcm_KeepGrainsMax_Hint" text="Obergrenze gegen Hamstern für Getreide. Bei eingeschaltetem &quot;Nahrung automatisch auffüllen&quot; blockiert sie den Vorrat nie: die Grenze wird auf das angehoben, was der Getreidevorrat braucht. Getreide darüber kann verkauft werden." />
     <string id="AutoTrader_Mcm_KeepConsumablesMax_Name" text="Max. andere Nahrung je Stapel" />
-    <string id="AutoTrader_Mcm_KeepConsumablesMax_Hint" text="Obergrenze gegen Hamstern je anderer Nahrungsware, gilt nur oberhalb des Nahrungsvorrats." />
+    <string id="AutoTrader_Mcm_KeepConsumablesMax_Hint" text="Obergrenze gegen Hamstern je anderer Nahrungsware (nicht Getreide). Andere Nahrung ist normaler Weiterverkauf und nicht Teil des Vorrats; mehr als das wird verkauft und nicht gekauft." />
     <string id="AutoTrader_Mcm_HardwoodSupply_Name" text="Hartholzversorgung" />
     <string id="AutoTrader_Mcm_HardwoodSupply_Hint" text="Wie der Hartholzvorrat für die Schmiede gehalten wird: direkt kaufen, billige Waffen kaufen, die sich darin einschmelzen lassen, oder beides." />
     <string id="AutoTrader_Mcm_HardwoodTarget_Name" text="Hartholzziel (Minimum)" />
@@ -148,6 +152,8 @@
     <string id="AutoTrader_Mcm_CaravanCommission_Hint" text="Der Anteil, den Eure eigenen Karawanen dafür nehmen, Lagerwaren zu kaufen und in andere Städte zu bringen." />
     <string id="AutoTrader_Mcm_DebugMode_Name" text="Debug-Protokoll" />
     <string id="AutoTrader_Mcm_DebugMode_Hint" text="Standardmäßig aus. Schreibt jede Entscheidung in AutoTrader.log (Ordner „Configs“); die vorherige Sitzung bleibt als AutoTrader.previous.log erhalten. Bremst den Handel." />
+    <string id="AutoTrader_Mcm_ProofLog_Name" text="Beweisprotokoll" />
+    <string id="AutoTrader_Mcm_ProofLog_Hint" text="Standardmäßig an. Schreibt je Handel, zurückgehaltener Ware, Barreserve-Entscheidung und Klick im Handelsbericht eine kurze Zeile in AutoTrader.log (Ordner „Configs“), damit sich eine Spielsitzung danach prüfen lässt. Enthält keine persönlichen Daten. Bremst den Handel nicht." />
     <string id="AutoTrader_Mcm_Preset_merchant" text="Kaufmann (maximale Marge)" />
     <string id="AutoTrader_Mcm_Preset_warlord" text="Kriegsherr (Armee zuerst)" />
     <string id="AutoTrader_Mcm_Preset_blacksmith" text="Schmied (herstellen &amp; verkaufen)" />
@@ -170,6 +176,7 @@
     <string id="AutoTrader_Report_RealisedProfit" text="Realisierter Gewinn" />
     <string id="AutoTrader_Report_Cargo" text="Laderaum" />
     <string id="AutoTrader_Report_CashFloor" text="Bargeldgrenze" />
+    <string id="AutoTrader_Report_GrainReserve" text="Getreidevorrat (Tage)" />
     <string id="AutoTrader_Report_Speed" text="Tempo" />
     <string id="AutoTrader_Report_RunOf" text="Durchlauf {I} von {N}" />
     <string id="AutoTrader_Report_TownAndDay" text="{TOWN}, {DATE}" />
@@ -192,6 +199,8 @@
     <string id="AutoTrader_Report_Done" text="Fertig" />
     <string id="AutoTrader_Report_Reason_ResaleProfit" text="Weiterverkaufsgewinn" />
     <string id="AutoTrader_Report_Reason_FoodReserveRestock" text="Nahrungsreserve" />
+    <string id="AutoTrader_Report_Reason_GrainReserve" text="Getreidevorrat" />
+    <string id="AutoTrader_Report_Reason_FoodStopgap" text="Nahrungs-Notbehelf, kein Getreide" />
     <string id="AutoTrader_Report_Reason_RidingMountForSpeed" text="Reittier für Tempo" />
     <string id="AutoTrader_Report_Reason_PackAnimalForCargo" text="Packtier für Laderaum" />
     <string id="AutoTrader_Report_Reason_LivestockForHerd" text="Vieh für die Herde" />
@@ -219,7 +228,8 @@
     <string id="AutoTrader_Report_Reason_OverCargoQuota" text="Über der Laderaumquote" />
     <string id="AutoTrader_Report_TabEmpty" text="In dieser Liste gibt es nichts anzuzeigen." />
     <string id="AutoTrader_Report_HintNetGold" text="Gold, das dieser Lauf eingenommen oder ausgegeben hat, aus den gebuchten Geschäften." />
-    <string id="AutoTrader_Report_HintCashFloor" text="Gold, das der Händler zurückhält: Löhne für die eingestellten Tage plus die für fünf Tage fehlende Nahrung. Darunter werden gehaltene Waren verkauft; beim Doppelten hört es auf." />
+    <string id="AutoTrader_Report_HintCashFloor" text="Gold, das der Händler zurückhält: Löhne für die eingestellten Tage plus das für den Getreidevorrat fehlende Getreide. Darunter werden gehaltene Waren verkauft; beim Doppelten hört es auf." />
+    <string id="AutoTrader_Report_HintGrainReserve" text="Tage, die das Getreide in deinem Inventar nach dem Lauf reicht, gegen das Getreideziel. Nahrung beruht auf Getreide; andere Nahrung gehört nicht zum Vorrat." />
     <string id="AutoTrader_Report_HintRealisedProfit" text="Verkaufspreis minus Euer durchschnittlicher Einkaufspreis, summiert über die verkauften Zeilen mit Einkaufsnachweis." />
     <string id="AutoTrader_Mcm_Group_Report" text="8. Handelsbericht" />
   </strings>

@@ -51,6 +51,7 @@ namespace AutoTrader
         public override void RegisterEvents()
         {
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, new Action<CampaignGameStarter>(this.OnGameLoaded));
+            CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, new Action(this.OnDailyTick));
             // The menu options are added from AutoTraderSubModule.OnAfterGameInitializationFinished, see AddMenuOptions.
         }
 
@@ -61,13 +62,27 @@ namespace AutoTrader
             if (dataStore.IsLoading)
             {
                 // Saves from before the report, or damaged data, load as an empty history.
-                _reportHistory = TradeReportHistory.Deserialize(data, AutoTraderHelpers.PrintDebugMessage);
+                _reportHistory = TradeReportHistory.Deserialize(data, AutoTraderHelpers.LogErrorText);
                 _pendingReport = new PendingTradeReport(_reportHistory, AutoTraderHelpers.PrintDebugMessage);
+            }
+        }
+
+        // "[day]": once per in-game day, only when a run happened since the last one.
+        private void OnDailyTick()
+        {
+            try
+            {
+                AutoTraderHelpers.ProofLine(_autoTraderLogic.TakeDailyProofLine());
+            }
+            catch (Exception e)
+            {
+                AutoTraderHelpers.LogError("TradeBehavior.OnDailyTick", e);
             }
         }
 
         public void AutoTradeGoodsConsequence(MenuCallbackArgs args)
         {
+            AutoTraderHelpers.Proof("ui", "click menu option autotrade (" + (args?.MenuContext?.GameMenu?.StringId ?? "?") + ")");
             RunAndReport(false);
         }
 
@@ -97,6 +112,7 @@ namespace AutoTrader
         {
             if (!isCaravan && AutoTraderConfig.ShowTradeReport)
             {
+                AutoTraderHelpers.Proof("ui", "report auto-open requested");
                 AutoTrader.UI.TradeReportScreen.RequestOpen(_reportHistory.Reports);
             }
         }
@@ -130,6 +146,7 @@ namespace AutoTrader
 
         private void AutoTradeGoodsCaravanConsequence()
         {
+            AutoTraderHelpers.Proof("ui", "click caravan dialog autotrade");
             RunAndReport(true);
             PlayerEncounter.LeaveEncounter = true;
         }

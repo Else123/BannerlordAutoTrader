@@ -87,9 +87,11 @@ namespace AutoTrader.UI
                 screen.AddLayer(_layer);
                 _layer.IsFocusLayer = true;
                 ScreenManager.TrySetFocus(_layer);
+                AutoTraderHelpers.Proof("ui", "report opened runs=" + (history == null ? 0 : history.Count) + " pending=" + firstIsPending);
             }
             catch (Exception e)
             {
+                AutoTraderHelpers.LogError("TradeReportScreen.Open", e);
                 AutoTraderHelpers.PrintDebugMessage("ERROR: could not open the trade report: " + e.ToString());
                 ReportOpenFailed(e.GetType().Name + ": " + e.Message);
                 Cleanup();
@@ -99,12 +101,14 @@ namespace AutoTrader.UI
         // Visible to the player and in the log whatever the debug setting is (PrintMessage always writes the log line).
         internal static void ReportOpenFailed(string reason)
         {
+            AutoTraderHelpers.Proof("ui", "report open failed: " + reason);
             try
             {
                 AutoTraderHelpers.PrintMessage(new TextObject(ReportTexts.OpenFailed).ToString() + " (" + reason + ")");
             }
-            catch (Exception)
+            catch (Exception swallowed)
             {
+                AutoTraderHelpers.LogError("TradeReportScreen.ReportOpenFailed", swallowed);
                 // Nothing left to tell the player with.
             }
         }
@@ -190,6 +194,7 @@ namespace AutoTrader.UI
                 }
                 catch (Exception e)
                 {
+                    AutoTraderHelpers.LogError("TradeReportScreen.Tick", e);
                     AutoTraderHelpers.PrintDebugMessage("ERROR: trade report open request failed: " + e.ToString());
                     CancelRequest();
                 }
@@ -212,6 +217,7 @@ namespace AutoTrader.UI
             }
             catch (Exception e)
             {
+                AutoTraderHelpers.LogError("TradeReportScreen.Tick", e);
                 AutoTraderHelpers.PrintDebugMessage("ERROR: trade report tick failed: " + e.ToString());
                 Cleanup();
             }
@@ -224,6 +230,10 @@ namespace AutoTrader.UI
             ScreenBase screen = _screen;
             GauntletMovieIdentifier movie = _movie;
             TradeReportVM viewModel = _viewModel;
+            if (layer != null)
+            {
+                AutoTraderHelpers.Proof("ui", "report closed");
+            }
             _closeRequested = false;
             _layer = null;
             _screen = null;
@@ -253,6 +263,7 @@ namespace AutoTrader.UI
             }
             catch (Exception e)
             {
+                AutoTraderHelpers.LogError("TradeReportScreen.Guard", e);
                 AutoTraderHelpers.PrintDebugMessage("ERROR: closing the trade report: " + e.ToString());
             }
         }

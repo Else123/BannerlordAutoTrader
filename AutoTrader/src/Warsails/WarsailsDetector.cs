@@ -60,6 +60,7 @@ namespace AutoTrader.Warsails
                     }
                     catch (Exception loadEx)
                     {
+                        AutoTraderHelpers.LogError("WarsailsDetector.IsWarsailsDLCAvailable", loadEx);
                         AutoTraderHelpers.PrintDebugMessage($"WarsailsDetector: Failed to load Warsails DLC assembly: {loadEx.Message}");
                         _isWarsailsDLCAvailable = false;
                         return false;
@@ -74,6 +75,7 @@ namespace AutoTrader.Warsails
             }
             catch (Exception ex)
             {
+                AutoTraderHelpers.LogError("WarsailsDetector.IsWarsailsDLCAvailable", ex);
                 AutoTraderHelpers.PrintDebugMessage($"WarsailsDetector: Error checking Warsails DLC: {ex.Message}");
                 _isWarsailsDLCAvailable = false;
                 return false;
