@@ -9,7 +9,10 @@ namespace AutoTrader.Trading
         SmeltFodder = 1,
         Hardwood = 2,
         PackAnimal = 3,
-        RidingMount = 4
+        RidingMount = 4,
+
+        /// <summary>Food while the cash floor puts it first (<see cref="CashFloor.FoodFirst"/>): above every other purpose.</summary>
+        FoodFirst = 5
     }
 
     /// <summary>Which of the two budgets a purchase uses up the larger share of.</summary>
@@ -59,11 +62,17 @@ namespace AutoTrader.Trading
         /// while the hardwood stock plus the yield of the carried weapons is below the effective
         /// target - the same figure the BuyGate compares; at the target the gate declines the
         /// weapons as fodder, so they must not jump ahead of resale goods either.
+        /// <paramref name="isFoodFirst"/>: the stack is food and the cash floor puts food first.
         /// </summary>
         public static BuyPurpose PurposeFor(bool isHorse, bool isPackAnimal, bool isWeapon, bool isHardwood,
             bool buySmeltables, bool resupplyHardwood, int hardwoodCount, int carriedHardwoodYield,
-            int hardwoodTarget)
+            int hardwoodTarget, bool isFoodFirst = false)
         {
+            if (isFoodFirst && !isHorse)
+            {
+                return BuyPurpose.FoodFirst;
+            }
+
             if (isHorse)
             {
                 return isPackAnimal ? BuyPurpose.PackAnimal : BuyPurpose.RidingMount;
@@ -131,8 +140,8 @@ namespace AutoTrader.Trading
         }
 
         /// <summary>
-        /// Purpose tiers first (riding mount, pack animal, hardwood, smelt fodder), then score
-        /// descending. Equal keys keep the input order. Without a positive budget the resale
+        /// Purpose tiers first (food first, riding mount, pack animal, hardwood, smelt fodder), then score
+        /// descending (within the food-first tier: unit price ascending, then score). Equal keys keep the input order. Without a positive budget the resale
         /// goods keep the input order.
         /// </summary>
         public static List<BuyCandidate> Order(IEnumerable<BuyCandidate> candidates, float gold, float capacity)
@@ -162,6 +171,17 @@ namespace AutoTrader.Trading
             if (byPurpose != 0)
             {
                 return byPurpose;
+            }
+
+            // Food-first: every food item is one food unit (ItemRoster.TotalFood, ilspy v1.5.7), so the
+            // cheapest unit price is the cheapest food day; profit/share would buy beer before grain.
+            if (a.Candidate.Purpose == BuyPurpose.FoodFirst)
+            {
+                int byPrice = a.Candidate.Price.CompareTo(b.Candidate.Price);
+                if (byPrice != 0)
+                {
+                    return byPrice;
+                }
             }
 
             int byScore = b.Score.CompareTo(a.Score);

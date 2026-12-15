@@ -174,6 +174,24 @@
                           </Children>
                         </ListPanel>
 
+                        <!--Cash floor (Trading.CashFloor): the gold the trader keeps back-->
+                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                          <Children>
+                            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="560" SuggestedHeight="40">
+                              <Children>
+                                <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="220" VerticalAlignment="Center" Brush="Clan.Stat.Name.Text" Text="@CashFloorLabel" />
+                                    <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="170" VerticalAlignment="Center" Brush="Clan.Stat.Value.Text" Brush.TextHorizontalAlignment="Right" Text="@CashFloorText" />
+                                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="30" SuggestedHeight="30" MarginLeft="8" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
+                                  </Children>
+                                </ListPanel>
+                                <HintWidget DataSource="{CashFloorHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                              </Children>
+                            </Widget>
+                          </Children>
+                        </ListPanel>
+
                         <!--Aborted note-->
                         <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="6" Brush="Popup.Description.Text" Text="@AbortedText" IsVisible="@IsAborted" />
 

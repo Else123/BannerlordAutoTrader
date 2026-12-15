@@ -222,6 +222,8 @@
     <Compile Include="Trading\QuestDemands.cs" />
     <Compile Include="Trading\StackKey.cs" />
     <Compile Include="Trading\LossFloor.cs" />
+    <Compile Include="Trading\CashFloor.cs" />
+    <Compile Include="CashFloorApi.cs" />
     <Compile Include="Trading\SellRules.cs" />
     <Compile Include="Trading\TradeBuffer.cs" />
     <Compile Include="Warehouse\ConsignmentPlanner.cs" />

@@ -281,6 +281,17 @@ namespace AutoTrader
             return result;
         }
 
+        /// <summary>
+        /// Food items eaten per day: MobileParty.FoodChange is negative and in the same unit as
+        /// GetNumDaysForFoodToLast divides by (ilspy v1.5.7), so one food item is one unit.
+        /// </summary>
+        public double GetDailyFoodUse()
+        {
+            double result = -MobileParty.MainParty.FoodChange;
+            AutoTraderHelpers.PrintDebugMessage(" - DailyFoodUse: " + result.ToString());
+            return result > 0.0 ? result : 0.0;
+        }
+
         public int GetHardwoodCount()
         {
             return PartyBase.MainParty.ItemRoster.GetItemNumber(DefaultItems.HardWood);

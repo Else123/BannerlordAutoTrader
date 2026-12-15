@@ -37,6 +37,10 @@ button text (`AutoTrader_Report_MenuOption` -> `AutoTrader_Report_OpenButton`, s
 button (same key, new wording) and two texts were added (`AutoTrader_Report_Pending`, `AutoTrader_Msg_ReportFailed`): 211 `<string>`
 entries in the DE XML now, the 4 of T-0623 included (`docs/SPEC-REPORT-ON-DEMAND.md`).
 
+Update T-0628 (2026-12-15): the cash floor (`docs/SPEC-CASH-FLOOR.md`) adds 7 texts: the MCM switch "Sell held goods when cash is
+short" (1 name, 1 hint), two chat lines (`AutoTrader_Msg_SoldToCoverWages`, `AutoTrader_Msg_SoldToCoverWagesNoLoss`), the report reason
+`AutoTrader_Report_Reason_SoldToCoverWages`, the summary label `AutoTrader_Report_CashFloor` and its hint: 218 `<string>` entries in the DE XML now.
+
 `DisplayName` (`:37`, "AutoTrader Speed") is a proper name and is not localized by MCM (see below).
 
 Messages and menu texts (current literals; keys and variables are fixed in the design section):

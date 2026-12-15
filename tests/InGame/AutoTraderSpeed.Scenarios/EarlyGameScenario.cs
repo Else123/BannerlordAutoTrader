@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using AutoTrader;
+using AutoTrader.Report;
 using AutoTrader.Trading;
 using Helpers;
 using TaleWorlds.CampaignSystem;
@@ -20,27 +21,31 @@ using TestRig.Harness.Logic;
 namespace AutoTraderSpeed.Scenarios
 {
     /// <summary>
-    /// autotrader.early-game: an OBSERVATION, not a fix check. It reproduces what an early-game party sees:
-    /// little gold, 20 low-tier troops (so a daily wage bill), little food and sellable stock. The player
-    /// reports that with little gold the mod "blocks" (buys and sells nothing) although the party holds
-    /// sellable stock. The scenario runs the live <c>autotrader_town</c> option three times in one town visit,
-    /// variant A with 500 gold and variant B with 150 gold (no food surplus, only the low grain), and variant C with 500 gold plus a food surplus (does the mod sell surplus food once food days are above the floor?), all with the shipped default settings
-    /// (a fresh <see cref="AutoTraderMcmSettings"/>) except DebugMode on, and logs the facts: gold before and
-    /// after, the party's TotalWage, the wage reserve (KeepWages x TotalWage) and the gold left to spend,
-    /// what changed hands per stack, food days before and after, and for every seeded stack the verdict lines of
-    /// the mod log since the run's offset. The checks record that the scenario ran through and pass whatever
-    /// the mod decided; only setup and restore problems fail. Seeded stock: tier 1/2 loot weapons and armor
-    /// without purchase records, a trade good with a purchase record above the local price (loss-floor case), a
-    /// trade good with a record well below the local price, a food surplus. Gold, party items, troops, MCM values,
-    /// purchase records and the town's gold, market and stash are restored in the finally block; the campaign is
-    /// never saved.
+    /// autotrader.early-game: checks of the cash floor (docs/SPEC-CASH-FLOOR.md, section Verification). It reproduces
+    /// an early-game party (little gold, 20 unmounted troops of tier 2-3 with a realistic wage bill, little food,
+    /// sellable stock) in one town visit and runs the live <c>autotrader_town</c> option four times with the shipped
+    /// default settings (a fresh <see cref="AutoTraderMcmSettings"/>) except DebugMode on, each from the same re-seeded state:
+    /// A (500 gold, loot + salt + pottery + 4 grain): ordinary sales cover the floor, so pottery stays held, no forced-sale
+    /// chat line, food bought before any hardwood. B, the trap (only pottery + 4 grain, gold set after seeding to half of the
+    /// floor C): pottery is released, gold ends at 2C or more, exactly one "to cover wages" chat line, a report line with reason
+    /// SoldToCoverWages, food days at least 5, gold stays at or above C over two campaign days (the harness lets days pass).
+    /// C (500 gold, 40 surplus food): observation plus no forced-sale line. D (50,000 gold, Comfortable, seeds as A): pottery
+    /// held, no forced-sale line, no "[buy] Skip: cash floor" line, hardwood or a riding mount bought as before.
+    /// C is read from the first "cash floor: start W=.. F=.. C=.." line of each run's mod log (the in-run value). Per variant the
+    /// scenario also logs gold, TotalWage, food days, the party delta and the verdict lines of every seeded stack.
+    /// Gold, party items, troops, MCM values, purchase records and the town's gold, market and stash are restored in the
+    /// finally block; the campaign is never saved.
     /// </summary>
     public sealed class EarlyGameScenario : IScenario
     {
         private const string TownOptionId = "autotrader_town";
         private const int TroopCount = 20;
         private const int GoldA = 500;
-        private const int GoldB = 150;
+        private const int GoldD = 50000;
+        private const int MinFoodDays = 5;
+        private const int ObservedDays = 2;
+        private const string ForcedSaleMarker = "to cover wages";
+        private const string CashFloorSkipMarker = "[buy] Skip: cash floor";
 
         private const int LootCount = 3;
         private const int TradeGoodCount = 15;
@@ -61,6 +66,13 @@ namespace AutoTraderSpeed.Scenarios
 
         private const string FoundByKey = "Found by key: ";
         private const string CrashLogMarker = "Something terrible happened";
+        // The run's first floor line ("cash floor: start W=.."); a later "recomputed" line comes after it.
+        private static readonly Regex CashFloorLine = new Regex(
+            @"cash floor: (?:start )?W=(-?\d+) F=(-?\d+) C=(-?\d+) band=(\w+) gold=(-?\d+) foodDays=(-?\d+)", RegexOptions.CultureInvariant);
+        // The release decision's floor ("cash floor: recomputed W=.."): the release loop stops at 2x this C, not the start C.
+        private static readonly Regex CashFloorRecomputedLine = new Regex(
+            @"cash floor: recomputed W=(-?\d+) F=(-?\d+) C=(-?\d+)", RegexOptions.CultureInvariant);
+        private static readonly Regex BuyTransferLine = new Regex(@"Transfer of item (.+?) complete! \(Buy\)", RegexOptions.CultureInvariant);
         private static readonly Regex SummaryLine = new Regex(@"AutoTrader: sold[^\r\n]*", RegexOptions.CultureInvariant);
 
         public string Id => "autotrader.early-game";
@@ -125,8 +137,9 @@ namespace AutoTraderSpeed.Scenarios
                     + ", pricing " + (AutoTraderConfig.SimpleTradingAI ? "rumours" : "thresholds")
                     + " buy " + AutoTraderConfig.BuyThresholdValue + " sell " + AutoTraderConfig.SellThresholdValue);
 
-                troops = FixedTroops.Add(TroopCount);
-                ctx.Log("added " + troops.Added + " x " + troops.TroopId + ", members " + MobileParty.MainParty.Party.NumberOfAllMembers
+                troops = FixedTroops.AddMidTier(TroopCount);
+                ctx.Log("added " + troops.Added + " x " + troops.TroopId + " (tier " + (MBObjectManager.Instance.GetObject<CharacterObject>(troops.TroopId)?.Tier.ToString() ?? "?")
+                    + ", exists in MBObjectManager: " + (MBObjectManager.Instance.GetObject<CharacterObject>(troops.TroopId) != null) + "), TotalWage " + MobileParty.MainParty.TotalWage + ", members " + MobileParty.MainParty.Party.NumberOfAllMembers
                     + ", capacity " + MobileParty.MainParty.InventoryCapacity);
 
                 foreach (ScenarioStep step in TownFixture.EnterTown(town))
@@ -138,27 +151,24 @@ namespace AutoTraderSpeed.Scenarios
                 GameMenuOption option = menu.GameMenu.MenuOptions.FirstOrDefault(o => o.IdString == TownOptionId);
                 ctx.Log("menu option " + TownOptionId + (option != null ? " present" : " missing"));
 
-                bool okA = false;
-                foreach (ScenarioStep step in RunVariant(ctx, "a", GoldA, false, town, townItems, townStash, townGold, items, records, settings, trade, menu, option, r => okA = r))
+                var results = new List<VariantResult>();
+                foreach (Variant variant in new[]
                 {
-                    yield return step;
+                    new Variant("a", GoldA, false, false),
+                    new Variant("b", 0, false, true),
+                    new Variant("c", GoldA, true, false),
+                    new Variant("d", GoldD, false, false)
+                })
+                {
+                    var result = new VariantResult();
+                    results.Add(result);
+                    foreach (ScenarioStep step in RunVariant(ctx, variant, result, town, townItems, townStash, townGold, items, records, settings, trade, menu, option))
+                    {
+                        yield return step;
+                    }
                 }
 
-                bool okB = false;
-                foreach (ScenarioStep step in RunVariant(ctx, "b", GoldB, false, town, townItems, townStash, townGold, items, records, settings, trade, menu, option, r => okB = r))
-                {
-                    yield return step;
-                }
-
-                bool okC = false;
-                foreach (ScenarioStep step in RunVariant(ctx, "c", GoldA, true, town, townItems, townStash, townGold, items, records, settings, trade, menu, option, r => okC = r))
-                {
-                    yield return step;
-                }
-
-                ctx.Log("early-game summary: variant A (" + GoldA + " gold) " + (okA ? "ran" : "did not run through")
-                    + ", variant B (" + GoldB + " gold) " + (okB ? "ran" : "did not run through")
-                    + ", variant C (" + GoldA + " gold, food surplus) " + (okC ? "ran" : "did not run through"));
+                ctx.Log("early-game summary: " + string.Join(", ", results.Select(r => "variant " + r.Key.ToUpperInvariant() + (r.Completed ? " ran" : " did not run through"))));
 
                 foreach (ScenarioStep step in TownFixture.LeaveTown())
                 {
@@ -180,40 +190,63 @@ namespace AutoTraderSpeed.Scenarios
             }
         }
 
-        private static IEnumerable<ScenarioStep> RunVariant(IScenarioContext ctx, string variant, int gold, bool foodSurplus, Settlement town,
-            ItemRoster townItems, ItemRoster townStash, int townGold, SeedItems items, PurchaseRecords records,
-            AutoTraderMcmSettings settings, TradeBehavior trade, MenuContext menu, GameMenuOption option, Action<bool> completed)
+        private sealed class Variant
         {
-            string tag = "early." + variant;
-            ctx.Log("===== variant " + variant.ToUpperInvariant() + ": gold " + gold + (foodSurplus ? ", with food surplus" : ", no food surplus") + " =====");
+            public readonly string Key;
+            public readonly int Gold;
+            public readonly bool FoodSurplus;
+            public readonly bool Trap;
+
+            public Variant(string key, int gold, bool foodSurplus, bool trap)
+            {
+                Key = key;
+                Gold = gold;
+                FoodSurplus = foodSurplus;
+                Trap = trap;
+            }
+        }
+
+        private sealed class VariantResult
+        {
+            public string Key = string.Empty;
+            public bool Completed;
+        }
+
+        private static IEnumerable<ScenarioStep> RunVariant(IScenarioContext ctx, Variant variant, VariantResult result, Settlement town,
+            ItemRoster townItems, ItemRoster townStash, int townGold, SeedItems items, PurchaseRecords records,
+            AutoTraderMcmSettings settings, TradeBehavior trade, MenuContext menu, GameMenuOption option)
+        {
+            string tag = "early." + variant.Key;
+            result.Key = variant.Key;
+            ctx.Log("===== variant " + variant.Key.ToUpperInvariant() + (variant.Trap ? ": trap (only pottery + grain), gold set to half of C after seeding" : ": gold " + variant.Gold)
+                + (variant.FoodSurplus ? ", with food surplus" : ", no food surplus") + " =====");
 
             // The same starting state for every variant: town as captured, party cargo and gold re-seeded.
             ResetTown(town, townItems, townStash, townGold);
-            Seed(ctx, gold, foodSurplus, town, items, records);
+            int probeFloor;
+            int gold = Seed(ctx, variant, town, items, records, out probeFloor);
 
             MobileParty party = MobileParty.MainParty;
             int wage = party.TotalWage;
             int reserve = settings.KeepWages * wage;
             int goldBefore = Hero.MainHero.Gold;
             int foodDaysBefore = party.GetNumDaysForFoodToLast();
+            int potteryBefore = CountOf(items.LossGood);
             Dictionary<string, int> stacksBefore = SeedCounts(items);
             ctx.Log(tag + " before: gold " + goldBefore + ", TotalWage " + wage + ", wage reserve (KeepWages " + settings.KeepWages
-                + " x TotalWage) " + reserve + ", available gold " + (goldBefore - reserve) + ", food days " + foodDaysBefore
-                + ", weight " + party.TotalWeightCarried + " of capacity " + party.InventoryCapacity
+                + " x TotalWage) " + reserve + ", CashFloorApi.CurrentCashFloorGold (town, before the run) " + probeFloor
+                + ", food days " + foodDaysBefore + ", weight " + party.TotalWeightCarried + " of capacity " + party.InventoryCapacity
                 + ", town gold " + town.Town.Gold);
             ctx.Log(tag + " stacks before: " + Describe(stacksBefore));
-            if (!foodSurplus && foodDaysBefore >= settings.KeepFoodDays)
+            if (!variant.FoodSurplus && foodDaysBefore >= MinFoodDays)
             {
-                ctx.Log(tag + " NOTE: food days " + foodDaysBefore + " are not below KeepFoodDays " + settings.KeepFoodDays
-                    + " although only " + BaseGrainCount + " grain is seeded; the food-poor premise does not hold in this run");
-            }
-            else if (foodSurplus)
-            {
-                ctx.Log(tag + " food days " + foodDaysBefore + (foodDaysBefore >= settings.KeepFoodDays ? " are at or above" : " are still below")
-                    + " KeepFoodDays " + settings.KeepFoodDays + " with the " + FoodSurplusCount + " x " + items.FoodSurplus.StringId + " surplus");
+                ctx.Log(tag + " NOTE: food days " + foodDaysBefore + " are not below " + MinFoodDays + " although only " + BaseGrainCount
+                    + " grain is seeded; the food-poor premise does not hold in this run");
             }
 
             InventorySnapshot before = InventorySnapshot.Capture(town);
+            // By reference, not by count: the history is capped (TradeReportHistory.MaxReports), so the count stops growing.
+            TradeRunReport newestBefore = trade.TradeReports.Count > 0 ? trade.TradeReports[0] : null;
             long logOffset = ModLogFile.Length();
             bool usable = option != null && option.GetConditionsHold(Game.Current, menu);
             if (usable)
@@ -247,8 +280,10 @@ namespace AutoTraderSpeed.Scenarios
             IReadOnlyDictionary<string, int> delta = SnapshotDiff.CountDelta(before.PartyItems, after.PartyItems);
             Dictionary<string, int> stacksAfter = SeedCounts(items);
             int goldAfter = Hero.MainHero.Gold;
+            int foodDaysAfter = party.GetNumDaysForFoodToLast();
+            int potteryAfter = CountOf(items.LossGood);
             ctx.Log(tag + " after: gold " + goldAfter + " (delta " + (goldAfter - goldBefore) + "), TotalWage " + party.TotalWage
-                + ", food days " + party.GetNumDaysForFoodToLast() + " (before " + foodDaysBefore + ")"
+                + ", food days " + foodDaysAfter + " (before " + foodDaysBefore + ")"
                 + ", town gold " + town.Town.Gold + " (delta " + (town.Town.Gold - before.TownGold) + ")");
             ctx.Log(tag + " stacks after: " + Describe(stacksAfter));
             ctx.Log(tag + " party delta (sold -, bought +): " + DeltaText.Describe(delta));
@@ -260,9 +295,158 @@ namespace AutoTraderSpeed.Scenarios
                 LogVerdicts(ctx, tag, seed.Key, seed.Value, log);
             }
 
-            ctx.Check(tag + ".run-completed", opened && closed, "scenario ran through (screen opened and closed; the mod's decisions are only logged)",
+            // C as the run computed it: the first cash floor line of this run's log (authoritative, the API may differ slightly).
+            Match floor = CashFloorLine.Match(log);
+            int runFloor = floor.Success ? int.Parse(floor.Groups[3].Value) : -1;
+            // The decision C: the last recomputed line of this run if there is one, else the start C.
+            MatchCollection recomputed = CashFloorRecomputedLine.Matches(log);
+            int decisionFloor = recomputed.Count > 0 ? int.Parse(recomputed[recomputed.Count - 1].Groups[3].Value) : runFloor;
+            ctx.Log(tag + " decision C (recomputed line if present, else start C): " + decisionFloor);
+            ctx.Log(tag + " cash floor line of the run: " + (floor.Success ? floor.Value : "none")
+                + "; CashFloorApi before the run " + probeFloor + "; first W/F/C: " + (floor.Success ? floor.Groups[1].Value + "/" + floor.Groups[2].Value + "/" + floor.Groups[3].Value : "n/a"));
+
+            int forcedLines = CountLines(log, ForcedSaleMarker);
+            List<string> boughtNames = BuyTransferLine.Matches(log).Cast<Match>().Select(m => m.Groups[1].Value).ToList();
+            ctx.Log(tag + " bought in log order: " + (boughtNames.Count == 0 ? "none" : string.Join(", ", boughtNames))
+                + "; lines containing '" + ForcedSaleMarker + "': " + forcedLines);
+
+            ctx.Check(tag + ".run-completed", opened && closed, "scenario ran through (screen opened and closed)",
                 "opened " + opened + ", closed " + closed + ", gold " + goldBefore + " -> " + goldAfter);
-            completed(opened && closed);
+            result.Completed = opened && closed;
+            ctx.Check(tag + ".cash-floor-line", floor.Success && runFloor > 0, "the run's log holds 'cash floor: start W=.. F=.. C=..' with C > 0",
+                floor.Success ? "C=" + runFloor : "no such line since the run's offset");
+
+            switch (variant.Key)
+            {
+                case "a":
+                    CheckHeld(ctx, tag, items, potteryBefore, potteryAfter);
+                    ctx.Check(tag + ".no-forced-sale", forcedLines == 0, "no chat line containing '" + ForcedSaleMarker + "'", forcedLines + " line(s)");
+                    CheckFoodBeforeHardwood(ctx, tag, boughtNames, foodDaysAfter);
+                    break;
+
+                case "b":
+                    foreach (ScenarioStep step in CheckTrap(ctx, tag, items, trade, newestBefore, runFloor, decisionFloor, goldBefore, goldAfter,
+                        potteryBefore, potteryAfter, foodDaysAfter, forcedLines, party))
+                    {
+                        yield return step;
+                    }
+                    break;
+
+                case "c":
+                    ctx.Check(tag + ".no-forced-sale", forcedLines == 0, "no chat line containing '" + ForcedSaleMarker + "'", forcedLines + " line(s)");
+                    break;
+
+                case "d":
+                    CheckHeld(ctx, tag, items, potteryBefore, potteryAfter);
+                    ctx.Check(tag + ".no-forced-sale", forcedLines == 0, "no chat line containing '" + ForcedSaleMarker + "'", forcedLines + " line(s)");
+                    int skips = CountLines(log, CashFloorSkipMarker);
+                    ctx.Check(tag + ".no-cash-floor-skips", skips == 0, "no '" + CashFloorSkipMarker + "' line in this run's log", skips + " line(s)");
+                    HashSet<string> purposeNames = PurposeNames(items);
+                    List<string> purpose = boughtNames.Where(purposeNames.Contains).ToList();
+                    ctx.Check(tag + ".purpose-buys-unchanged", purpose.Count > 0,
+                        "at least one hardwood or riding mount bought (Comfortable band, as before)",
+                        purpose.Count == 0 ? "none bought" : string.Join(", ", purpose.GroupBy(n => n).Select(g => g.Key + " x" + g.Count())));
+                    break;
+            }
+        }
+
+        private static void CheckHeld(IScenarioContext ctx, string tag, SeedItems items, int before, int after)
+        {
+            ctx.Check(tag + ".pottery-held", after == before, items.LossGood.StringId + " stays held (count " + before + " unchanged)", before + " -> " + after);
+        }
+
+        // Food before hardwood: the first food purchase in the mod log comes before the first hardwood purchase (or no hardwood
+        // is bought), and food days after are at least MinFoodDays or a food item was bought. Evidence: the buy order is logged.
+        private static void CheckFoodBeforeHardwood(IScenarioContext ctx, string tag, List<string> bought, int foodDaysAfter)
+        {
+            HashSet<string> food = FoodNames();
+            string hardwood = HardwoodName();
+            int firstFood = bought.FindIndex(food.Contains);
+            int firstHardwood = hardwood == null ? -1 : bought.FindIndex(n => n == hardwood);
+            bool foodFirst = firstFood >= 0 && (firstHardwood < 0 || firstFood < firstHardwood);
+            bool enough = foodDaysAfter >= MinFoodDays || firstFood >= 0;
+            ctx.Check(tag + ".food-before-hardwood", foodFirst && enough,
+                "first food purchase (index >= 0) before the first hardwood purchase (or none), and food days after >= " + MinFoodDays + " or food bought",
+                "first food index " + firstFood + (firstFood >= 0 ? " (" + bought[firstFood] + ")" : "") + ", first hardwood index " + firstHardwood
+                + ", food days after " + foodDaysAfter + ", order: " + (bought.Count == 0 ? "no purchases" : string.Join(", ", bought)));
+        }
+
+        // The trap: the release pass sells pottery, the run ends at 2C or more, one chat line, a SoldToCoverWages report line,
+        // food covered, and the gold survives ObservedDays campaign days (wages are paid at the daily tick).
+        private static IEnumerable<ScenarioStep> CheckTrap(IScenarioContext ctx, string tag, SeedItems items, TradeBehavior trade, TradeRunReport newestBefore,
+            int floor, int decisionFloor, int goldBefore, int goldAfter, int potteryBefore, int potteryAfter, int foodDaysAfter, int forcedLines, MobileParty party)
+        {
+            ctx.Check(tag + ".premise", floor > 0 && goldBefore < floor, "gold at the start (" + goldBefore + ") below the run's C",
+                "gold " + goldBefore + ", C " + floor);
+            ctx.Check(tag + ".pottery-released", potteryAfter < potteryBefore, items.LossGood.StringId + " released at least partly (count falls)",
+                potteryBefore + " -> " + potteryAfter);
+            ctx.Check(tag + ".gold-at-2c", decisionFloor > 0 && goldAfter >= 2 * decisionFloor, "gold after the run >= 2C of the decision (C " + decisionFloor + " -> " + 2 * decisionFloor + ")",
+                "gold after " + goldAfter);
+            ctx.Check(tag + ".one-forced-sale-line", forcedLines == 1, "exactly one chat line containing '" + ForcedSaleMarker + "'", forcedLines + " line(s)");
+
+            TradeRunReport newest = trade.TradeReports.Count > 0 && !ReferenceEquals(trade.TradeReports[0], newestBefore) ? trade.TradeReports[0] : null;
+            int reasonLines = newest == null ? 0 : newest.Lines.Count(l => l.Action == ReportAction.Sold && l.Reason == ReportReason.SoldToCoverWages);
+            ctx.Check(tag + ".report-reason", reasonLines > 0, "the new report (a report newer than the one from before the run) has a Sold line with reason SoldToCoverWages",
+                newest == null ? "no new report (history " + trade.TradeReports.Count + ")" : reasonLines + " such line(s) of " + newest.Lines.Count + ", reasons: "
+                + string.Join(", ", newest.Lines.Where(l => l.Action == ReportAction.Sold).Select(l => l.ItemName + "=" + l.Reason)));
+            ctx.Check(tag + ".food-days", foodDaysAfter >= MinFoodDays, "food days after >= " + MinFoodDays, "food days after " + foodDaysAfter);
+
+            // Observed days: let ObservedDays day changes pass (Days(1) each, the daily tick pays the wages) and take the lowest gold.
+            int minGold = goldAfter;
+            var samples = new List<int> { goldAfter };
+            for (int day = 0; day < ObservedDays; day++)
+            {
+                yield return ScenarioStep.Days(1);
+                int now = Hero.MainHero.Gold;
+                samples.Add(now);
+                minGold = Math.Min(minGold, now);
+            }
+            ctx.Check(tag + ".gold-holds", decisionFloor > 0 && minGold >= decisionFloor,
+                "gold >= decision C (" + decisionFloor + ") after the run and after each of " + ObservedDays + " campaign days (method: Days steps, daily wages paid)",
+                "gold samples " + string.Join(" -> ", samples) + ", TotalWage " + party.TotalWage + ", minimum " + minGold);
+        }
+
+        private static HashSet<string> FoodNames()
+        {
+            return new HashSet<string>(MBObjectManager.Instance.GetObjectTypeList<ItemObject>().Where(i => i.IsFood).Select(i => i.Name.ToString()), StringComparer.Ordinal);
+        }
+
+        private static string HardwoodName()
+        {
+            ItemObject hardwood = MBObjectManager.Instance.GetObject<ItemObject>("hardwood");
+            return hardwood == null ? null : hardwood.Name.ToString();
+        }
+
+        private static HashSet<string> PurposeNames(SeedItems items)
+        {
+            var names = new HashSet<string>(MBObjectManager.Instance.GetObjectTypeList<ItemObject>()
+                .Where(i => i.ItemType == ItemObject.ItemTypeEnum.Horse && i.IsMountable).Select(i => i.Name.ToString()), StringComparer.Ordinal);
+            string hardwood = HardwoodName();
+            if (hardwood != null)
+            {
+                names.Add(hardwood);
+            }
+            return names;
+        }
+
+        private static int CountLines(string log, string marker)
+        {
+            return log.Split('\n').Count(l => l.IndexOf(marker, StringComparison.Ordinal) >= 0);
+        }
+
+        private static int CountOf(ItemObject item)
+        {
+            ItemRoster cargo = MobileParty.MainParty.ItemRoster;
+            int sum = 0;
+            for (int i = 0; i < cargo.Count; i++)
+            {
+                ItemRosterElement element = cargo.GetElementCopyAtIndex(i);
+                if (element.EquipmentElement.Item == item)
+                {
+                    sum += element.Amount;
+                }
+            }
+            return sum;
         }
 
         // Verdict lines of every pass over this stack: the block that starts at "Found by key: <name> == <key>" and
@@ -318,7 +502,9 @@ namespace AutoTraderSpeed.Scenarios
             town.Town.ChangeGold(gold - town.Town.Gold);
         }
 
-        private static void Seed(IScenarioContext ctx, int gold, bool foodSurplus, Settlement town, SeedItems items, PurchaseRecords records)
+        // Seeds the party for a variant; returns the gold set. The trap variant (only pottery + grain, no loot, no salt)
+        // sets its gold AFTER seeding to half of the cash floor the API reports in town (floor 0 reported as probeFloor).
+        private static int Seed(IScenarioContext ctx, Variant variant, Settlement town, SeedItems items, PurchaseRecords records, out int probeFloor)
         {
             ItemRoster cargo = MobileParty.MainParty.ItemRoster;
 
@@ -337,19 +523,20 @@ namespace AutoTraderSpeed.Scenarios
                 cargo.AddToCounts(good.Key, -good.Value);
             }
 
-            Hero.MainHero.ChangeHeroGold(gold - Hero.MainHero.Gold);
-
             cargo.AddToCounts(items.Grain, BaseGrainCount);
-            if (foodSurplus)
+            if (variant.FoodSurplus)
             {
                 cargo.AddToCounts(items.FoodSurplus, FoodSurplusCount);
             }
             cargo.AddToCounts(items.LossGood, TradeGoodCount);
-            cargo.AddToCounts(items.GainGood, TradeGoodCount);
-            foreach (ItemObject loot in items.Loot)
+            if (!variant.Trap)
             {
-                cargo.AddToCounts(loot, LootCount);
-                records.Put(loot, null);
+                cargo.AddToCounts(items.GainGood, TradeGoodCount);
+                foreach (ItemObject loot in items.Loot)
+                {
+                    cargo.AddToCounts(loot, LootCount);
+                    records.Put(loot, null);
+                }
             }
 
             int lossPrice = LocalPrice(town, items.LossGood);
@@ -359,8 +546,15 @@ namespace AutoTraderSpeed.Scenarios
             records.Set(items.LossGood, lossAverage, RecordCount);
             records.Set(items.GainGood, gainAverage, RecordCount);
             ctx.Log("seeded: " + items.LossGood.StringId + " local price " + lossPrice + ", purchase record average " + lossAverage
-                + " (above); " + items.GainGood.StringId + " local price " + gainPrice + ", purchase record average " + gainAverage
-                + " (below); no records for " + string.Join(", ", items.Loot.Select(l => l.StringId)));
+                + " (above); " + (variant.Trap ? "no " + items.GainGood.StringId + " and no loot (trap)"
+                    : items.GainGood.StringId + " local price " + gainPrice + ", purchase record average " + gainAverage
+                    + " (below); no records for " + string.Join(", ", items.Loot.Select(l => l.StringId))));
+
+            // The floor with the seeded food and the real wage bill; the in-run value (cash floor log line) decides the checks.
+            probeFloor = CashFloorApi.CurrentCashFloorGold;
+            int gold = variant.Trap ? Math.Max(1, probeFloor / 2) : variant.Gold;
+            Hero.MainHero.ChangeHeroGold(gold - Hero.MainHero.Gold);
+            return gold;
         }
 
         private static int LocalPrice(Settlement town, ItemObject item)

@@ -39,6 +39,9 @@ namespace AutoTrader.Report
         FoodAboveStackLimit,
         LivestockAsJunk,
 
+        /// <summary>Held goods sold because the gold was below the cash floor (Trading.CashFloor).</summary>
+        SoldToCoverWages,
+
         // Kept, reported (rule-based holds, D5 a; A1: smithing reserves too)
         BetterMarketNearby,
         BelowPurchasePrice,

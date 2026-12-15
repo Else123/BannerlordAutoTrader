@@ -8,6 +8,8 @@
     <string id="AutoTrader_Menu_TradeOption" text="Waren automatisch handeln" />
     <string id="AutoTrader_Msg_AndMore" text="und {COUNT} weitere" />
     <string id="AutoTrader_Msg_HeldForMarket" text="Für einen besseren Markt zurückgehalten: {WHAT}" />
+    <string id="AutoTrader_Msg_SoldToCoverWages" text="{WHAT} verkauft, um die Löhne zu decken (-{LOSS} Verlust)." />
+    <string id="AutoTrader_Msg_SoldToCoverWagesNoLoss" text="{WHAT} verkauft, um die Löhne zu decken." />
     <string id="AutoTrader_Msg_RunFailed" text="Mylord! Unseren Händlern ist etwas Schreckliches zugestoßen! Das Letzte, was wir von ihnen hörten:" />
     <string id="AutoTrader_Msg_NoFleet" text="Mylord! Eure Händler sind ratlos: Ihr habt verlangt, die Waren auf unsere Schiffe zu laden, aber wir haben keine Flotte! Ich habe angewiesen, sie auf unsere Karren zu laden, doch vielleicht solltet Ihr Eure Anweisungen überdenken." />
     <string id="AutoTrader_Msg_WarehouseStored" text="Lager: {WHAT} eingelagert. Es enthält jetzt {COUNT} Waren - siehe Festung, Offenes Versteck." />
@@ -59,13 +61,15 @@
     <string id="AutoTrader_Mcm_SearchRadius_Name" text="Suchradius" />
     <string id="AutoTrader_Mcm_SearchRadius_Hint" text="Nur im Modus „Nur Städte in der Nähe“ relevant." />
     <string id="AutoTrader_Mcm_NoLossSales_Name" text="Nie unter Einkaufspreis verkaufen" />
-    <string id="AutoTrader_Mcm_NoLossSales_Hint" text="Eine Ware, die teurer gekauft wurde, als sie hier einbringt, wird zurückgehalten, solange eine Stadt im Suchradius nach Abzug der Transportkosten mindestens den Einkaufspreis zahlt. Waren ohne eine solche Stadt werden wie gewohnt verkauft." />
+    <string id="AutoTrader_Mcm_NoLossSales_Hint" text="Eine Ware, die teurer gekauft wurde, als sie hier einbringt, wird zurückgehalten, solange eine Stadt im Suchradius nach Abzug der Transportkosten mindestens den Einkaufspreis zahlt. Waren ohne eine solche Stadt werden wie gewohnt verkauft. „Gehaltene Waren verkaufen, wenn das Geld knapp ist“ kann dies bei knappem Geld übergehen." />
     <string id="AutoTrader_Mcm_ProfitTakingPercent_Name" text="Gewinn mitnehmen ab (% des Einkaufspreises)" />
     <string id="AutoTrader_Mcm_ProfitTakingPercent_Hint" text="Nur im Modus „Handelsgerüchte“: Eine gekaufte Ware wird verkauft, sobald eine Stadt diesen Prozentsatz ihres Einkaufspreises zahlt. 125 heißt 25 % Gewinn; niedrigere Werte nehmen kleinere Gewinne früher mit." />
     <string id="AutoTrader_Mcm_MinResaleProfitGold_Name" text="Mindestgewinn beim Weiterverkauf (Gold)" />
     <string id="AutoTrader_Mcm_MinResaleProfitGold_Hint" text="Ein Stapel wird nur zum Weiterverkauf gekauft, wenn er insgesamt mindestens so viel einbringen dürfte (Preisabstand mal die Stückzahl, die passt). Zusammen mit der Prozent-Einstellung zählt die größere Untergrenze; 0 und 0 schalten die Regel ab." />
     <string id="AutoTrader_Mcm_MinResaleProfitPercent_Name" text="Mindestgewinn beim Weiterverkauf (% des Goldes)" />
     <string id="AutoTrader_Mcm_MinResaleProfitPercent_Hint" text="Dieselbe Untergrenze als Anteil deines verfügbaren Goldes, damit eine reiche Gruppe kleine Geschäfte auslässt. Standardmäßig aus (0); die größere der beiden Untergrenzen zählt, 0 und 0 schalten die Regel ab." />
+    <string id="AutoTrader_Mcm_SellHeldGoodsWhenShort_Name" text="Gehaltene Waren verkaufen, wenn das Geld knapp ist" />
+    <string id="AutoTrader_Mcm_SellHeldGoodsWhenShort_Hint" text="Liegt das Gold nach den normalen Verkäufen noch unter der Bargeldgrenze (Löhne für die eingestellten Tage plus die für fünf Tage fehlende Nahrung), werden Handelswaren aus deinem Besitz verkauft, auch mit Verlust, bis du das Doppelte der Grenze hast. Aus: gehaltene Waren werden aus diesem Grund nie verkauft. Nahrung zuerst und die Regel gegen Verhungern bleiben aktiv." />
     <string id="AutoTrader_Mcm_LossFloorMarginPercent_Name" text="Aufschlag auf den Einkaufspreis (%)" />
     <string id="AutoTrader_Mcm_LossFloorMarginPercent_Hint" text="Nur mit „Nie unter Einkaufspreis verkaufen“: Der Preis, den eine Ware einbringen muss (in Prozent über dem Einkaufspreis), damit sie hier verkauft wird, ohne andere Städte zu prüfen." />
     <string id="AutoTrader_Mcm_TransportPercentPer100Distance_Name" text="Transportkosten (% pro 100 Entfernung)" />
@@ -165,6 +169,7 @@
     <string id="AutoTrader_Report_NetGold" text="Netto-Gold" />
     <string id="AutoTrader_Report_RealisedProfit" text="Realisierter Gewinn" />
     <string id="AutoTrader_Report_Cargo" text="Laderaum" />
+    <string id="AutoTrader_Report_CashFloor" text="Bargeldgrenze" />
     <string id="AutoTrader_Report_Speed" text="Tempo" />
     <string id="AutoTrader_Report_RunOf" text="Durchlauf {I} von {N}" />
     <string id="AutoTrader_Report_TownAndDay" text="{TOWN}, {DATE}" />
@@ -198,6 +203,7 @@
     <string id="AutoTrader_Report_Reason_GearWithinTierLimit" text="Innerhalb der Ausrüstungsstufe" />
     <string id="AutoTrader_Report_Reason_FoodAboveStackLimit" text="Nahrung über dem Stapellimit" />
     <string id="AutoTrader_Report_Reason_LivestockAsJunk" text="Vieh als Überschuss verkauft" />
+    <string id="AutoTrader_Report_Reason_SoldToCoverWages" text="Verkauft, um Löhne zu decken" />
     <string id="AutoTrader_Report_Reason_BetterMarketNearby" text="Besserer Markt in der Nähe" />
     <string id="AutoTrader_Report_Reason_BelowPurchasePrice" text="Unter dem Einkaufspreis" />
     <string id="AutoTrader_Report_Reason_QuestGoods" text="Questwaren" />
@@ -213,6 +219,7 @@
     <string id="AutoTrader_Report_Reason_OverCargoQuota" text="Über der Laderaumquote" />
     <string id="AutoTrader_Report_TabEmpty" text="In dieser Liste gibt es nichts anzuzeigen." />
     <string id="AutoTrader_Report_HintNetGold" text="Gold, das dieser Lauf eingenommen oder ausgegeben hat, aus den gebuchten Geschäften." />
+    <string id="AutoTrader_Report_HintCashFloor" text="Gold, das der Händler zurückhält: Löhne für die eingestellten Tage plus die für fünf Tage fehlende Nahrung. Darunter werden gehaltene Waren verkauft; beim Doppelten hört es auf." />
     <string id="AutoTrader_Report_HintRealisedProfit" text="Verkaufspreis minus Euer durchschnittlicher Einkaufspreis, summiert über die verkauften Zeilen mit Einkaufsnachweis." />
     <string id="AutoTrader_Mcm_Group_Report" text="8. Handelsbericht" />
   </strings>

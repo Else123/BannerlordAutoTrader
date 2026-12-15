@@ -48,6 +48,7 @@ namespace AutoTrader.Report
                 CargoFillRatio = ratio,
                 CargoBarFill = Math.Max(0f, Math.Min(1f, ratio)),
                 CargoOverCapacity = report.WeightAfter > capacity,
+                CashFloorText = report.CashFloor.HasValue ? ((long)report.CashFloor.Value).ToString("N0", culture) : Dash,
                 SpeedBeforeText = report.SpeedBefore.ToString("N1", culture),
                 SpeedAfterText = report.SpeedAfter.ToString("N1", culture),
                 SpeedStatus = SpeedStatusOf(report.SpeedBefore, report.SpeedAfter),

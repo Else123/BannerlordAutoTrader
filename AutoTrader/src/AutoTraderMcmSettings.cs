@@ -100,7 +100,7 @@ namespace AutoTrader
         public int SearchRadius { get; set; } = 300;
 
         [SettingPropertyBool("{=AutoTrader_Mcm_NoLossSales_Name}Never sell below purchase price", Order = 5, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_NoLossSales_Hint}Hold a good that was bought for more than it fetches here while a town within the search radius pays at least the purchase price after transport costs. Goods with no such town are sold as usual.")]
+            HintText = "{=AutoTrader_Mcm_NoLossSales_Hint}Hold a good that was bought for more than it fetches here while a town within the search radius pays at least the purchase price after transport costs. Goods with no such town are sold as usual. 'Sell held goods when cash is short' may override this when cash is short.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public bool NoLossSales { get; set; } = true;
 
@@ -128,6 +128,11 @@ namespace AutoTrader
             HintText = "{=AutoTrader_Mcm_MinResaleProfitPercent_Hint}The same floor as a share of your available gold, so a rich party skips small deals. Off (0) by default; the larger of the two floors counts, and 0 and 0 turn the rule off.")]
         [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
         public int MinResaleProfitPercent { get; set; } = Trading.MinResaleProfit.DefaultMinPercent;
+
+        [SettingPropertyBool("{=AutoTrader_Mcm_SellHeldGoodsWhenShort_Name}Sell held goods when cash is short", Order = 11, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_SellHeldGoodsWhenShort_Hint}When the gold is still below the cash floor (wages for the days you keep, plus the food missing for five days) after the normal sales, trade goods you hold are sold, even at a loss, until you have twice the floor. Off: held goods are never sold for this reason. Food first and the never-starve rule stay active.")]
+        [SettingPropertyGroup(PricingGroup, GroupOrder = 0)]
+        public bool SellHeldGoodsWhenShort { get; set; } = true;
 
         // --- 2. Budget & Capacity -------------------------------------------
 
@@ -380,6 +385,7 @@ namespace AutoTrader
             AutoTraderConfig.NoLossSalesValue = s.NoLossSales;
             AutoTraderConfig.LossFloorMarginPercentValue = s.LossFloorMarginPercent;
             AutoTraderConfig.TransportPercentPer100DistanceValue = s.TransportPercentPer100Distance;
+            AutoTraderConfig.SellHeldGoodsWhenShortValue = s.SellHeldGoodsWhenShort;
 
             // Budget and capacity.
             AutoTraderConfig.KeepWagesValue = s.KeepWages;

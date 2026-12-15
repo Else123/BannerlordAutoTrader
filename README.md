@@ -54,6 +54,17 @@ Each item links to its spec, which has the details and the acceptance results.
   village trade screen, so the town menu keeps one entry. While the run's own trade screen is still open, the
   report already lists that run with a note that it is applied with Done (Cancel discards it). MCM group "Trade report" can open it after each run
   (off by default). [SPEC-REPORT-ON-DEMAND](docs/SPEC-REPORT-ON-DEMAND.md), [SPEC-TRADE-REPORT-UI](docs/SPEC-TRADE-REPORT-UI.md).
+- **Cash floor first**: each run works out a cash floor C = wages for the "Keep wages" days plus the cost of the
+  food missing for five days (shown in the trade report summary). If your gold is still below C after the normal
+  sales, goods you hold (price too low, held for a better market) are sold, smallest relative loss first, until you
+  have twice C; one chat line and the report ("Sold to cover wages") say what went and what it cost. With "Restock food
+  automatically" on, food ranks first below three days of food (with it off, no food is bought for the cash
+  floor and food buying is as before); below twice C hardwood, smelt fodder and riding mounts wait. Switch
+  the selling off with "Sell held goods when cash is short" (Pricing, on by default); the food rules follow "Restock food automatically".
+  Other mods can read the figure through `AutoTrader.CashFloorApi.CurrentCashFloorGold`.
+  Save note: the trade report history is now saved in a new format. Older saves load fine, and removing the mod
+  stays safe, but downgrading to an earlier AutoTrader Speed version empties the trade report history.
+  [SPEC-CASH-FLOOR](docs/SPEC-CASH-FLOOR.md).
 - **German translation** of the MCM page and the on-screen messages (the game language selects it).
   [SPEC-LOCALIZATION-DE](docs/SPEC-LOCALIZATION-DE.md).
 

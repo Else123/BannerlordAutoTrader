@@ -37,6 +37,7 @@ namespace AutoTrader.UI
         private string _profitColor = ColorOf(ReportStatus.Neutral);
         private string _cargoText = string.Empty;
         private string _speedText = string.Empty;
+        private string _cashFloorText = string.Empty;
         private string _speedColor = ColorOf(ReportStatus.Neutral);
         private string _boughtTabText = string.Empty;
         private string _soldTabText = string.Empty;
@@ -76,6 +77,7 @@ namespace AutoTrader.UI
             ProfitLabel = new TextObject(ReportTexts.LabelRealisedProfit).ToString();
             CargoLabel = new TextObject(ReportTexts.LabelCargo).ToString();
             SpeedLabel = new TextObject(ReportTexts.LabelSpeed).ToString();
+            CashFloorLabel = new TextObject(ReportTexts.LabelCashFloor).ToString();
             ColumnItem = new TextObject(ReportTexts.ColumnItem).ToString();
             ColumnQuantity = new TextObject(ReportTexts.ColumnQuantity).ToString();
             ColumnPrice = new TextObject(ReportTexts.ColumnPrice).ToString();
@@ -85,6 +87,7 @@ namespace AutoTrader.UI
 
             CargoHint = new HintViewModel(new TextObject(ReportTexts.HintCargo), null);
             SpeedHint = new HintViewModel(new TextObject(ReportTexts.HintSpeed), null);
+            CashFloorHint = new HintViewModel(new TextObject(ReportTexts.HintCashFloor), null);
             NetGoldHint = new HintViewModel(new TextObject(ReportTexts.HintNetGold), null);
             ProfitHint = new HintViewModel(new TextObject(ReportTexts.HintRealisedProfit), null);
             // The run arrows and the corner close button have no text label, so they need a hint (rubric 5).
@@ -135,6 +138,7 @@ namespace AutoTrader.UI
                 CargoOver = _view.CargoOverCapacity;
                 SpeedText = _view.SpeedBeforeText + " -> " + _view.SpeedAfterText + " (" + _view.SpeedDeltaText + ")";
                 SpeedColor = ColorOf(_view.SpeedStatus);
+                CashFloorText = _view.CashFloorText;
                 IsAborted = _view.Aborted;
                 BoughtTabText = TabText(ReportTexts.TabBought, _view.Bought.Count);
                 SoldTabText = TabText(ReportTexts.TabSold, _view.Sold.Count);
@@ -235,6 +239,7 @@ namespace AutoTrader.UI
         [DataSourceProperty] public string ProfitLabel { get; }
         [DataSourceProperty] public string CargoLabel { get; }
         [DataSourceProperty] public string SpeedLabel { get; }
+        [DataSourceProperty] public string CashFloorLabel { get; }
         [DataSourceProperty] public string ColumnItem { get; }
         [DataSourceProperty] public string ColumnQuantity { get; }
         [DataSourceProperty] public string ColumnPrice { get; }
@@ -243,6 +248,7 @@ namespace AutoTrader.UI
         [DataSourceProperty] public string ColumnReason { get; }
         [DataSourceProperty] public HintViewModel CargoHint { get; }
         [DataSourceProperty] public HintViewModel SpeedHint { get; }
+        [DataSourceProperty] public HintViewModel CashFloorHint { get; }
         [DataSourceProperty] public HintViewModel NetGoldHint { get; }
         [DataSourceProperty] public HintViewModel ProfitHint { get; }
         [DataSourceProperty] public HintViewModel NewerHint { get; }
@@ -309,6 +315,13 @@ namespace AutoTrader.UI
         {
             get { return _cargoOver; }
             private set { if (_cargoOver != value) { _cargoOver = value; OnPropertyChangedWithValue(value, "CargoOver"); } }
+        }
+
+        [DataSourceProperty]
+        public string CashFloorText
+        {
+            get { return _cashFloorText; }
+            private set { if (_cashFloorText != value) { _cashFloorText = value; OnPropertyChangedWithValue(value, "CashFloorText"); } }
         }
 
         [DataSourceProperty]

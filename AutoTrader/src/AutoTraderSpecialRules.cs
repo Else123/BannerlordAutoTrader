@@ -37,14 +37,5 @@ namespace AutoTrader
                 AutoTraderConfig.HardwoodTargetMaxValue);
         }
 
-        /// <summary>
-        /// Whether the party is short of food. Measured in days of marching, which scales with
-        /// party size - a fixed item count starves a large party and overstocks a small one.
-        /// </summary>
-        public static bool NeedsMoreFood(ILogicConnector logicConnector)
-        {
-            return logicConnector.GetFoodDaysRemaining() < AutoTraderConfig.KeepFoodDaysValue;
-        }
-
     }
 }

@@ -37,6 +37,8 @@
         // Buy-back buffer: percent band that keeps buy and sell targets from meeting at one number.
         public static int TradeBufferPercentValue { get; set; } = 10;
         public static int KeepWagesValue { get; set; } = 3;
+        // Cash floor (Trading.CashFloor): sell held goods when the gold is below wages plus food for five days.
+        public static bool SellHeldGoodsWhenShortValue { get; set; } = true;
         public static int SearchRadiusValue { get; set; } = 300;
         // Loss floor: do not sell below the purchase price while a nearby town pays at least that
         // after the transport discount (see Trading.LossFloor).

@@ -65,7 +65,10 @@ namespace AutoTrader.Report
     /// </summary>
     public static class TradeReportSerializer
     {
-        public const string Header = "ATR1";
+        public const string Header = "ATR2";
+
+        // The first format, without the cash floor of each report; still read.
+        private const string HeaderV1 = "ATR1";
 
         // Guards against absurd counts in damaged data before anything is allocated.
         private const int MaxCount = 100000;
@@ -88,6 +91,7 @@ namespace AutoTrader.Report
                 Put(sb, r.SpeedBefore);
                 Put(sb, r.SpeedAfter);
                 Put(sb, r.Aborted ? 1 : 0);
+                Put(sb, r.CashFloor.HasValue ? r.CashFloor.Value.ToString(CultureInfo.InvariantCulture) : string.Empty);
                 Put(sb, r.Lines.Count);
                 foreach (ReportLine l in r.Lines)
                 {
@@ -122,7 +126,8 @@ namespace AutoTrader.Report
             try
             {
                 var reader = new Reader(data);
-                if (reader.Next() != Header)
+                string header = reader.Next();
+                if (header != Header && header != HeaderV1)
                 {
                     Note(log, "unknown header");
                     return new List<TradeRunReport>();
@@ -146,6 +151,11 @@ namespace AutoTrader.Report
                         SpeedAfter = reader.NextFloat(),
                         Aborted = reader.NextInt() != 0
                     };
+                    if (header == Header)
+                    {
+                        string floor = reader.Next();
+                        r.CashFloor = floor.Length == 0 ? (int?)null : int.Parse(floor, CultureInfo.InvariantCulture);
+                    }
 
                     int lineCount = reader.NextCount();
                     for (int j = 0; j < lineCount; j++)

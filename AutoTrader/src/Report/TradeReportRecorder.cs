@@ -28,6 +28,15 @@ namespace AutoTrader.Report
             get { return _report != null && _report.Lines.Count > 0; }
         }
 
+        /// <summary>Notes the cash floor C the run worked with.</summary>
+        public void SetCashFloor(int floor)
+        {
+            if (_report != null)
+            {
+                _report.CashFloor = floor;
+            }
+        }
+
         /// <summary>Starts a new report; an unclosed earlier one is discarded.</summary>
         public void Begin(string town, int day, bool atSea, int goldBefore, float weightBefore, float speedBefore)
         {
@@ -96,6 +105,18 @@ namespace AutoTrader.Report
 
             ReportLine line = GetOrAddLine(ReportAction.Stored, stackKey, itemId, itemName, reason, null);
             line.Quantity += quantity;
+        }
+
+        /// <summary>Drops the kept line of a stack that was sold out after all (the release pass sold what a rule had held).</summary>
+        public void RemoveKept(string stackKey)
+        {
+            ReportLine kept;
+            string keptKey = LineKey(ReportAction.Kept, stackKey);
+            if (_report != null && _lines.TryGetValue(keptKey, out kept))
+            {
+                _lines.Remove(keptKey);
+                _report.Lines.Remove(kept);
+            }
         }
 
         /// <summary>

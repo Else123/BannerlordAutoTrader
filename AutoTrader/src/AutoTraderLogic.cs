@@ -95,6 +95,24 @@ namespace AutoTrader
         private float _lastWeight;
         private float _lastCapacity;
 
+        // Cash floor of the running run (Trading.CashFloor, SPEC-CASH-FLOOR.md): C = W + F, computed once
+        // at the start. _wageNeed is the part of the gold the buy budget already holds back.
+        private int _wageNeed;
+        private int _foodNeed;
+        private int _cashFloor;
+        // Gold below the food need with nothing left to release: only food is bought, from all the gold there is.
+        private bool _foodOnly;
+        private ReleaseTally _releaseTally = new ReleaseTally();
+        // Band at the start of the run (after C was first computed). The discretionary gate, the food-first rank
+        // and the settings override read it, so the run's own spending cannot flip them; Short rules after a release.
+        private CashBand _startBand;
+        private bool _releasePassRan;
+        // Gold this run spent on every buy except food (resale, purpose buys, pack animals, livestock): it counts as
+        // still there for the release trigger and the food-only decision, so the run never sells held goods to repay its own spending.
+        private long _spentThisRunNonFood;
+        // Set per CanBuy: the wage reserve may be spent on this buy (food-only mode, food restock).
+        private bool _useWageReserve;
+
         public AutoTraderLogic(ILogicConnector logicConnector)
         {
             AutoTraderHelpers.PrintDebugMessage("####### AutoTrader Initialization #######");
@@ -120,7 +138,16 @@ namespace AutoTrader
             AutoTraderHelpers.PrintDebugMessage(" - isCaravan: " + isCaravan);
             int initialGold = _logicConnector.GetInitialGold();
             int troopWage = _logicConnector.GetTroopWage();
-            _availablePlayerGold = initialGold - (AutoTraderConfig.KeepWagesValue * troopWage);
+            _wageNeed = AutoTraderConfig.KeepWagesValue * troopWage;
+            _availablePlayerGold = initialGold - _wageNeed;
+            _foodNeed = 0;
+            _cashFloor = _wageNeed;
+            _foodOnly = false;
+            _releaseTally = new ReleaseTally();
+            _startBand = CashBand.Comfortable;
+            _releasePassRan = false;
+            _spentThisRunNonFood = 0;
+            _useWageReserve = false;
             AutoTraderHelpers.PrintDebugMessage(" - availablePlayerGold: " + _availablePlayerGold.ToString());
 
             _soldItems = new List<string>();
@@ -164,10 +191,12 @@ namespace AutoTrader
                 }
 
                 TradeScreenOpened = true;
+                ComputeCashFloor();
                 AutoTraderHelpers.PrintDebugMessage("##### Restocking #####");
                 BuyProcess(RestockFilter);
                 BuyProcess(BuyFilter);
                 Sell();
+                ReleaseHeldGoods();
                 BuyProcess(BuyFilter);
                 DepositUnsoldGoods();
                 _logicConnector.BeginInventoryDisplayRefresh();
@@ -265,6 +294,228 @@ namespace AutoTrader
                 + " effective=" + AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector)
                 + " | warehouse=" + AutoTraderConfig.WarehouseModeValue
                 + " share=" + AutoTraderConfig.ConsignmentSharePercentValue + "%");
+        }
+
+        // The party's gold as the cash floor sees it: what the owner holds, the wage reserve included
+        // (_availablePlayerGold is the budget after that reserve).
+        private long CurrentGold()
+        {
+            return (long)_availablePlayerGold + _wageNeed;
+        }
+
+        // Gold the buy side may spend: the wage reserve is off limits, except for food when nothing else is left.
+        private int BuyGold()
+        {
+            return _useWageReserve ? _availablePlayerGold + _wageNeed : _availablePlayerGold;
+        }
+
+        // The gold the ranking sees: the whole gold in food-only mode, as the food restock may spend it.
+        private int RankGold()
+        {
+            return _foodOnly ? _availablePlayerGold + _wageNeed : _availablePlayerGold;
+        }
+
+        // After a release every buy except food up to MinFoodDays may spend only gold above 2C (CashFloor.AllowedAfterRelease).
+        private bool SkipByReleaseBudget(ReportReason reason, int price)
+        {
+            if (!_releasePassRan
+                || CashFloor.AllowedAfterRelease(reason, _logicConnector.GetFoodDaysRemaining(), price, CurrentGold(), _cashFloor))
+            {
+                return false;
+            }
+            AutoTraderHelpers.PrintDebugMessage(" - [buy] Skip: cash floor, after the release only gold above 2C is spent on " + reason + " (gold="
+                + CurrentGold() + " C=" + _cashFloor + ")");
+            _lastBuyVerdict = BuyVerdict.Skip;
+            return true;
+        }
+
+        private CashBand RunBand()
+        {
+            return CashFloor.RunBand(_startBand, _releasePassRan);
+        }
+
+        // C = W + F once the trade screen is open (F needs the merchant's food prices) and again right before the
+        // release decision (the food bought since then lowers F). A failure leaves F at 0 (C = W) on the first read,
+        // and the previous figures later; it never stops the run.
+        private void ComputeCashFloor()
+        {
+            RefreshCashFloor(true);
+            _startBand = CashFloor.BandOf(CurrentGold(), _cashFloor);
+            int floor = _cashFloor;
+            _reportGuard.Run("cash floor", () => _report.SetCashFloor(floor));
+        }
+
+        private void RefreshCashFloor(bool initial)
+        {
+            try
+            {
+                int foodDays = _logicConnector.GetFoodDaysRemaining();
+                _foodNeed = CashFloor.FoodNeed(foodDays, _logicConnector.GetDailyFoodUse(), _logicConnector.GetCheapestFoodPrice());
+                _cashFloor = CashFloor.Compute(_wageNeed, _foodNeed);
+                AutoTraderHelpers.PrintDebugMessage("cash floor: " + (initial ? "start" : "recomputed") + " W=" + _wageNeed + " F=" + _foodNeed
+                    + " C=" + _cashFloor + " band=" + CashFloor.BandOf(CurrentGold(), _cashFloor) + " gold=" + CurrentGold() + " foodDays=" + foodDays);
+            }
+            catch (Exception e)
+            {
+                if (initial)
+                {
+                    _foodNeed = 0;
+                    _cashFloor = _wageNeed;
+                }
+                AutoTraderHelpers.PrintDebugMessage("cash floor: food need could not be read, using C=" + _cashFloor + ": " + e.ToString());
+            }
+        }
+
+        // After the normal sell pass: when the gold is still below C, sell held goods until it reaches 2C
+        // (rule 1 of SPEC-CASH-FLOOR.md), then decide whether only food may be bought (rule 3).
+        private void ReleaseHeldGoods()
+        {
+            AutoTraderHelpers.PrintDebugMessage("##### Cash floor check #####");
+            RefreshCashFloor(false);
+            int decisionFloor = _cashFloor;
+            _reportGuard.Run("cash floor", () => _report.SetCashFloor(decisionFloor));
+            long gold = CurrentGold();
+            AutoTraderHelpers.PrintDebugMessage("cash floor: after the sell pass gold=" + gold + " spentNonFood=" + _spentThisRunNonFood + " C=" + _cashFloor
+                + " band=" + CashFloor.BandOf(gold, _cashFloor) + " startBand=" + _startBand);
+            if (CashFloor.ReleaseNeeded(AutoTraderConfig.SellHeldGoodsWhenShortValue, gold, _spentThisRunNonFood, _cashFloor))
+            {
+                _releasePassRan = true;
+                ReleasePass();
+                ReportReleased();
+            }
+
+            _foodOnly = CashFloor.FoodOnly(CurrentGold(), _spentThisRunNonFood, _foodNeed, AutoTraderConfig.ResupplyValue);
+            if (_foodOnly)
+            {
+                AutoTraderHelpers.PrintDebugMessage("cash floor: gold " + CurrentGold() + " is below the food need F=" + _foodNeed
+                    + " and nothing more can be released: only food is bought");
+            }
+        }
+
+        // Sells held trade goods in CashFloor.ReleaseOrder, unit by unit, until the gold reaches 2C or nothing is left.
+        private void ReleasePass()
+        {
+            AutoTraderHelpers.PrintDebugMessage("##### Releasing held goods #####");
+            _logicConnector.IsBuying = false;
+            var candidates = new List<ReleaseCandidate>();
+            foreach (string stackKey in _logicConnector.GetPlayerItemRosterKeys())
+            {
+                if (!_logicConnector.SetCurrentElementByKey(stackKey) || !IsReleasable())
+                {
+                    continue;
+                }
+                candidates.Add(new ReleaseCandidate(stackKey, _logicConnector.GetCostOfRosterElement(),
+                    _logicConnector.GetAveragePurchasePrice(), _logicConnector.GetItemWeight()));
+            }
+
+            var market = new ReleaseMarket(this);
+            foreach (CashFloor.ReleaseOutcome outcome in CashFloor.RunRelease(market, CashFloor.ReleaseOrder(candidates), _cashFloor))
+            {
+                AutoTraderHelpers.PrintDebugMessage("cash floor: " + outcome.StackKey + " sold " + outcome.UnitsSold + " stop=" + outcome.Stop);
+                // A stack sold out is no longer held back for a better market.
+                if (outcome.Stop == CashFloor.ReleaseStop.OutOfStock)
+                {
+                    string soldOutKey = outcome.StackKey;
+                    _reportGuard.Run("drop kept", () => _report.RemoveKept(soldOutKey));
+                    int held = _heldStacks.IndexOf(soldOutKey);
+                    if (held >= 0)
+                    {
+                        _heldStacks.RemoveAt(held);
+                        _heldGoods.RemoveAt(held);
+                    }
+                }
+            }
+        }
+
+        // The release loop's view of the trade screen. The merchant's gold is checked without noting the stack as
+        // gold-blocked, so released goods are never deposited into the stash for lack of merchant gold.
+        private sealed class ReleaseMarket : CashFloor.IReleaseMarket
+        {
+            private readonly AutoTraderLogic _logic;
+            private string _name;
+            private int _averagePurchase;
+
+            public ReleaseMarket(AutoTraderLogic logic)
+            {
+                _logic = logic;
+            }
+
+            public bool Select(string stackKey)
+            {
+                if (!_logic._logicConnector.SetCurrentElementByKey(stackKey))
+                {
+                    return false;
+                }
+                _name = _logic._logicConnector.GetItemName();
+                _averagePurchase = _logic._logicConnector.GetAveragePurchasePrice();
+                return true;
+            }
+
+            public int Amount { get { return _logic._logicConnector.GetItemAmount(); } }
+
+            public int UnitPrice { get { return _logic._logicConnector.GetCostOfRosterElement(); } }
+
+            public long Gold { get { return _logic.CurrentGold(); } }
+
+            public long MerchantGold { get { return _logic._availableMerchantGold; } }
+
+            public bool SellUnit(string stackKey, int price)
+            {
+                _logic._pendingSellBudget = SellBudget.None;
+                _logic._pendingReason = ReportReason.SoldToCoverWages;
+                _logic._pendingPurchasePrice = _averagePurchase;
+                if (!_logic.ProcessTransaction(price))
+                {
+                    return false;
+                }
+                _logic._releaseTally.Add(_name, price, _averagePurchase);
+                AutoTraderHelpers.PrintDebugMessage("cash floor: forced sale " + _name + " price=" + price + " paid=" + _averagePurchase
+                    + " gold=" + _logic.CurrentGold() + " C=" + _logic._cashFloor);
+                return true;
+            }
+        }
+
+        // A held stack the release pass may sell: a plain trade good the normal pass did not sell. Food,
+        // animals, gear, locked/quest/already traded stacks and smithing reserves are never released.
+        private bool IsReleasable()
+        {
+            bool filtered = _logicConnector.IsItemFiltered(_boughtItems);
+            int amount = _logicConnector.GetItemAmount();
+            ItemView view = BuildItemView(_logicConnector.GetCostOfRosterElement(), amount);
+            SellDecision decision = SellGate.Evaluate(view, BuildSellSettings(),
+                new SellBudgets(_sellRegularBudget, _sellWarBudget, _sellNobleBudget, _sellPackBudget, _sellLivestockBudget));
+            return CashFloor.IsReleasable(filtered, amount, _logicConnector.IsItemTradeGood(), _logicConnector.IsHorse(),
+                _logicConnector.IsLivestock(), _logicConnector.IsConsumable(), decision.Verdict);
+        }
+
+        // The one extra chat line of a run that released goods: what went and what it cost.
+        private void ReportReleased()
+        {
+            if (_releaseTally.TotalUnits == 0)
+            {
+                return;
+            }
+            string what = AutoTraderHelpers.TextSafe(_releaseTally.Describe(4, AutoTraderHelpers.AndMore));
+            long loss = _releaseTally.LossGold;
+            TextObject line = loss > 0
+                ? new TextObject("{=AutoTrader_Msg_SoldToCoverWages}Sold {WHAT} to cover wages (-{LOSS} loss).")
+                    .SetTextVariable("WHAT", what).SetTextVariable("LOSS", loss.ToString("N0", GameCulture()))
+                : new TextObject("{=AutoTrader_Msg_SoldToCoverWagesNoLoss}Sold {WHAT} to cover wages.")
+                    .SetTextVariable("WHAT", what);
+            AutoTraderHelpers.PrintMessage(line.ToString());
+        }
+
+        // The game's text language decides the number format, as in the trade report.
+        private static System.Globalization.CultureInfo GameCulture()
+        {
+            try
+            {
+                return ReportCulture.FromLanguageId(MBTextManager.ActiveTextLanguage);
+            }
+            catch (Exception)
+            {
+                return System.Globalization.CultureInfo.InvariantCulture;
+            }
         }
 
         // Speed-aware mount trading: determines once per run how many mounts to buy or sell,
@@ -482,6 +733,7 @@ namespace AutoTrader
             int hardwoodCount = _logicConnector.GetHardwoodCount();
             int hardwoodTarget = AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector);
             _carriedHardwoodYield = _logicConnector.GetCarriedSmeltHardwoodYield();
+            bool foodFirst = CashFloor.FoodFirst(_logicConnector.GetFoodDaysRemaining(), RunBand(), AutoTraderConfig.ResupplyValue);
             AutoTraderHelpers.PrintDebugMessage(" - [hardwood] stock=" + hardwoodCount + " carried yield=" + _carriedHardwoodYield
                 + " target=" + hardwoodTarget);
 
@@ -510,7 +762,7 @@ namespace AutoTrader
                 BuyPurpose purpose = BuyRanking.PurposeFor(isHorse, isHorse && _logicConnector.IsPackAnimal(),
                     !isHorse && _logicConnector.IsWeapon(), !isHorse && _logicConnector.IsItemHardwood(),
                     AutoTraderConfig.BuySmeltablesForHardwoodValue, AutoTraderConfig.ResupplyHardwoodValue,
-                    hardwoodCount, _carriedHardwoodYield, hardwoodTarget);
+                    hardwoodCount, _carriedHardwoodYield, hardwoodTarget, foodFirst && _logicConnector.IsConsumable());
 
                 // Animals weigh nothing on land, but take up hold space under the fleet basis
                 // (see CheckBasicBuyRequirements).
@@ -523,7 +775,7 @@ namespace AutoTrader
 
             // Rank by purpose tier, then by profit per share of the remaining gold and cargo space.
             // The budgets are a snapshot: the order is fixed before the first purchase.
-            float rankGold = _availablePlayerGold;
+            float rankGold = RankGold();
             float rankCapacity = _availableInventoryCapacity;
             List<BuyCandidate> ordered = BuyRanking.Order(candidates, rankGold, rankCapacity);
             foreach (BuyCandidate c in ordered)
@@ -604,6 +856,8 @@ namespace AutoTrader
                 AutoTraderHelpers.PrintDebugMessage("- Skipping resupply due to config");
                 return true;
             }
+            int foodDays = _logicConnector.GetFoodDaysRemaining();
+            bool foodFirst = CashFloor.FoodFirst(foodDays, RunBand(), AutoTraderConfig.ResupplyValue);
             if (_logicConnector.GetItemAmount() <= 0)
             {
                 AutoTraderHelpers.PrintDebugMessage(" - skipping because out of stock");
@@ -614,7 +868,7 @@ namespace AutoTrader
                 AutoTraderHelpers.PrintDebugMessage(" - skipping because it is not a consumable");
                 return true;
             }
-            if (!AutoTraderSpecialRules.NeedsMoreFood(_logicConnector))
+            if (foodDays >= CashFloor.FoodKeepDays(AutoTraderConfig.KeepFoodDaysValue, foodFirst))
             {
                 AutoTraderHelpers.PrintDebugMessage(" - skipping restock: food reserve is covered");
                 return true;
@@ -779,6 +1033,10 @@ namespace AutoTrader
 
             // Update available gold
             _availablePlayerGold += _logicConnector.IsBuying ? -buyoutPrice : buyoutPrice;
+            if (CashFloor.CountsAsNonFoodSpend(_logicConnector.IsBuying, _logicConnector.IsConsumable()))
+            {
+                _spentThisRunNonFood += buyoutPrice;
+            }
             _availableMerchantGold += _logicConnector.IsBuying ? buyoutPrice : -buyoutPrice;
             bool isMount = _logicConnector.IsHorse();
             if (_logicConnector.IsBuying)
@@ -848,6 +1106,7 @@ namespace AutoTrader
             _pendingBuyBudget = BuyBudget.None;
             _pendingFodderYield = 0;
             _pendingReason = ReportReason.None;
+            _useWageReserve = false;
             // TODO: Refactor, too many return statements
 
             // Retrieve price
@@ -856,10 +1115,24 @@ namespace AutoTrader
             // Everything that decides what is worth buying lives in the engine-free
             // Trading.BuyGate, so it can be unit tested. Only the price logic below stays here.
             ItemView item = BuildItemView(buyoutPrice, amount);
+            if (_foodOnly && !item.IsConsumable)
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - [buy] Skip: cash floor, only food is bought now");
+                _lastBuyVerdict = BuyVerdict.Skip;
+                return false;
+            }
             BuySettings settings = BuildBuySettings();
             BuyDecision decision = BuyGate.Evaluate(item, settings,
                 new BuyBudgets(_buyRegularBudget, _buyPackBudget), ownAmount);
             _lastBuyVerdict = decision.Verdict;
+            if (decision.Verdict == BuyVerdict.Buy && CashFloor.IsDiscretionary(decision.Code)
+                && CashFloor.SkipsDiscretionary(RunBand()))
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - [buy] Skip: cash floor, " + decision.Reason + " waits until gold is back at 2C (gold="
+                    + CurrentGold() + " C=" + _cashFloor + ")");
+                _lastBuyVerdict = BuyVerdict.Skip;
+                return false;
+            }
             bool hardwoodRelevant = (item.IsWeapon && settings.CollectSmeltFodder)
                 || (item.IsHardwood && settings.BuyHardwoodDirectly);
             AutoTraderHelpers.PrintDebugMessage(" - [buy] " + decision.Verdict + ": " + decision.Reason
@@ -874,7 +1147,12 @@ namespace AutoTrader
             }
             if (decision.Verdict == BuyVerdict.Buy)
             {
+                _useWageReserve = CashFloor.WageReserveSpendable(_foodOnly, decision.Code, _logicConnector.GetFoodDaysRemaining());
                 if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+                {
+                    return false;
+                }
+                if (SkipByReleaseBudget(decision.Code, buyoutPrice))
                 {
                     return false;
                 }
@@ -932,6 +1210,10 @@ namespace AutoTrader
                     {
                         return false;
                     }
+                    if (SkipByReleaseBudget(ReportReason.LivestockForHerd, buyoutPrice))
+                    {
+                        return false;
+                    }
                     _pendingBuyBudget = BuyBudget.Livestock;
                     _pendingReason = ReportReason.LivestockForHerd;
                     return true;
@@ -948,6 +1230,11 @@ namespace AutoTrader
             {
                 // A stack the party cannot buy anyway (gold, cargo, stock) is not a floor skip.
                 if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+                {
+                    return false;
+                }
+
+                if (SkipByReleaseBudget(ReportReason.ResaleProfit, buyoutPrice))
                 {
                     return false;
                 }
@@ -1015,6 +1302,8 @@ namespace AutoTrader
 
         private BuySettings BuildBuySettings()
         {
+            int foodDays = _logicConnector.GetFoodDaysRemaining();
+            bool foodFirst = CashFloor.FoodFirst(foodDays, RunBand(), AutoTraderConfig.ResupplyValue);
             return new BuySettings(
                 AutoTraderConfig.BuyHorsesValue,
                 AutoTraderConfig.SpeedAwareMountsValue,
@@ -1027,8 +1316,8 @@ namespace AutoTrader
                 AutoTraderSpecialRules.EffectiveHardwoodTarget(_logicConnector),
                 _logicConnector.GetHardwoodUnitValue(),
                 AutoTraderConfig.ResupplyValue,
-                _logicConnector.GetFoodDaysRemaining(),
-                AutoTraderConfig.KeepFoodDaysValue,
+                foodDays,
+                CashFloor.FoodKeepDays(AutoTraderConfig.KeepFoodDaysValue, foodFirst),
                 AutoTraderConfig.KeepGrainsMaxValue,
                 AutoTraderConfig.KeepConsumablesMaxValue);
         }
@@ -1265,9 +1554,9 @@ namespace AutoTrader
         private bool CheckBasicBuyRequirements(int amount, int price)
         {
             AutoTraderHelpers.PrintDebugMessage("### Checking basic buy requirements ###");
-            if (price >= _availablePlayerGold)
+            if (price >= BuyGold())
             {
-                AutoTraderHelpers.PrintDebugMessage("- do not buy because not enough gold: " + price.ToString() + " >= " + _availablePlayerGold.ToString());
+                AutoTraderHelpers.PrintDebugMessage("- do not buy because not enough gold: " + price.ToString() + " >= " + BuyGold().ToString());
                 return false;
             }
 

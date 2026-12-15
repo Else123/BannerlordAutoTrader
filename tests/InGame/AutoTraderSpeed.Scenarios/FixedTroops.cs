@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
@@ -61,6 +62,68 @@ namespace AutoTraderSpeed.Scenarios
             int before = roster.GetTroopCount(troop);
             roster.AddToCounts(troop, count);
             return new FixedTroops(roster, troop, roster.GetTroopCount(troop) - before);
+        }
+
+        /// <summary>
+        /// Like <see cref="Add"/>, but with unmounted regular troops of tier 2 to 3 (a realistic early-game wage bill
+        /// instead of the recruits' minimum). Walks the upgrade tree of the player's basic culture troop and takes
+        /// the first unmounted tier 3 troop by string id, else tier 2; falls back to any unmounted tier 2-3 soldier
+        /// of the player's culture. Throws <see cref="InvalidOperationException"/> when none exists.
+        /// </summary>
+        public static FixedTroops AddMidTier(int count)
+        {
+            CharacterObject troop = PickMidTierTroop();
+            if (troop == null)
+            {
+                throw new InvalidOperationException("no unmounted tier 2-3 troop type for the party");
+            }
+
+            TroopRoster roster = MobileParty.MainParty.MemberRoster;
+            int before = roster.GetTroopCount(troop);
+            roster.AddToCounts(troop, count);
+            return new FixedTroops(roster, troop, roster.GetTroopCount(troop) - before);
+        }
+
+        private static CharacterObject PickMidTierTroop()
+        {
+            CharacterObject root = Hero.MainHero.Culture?.BasicTroop ?? Clan.PlayerClan?.Culture?.BasicTroop;
+            var tree = new System.Collections.Generic.List<CharacterObject>();
+            var queue = new System.Collections.Generic.Queue<CharacterObject>();
+            if (root != null)
+            {
+                queue.Enqueue(root);
+            }
+            while (queue.Count > 0 && tree.Count < 200)
+            {
+                CharacterObject node = queue.Dequeue();
+                if (tree.Contains(node))
+                {
+                    continue;
+                }
+                tree.Add(node);
+                if (node.UpgradeTargets != null)
+                {
+                    foreach (CharacterObject next in node.UpgradeTargets)
+                    {
+                        queue.Enqueue(next);
+                    }
+                }
+            }
+
+            foreach (int tier in new[] { 3, 2 })
+            {
+                CharacterObject found = tree
+                    .Where(c => c != null && !c.IsHero && !c.IsMounted && c.Tier == tier)
+                    .OrderBy(c => c.StringId, StringComparer.Ordinal).FirstOrDefault();
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return MBObjectManager.Instance.GetObjectTypeList<CharacterObject>()
+                .Where(c => !c.IsHero && !c.IsMounted && c.IsSoldier && c.Culture == Hero.MainHero.Culture && c.Tier >= 2 && c.Tier <= 3)
+                .OrderBy(c => c.StringId, StringComparer.Ordinal).FirstOrDefault();
         }
 
         /// <summary>

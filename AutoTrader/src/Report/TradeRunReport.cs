@@ -70,6 +70,9 @@ namespace AutoTrader.Report
         public float SpeedBefore { get; internal set; }
         public float SpeedAfter { get; internal set; }
 
+        /// <summary>The cash floor C of the run (Trading.CashFloor); null for a report stored before it was recorded.</summary>
+        public int? CashFloor { get; internal set; }
+
         /// <summary>The run stopped on an error; the lines hold what was booked until then.</summary>
         public bool Aborted { get; internal set; }
 

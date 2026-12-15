@@ -23,6 +23,7 @@ namespace AutoTrader.Report
         public const string LabelRealisedProfit = "{=AutoTrader_Report_RealisedProfit}Realised profit";
         public const string LabelCargo = "{=AutoTrader_Report_Cargo}Cargo";
         public const string LabelSpeed = "{=AutoTrader_Report_Speed}Speed";
+        public const string LabelCashFloor = "{=AutoTrader_Report_CashFloor}Cash floor";
 
         public const string SectionSummary = "{=AutoTrader_Report_SectionSummary}Summary";
         public const string SectionGoods = "{=AutoTrader_Report_SectionGoods}Goods";
@@ -38,6 +39,7 @@ namespace AutoTrader.Report
 
         public const string HintCargo = "{=AutoTrader_Report_HintCargo}Weight carried before and after the run, against the capacity. At sea the whole fleet counts.";
         public const string HintSpeed = "{=AutoTrader_Report_HintSpeed}Map speed of your party before and after the run.";
+        public const string HintCashFloor = "{=AutoTrader_Report_HintCashFloor}Gold the trader keeps back: wages for the days you set, plus the food missing for five days. Below it, held goods are sold; at twice this amount it stops.";
         public const string HintNetGold = "{=AutoTrader_Report_HintNetGold}Gold gained or spent by this run, from the trades it booked.";
         public const string HintRealisedProfit = "{=AutoTrader_Report_HintRealisedProfit}Sale price minus your average purchase price, summed over the sold lines that have a purchase record.";
         public const string HintNoProfit = "{=AutoTrader_Report_HintNoProfit}No purchase record (bought before this save, found, or with a quality modifier).";
@@ -75,6 +77,7 @@ namespace AutoTrader.Report
                 case ReportReason.GearWithinTierLimit: return "{=AutoTrader_Report_Reason_GearWithinTierLimit}Within the gear tier limit";
                 case ReportReason.FoodAboveStackLimit: return "{=AutoTrader_Report_Reason_FoodAboveStackLimit}Food above the stack limit";
                 case ReportReason.LivestockAsJunk: return "{=AutoTrader_Report_Reason_LivestockAsJunk}Livestock sold as surplus";
+                case ReportReason.SoldToCoverWages: return "{=AutoTrader_Report_Reason_SoldToCoverWages}Sold to cover wages";
 
                 // Kept
                 case ReportReason.BetterMarketNearby: return "{=AutoTrader_Report_Reason_BetterMarketNearby}Better market nearby";

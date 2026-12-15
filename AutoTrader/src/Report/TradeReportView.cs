@@ -74,6 +74,9 @@ namespace AutoTrader.Report
         /// <summary>The cargo after the run is above the capacity (vanilla brush Inventory.Encumbered.Font).</summary>
         public bool CargoOverCapacity { get; internal set; }
 
+        /// <summary>The cash floor C, grouped; "-" for a run stored before it was recorded.</summary>
+        public string CashFloorText { get; internal set; }
+
         public string SpeedBeforeText { get; internal set; }
         public string SpeedAfterText { get; internal set; }
         public ReportStatus SpeedStatus { get; internal set; }

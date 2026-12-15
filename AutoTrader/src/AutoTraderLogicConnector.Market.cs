@@ -68,6 +68,29 @@ namespace AutoTrader
             return result;
         }
 
+        public int GetCheapestFoodPrice()
+        {
+            ItemRoster merchant = GetMerchantType() == MerchantType.Caravan
+                ? MobileParty.ConversationParty.ItemRoster
+                : Settlement.CurrentSettlement.ItemRoster;
+            int cheapest = 0;
+            foreach (ItemRosterElement element in merchant)
+            {
+                ItemObject item = element.EquipmentElement.Item;
+                if (item == null || element.Amount <= 0 || !AutoTraderHelpers.IsConsumable(item))
+                {
+                    continue;
+                }
+                int price = _inventoryLogic.GetItemPrice(element.EquipmentElement, true);
+                if (price > 0 && (cheapest == 0 || price < cheapest))
+                {
+                    cheapest = price;
+                }
+            }
+            AutoTraderHelpers.PrintDebugMessage(" - CheapestFoodPrice: " + cheapest.ToString());
+            return cheapest;
+        }
+
         public int GetAveragePurchasePrice()
         {
             // GetProjectedProfit(element, 0) is -round(average paid); 0 without a record and for

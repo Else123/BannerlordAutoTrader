@@ -68,6 +68,13 @@ namespace AutoTrader
         void BeginInventoryDisplayRefresh();
         void TickInventoryDisplayRefresh();
         int GetFoodDaysRemaining();
+        /// <summary>Food items the main party eats per day (MobileParty.FoodChange, sign flipped); 0 when unknown.</summary>
+        double GetDailyFoodUse();
+        /// <summary>
+        /// Lowest price per unit of a food item the current merchant has in stock (what buying it costs the player);
+        /// 0 when the merchant sells no food. Valid once the trade screen is open.
+        /// </summary>
+        int GetCheapestFoodPrice();
         bool IsInOwnedTown();
         /// <summary>Stores the party's stack with this key in the town's stash; itemName is its display name.</summary>
         int DepositItemToStash(string stackKey, out string itemName);
