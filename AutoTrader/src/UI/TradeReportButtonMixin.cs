@@ -14,7 +14,7 @@ namespace AutoTrader.UI
     /// inventory screen. Extends <c>SPInventoryVM</c>; the prefab shows the button only while the screen is
     /// in trade mode (<c>IsTrading</c>, a vanilla property).
     /// </summary>
-    [ViewModelMixin]
+    [ViewModelMixin(handleDerived: true)]
     internal sealed class TradeReportButtonMixin : BaseViewModelMixin<SPInventoryVM>
     {
         public TradeReportButtonMixin(SPInventoryVM vm)

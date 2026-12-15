@@ -15,6 +15,54 @@ namespace SpeedTradingTests
             return recorder.Close(1200, 9f, 100f, 5f, false);
         }
 
+        private static TradeReportHistory HistoryWithOne()
+        {
+            var history = new TradeReportHistory();
+            history.Add(RunWithOneLine("H"));
+            return history;
+        }
+
+        [Fact]
+        public void Display_NoPending_IsTheHistory()
+        {
+            var history = HistoryWithOne();
+            var shown = PendingTradeReport.Display(history.Reports, null, false, out bool firstIsPending);
+            Assert.False(firstIsPending);
+            Assert.Single(shown);
+        }
+
+        [Fact]
+        public void Display_PendingWithoutLines_IsTheHistory()
+        {
+            var history = HistoryWithOne();
+            var empty = new TradeReportRecorder();
+            empty.Begin("E", 1, false, 1000, 10f, 5f);
+            var shown = PendingTradeReport.Display(history.Reports, empty.Close(1000, 10f, 100f, 5f, false), false, out bool firstIsPending);
+            Assert.False(firstIsPending);
+            Assert.Single(shown);
+        }
+
+        [Fact]
+        public void Display_PendingWithLines_IsFirst()
+        {
+            var history = HistoryWithOne();
+            TradeRunReport pending = RunWithOneLine("P");
+            var shown = PendingTradeReport.Display(history.Reports, pending, false, out bool firstIsPending);
+            Assert.True(firstIsPending);
+            Assert.Equal(2, shown.Count);
+            Assert.Same(pending, shown[0]);
+            Assert.Single(history.Reports);
+        }
+
+        [Fact]
+        public void Display_PendingAfterReset_IsLeftOut()
+        {
+            var history = HistoryWithOne();
+            var shown = PendingTradeReport.Display(history.Reports, RunWithOneLine("P"), true, out bool firstIsPending);
+            Assert.False(firstIsPending);
+            Assert.Single(shown);
+        }
+
         [Fact]
         public void Done_AddsTheReportOnce()
         {

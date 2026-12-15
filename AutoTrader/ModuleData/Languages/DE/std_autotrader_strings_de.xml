@@ -182,7 +182,7 @@
     <string id="AutoTrader_Mcm_ShowTradeReport_Name" text="Handelsbericht nach jedem Durchlauf zeigen" />
     <string id="AutoTrader_Mcm_ShowTradeReport_Hint" text="Öffnet den Handelsbericht, wenn „Waren automatisch handeln“ fertig ist. Aus: nur die Chatzeile; den Bericht öffnet Ihr mit der Schaltfläche „Handelsbericht“ im Handelsfenster." />
     <string id="AutoTrader_Report_ChatSuffix" text="Details: Schaltfläche „Handelsbericht“ im Handelsfenster." />
-    <string id="AutoTrader_Report_Pending" text="Wird mit „Fertig“ übernommen: Dieser Durchlauf ist nur im Handelsfenster vorgemerkt. „Abbrechen“ verwirft ihn." />
+    <string id="AutoTrader_Report_Pending" text="Wird übernommen, wenn du im Handelsfenster auf „Fertig“ drückst. „Abbrechen“ dort verwirft ihn." />
     <string id="AutoTrader_Msg_ReportFailed" text="Der Handelsbericht konnte nicht geöffnet werden." />
     <string id="AutoTrader_Report_Done" text="Fertig" />
     <string id="AutoTrader_Report_Reason_ResaleProfit" text="Weiterverkaufsgewinn" />

@@ -14,7 +14,7 @@ needs: one entry per menu is enough, the report is a look-up, not a notification
 1. **Menus**: town, village, port and naval story port menus get only "Automatically trade wares". The option
    `<id>_report` and its condition and consequence are gone.
 2. **No auto-open by default**: the MCM switch stays ("Show the trade report after each run", group "Trade report")
-   but defaults to off. The chat line with " Details: Trade report." stays.
+   but defaults to off.
 3. **Migration of saved MCM values** (adopted per standing approval): the property `ShowTradeReport` was renamed to
    `OpenTradeReportAfterRun`; the settings id `AutoTraderSpeed_v3` is unchanged.
    Evidence `[V-SRC]`, decompiled `MCMv5.dll` (`ilspycmd`):
@@ -42,10 +42,10 @@ needs: one entry per menu is enough, the report is a look-up, not a notification
      `descendant::ListPanel[@Id='WarningsAndSwapPlacesPanel']/Children/Widget[1]`, InsertType `Prepend`. The list is
      `StackLayout.LayoutMethod="VerticalBottomToTop"` and hides invisible children, so the button takes the bottom slot above the
      trade label and the swap button and the warnings stack above it: the layout engine, not a margin, keeps them apart.
-     `GamepadNavigationIndex="0"` as the swap button next to it.
-   - Visible while the vanilla property `IsTrading` is true (trade mode). Look: the report window's own primary button brush
-     `Popup.Done.Button.NineGrid` with `Popup.Button.Text`; no own art or colours.
-   - Text "Trade report" (`AutoTrader_Report_OpenButton`, DE "Handelsbericht"). Click calls the mixin command
+     No `GamepadNavigationIndex`: that list has no navigation scope and its vanilla children carry no index.
+   - Visible while the vanilla property `IsTrading` is true (trade mode). Look: the vanilla secondary button brush
+     `Popup.Cancel.Button.NineGrid` with `Popup.Button.Text` (not the green Done brush, the vanilla Done sits right below); no own art or colours.
+   - Text "Trade report" (`AutoTrader_Report_OpenButton`, DE string in the DE XML). Click calls the mixin command
      `ExecuteAtOpenTradeReport`, which runs `TradeReportScreen.Open(history)` on top of the inventory screen.
    - Extension file `AutoTrader/GUI/PrefabExtensions/AutoTraderSpeedTradeReportButton.xml` (UIExtenderEx searches the
      whole module `GUI` folder for the name `[V-SRC]`; a separate folder keeps `GUI/Prefabs` for movies, which the
@@ -62,9 +62,10 @@ needs: one entry per menu is enough, the report is a look-up, not a notification
      because the button is the only way to open the report.
 5. **The pending run is visible** (coordinator decision): a run reaches the history only with Done, so the button used to show
    "No trade yet" right after a run. `TradeBehavior.ReportsForDisplay` puts the run held by `PendingTradeReport` in front of the
-   history for the window (`TradeReportVM` `firstIsPending`); the first run then shows the note "Applied with Done: this run is only
-   staged in the trade screen. Cancel discards it." (`AutoTrader_Report_Pending`, DE "Wird mit Fertig uebernommen ..."). The pending run is
-   never added to `TradeReports`: Cancel still discards it, Done still books it.
+   history for the window (`TradeReportVM` `firstIsPending`); the first run then shows the note "Applied when you press Done in the trade screen.
+   Cancel there discards it." (`AutoTrader_Report_Pending`, DE in the DE XML). The pending run is
+   never added to `TradeReports`: Cancel still discards it, Done still books it. A run whose trade screen was reset since it staged
+   (`WasTradeScreenReset`, the same state that makes Done discard it) is left out of the list (`PendingTradeReport.Display`).
 6. **Chat line** after a run ends with "Details: Trade report button in the trade screen." (`AutoTrader_Report_ChatSuffix`, same key, new
    wording, DE changed too); the old text pointed to the removed menu option.
 7. **Welcome line removed** (V3): `AutoTrader_Msg_Welcome` and its DE string are gone; the version mismatch, debug and error
@@ -96,3 +97,4 @@ Caravan dialog runs never opened the window and still do not. The button exists 
 - Probe build of `AutoTrader.csproj` and of `AutoTraderSpeed.Scenarios.csproj` against a stage folder: exit 0 each; the stage output contained `GUI/PrefabExtensions/AutoTraderSpeedTradeReportButton.xml` and `GUI/Prefabs/AutoTraderSpeedTradeReport.xml`.
 - Rig job `20261215-131031-a6d2` (first version): 13/13 green, but its screenshots showed the overlap (C1), the empty report right after a run and the cut-off menu; the revision above answers those.
 - Not verified, needs a rig run: that the new `Prepend` anchor applies and the layout (`button.*`, `trade-screen-button`), the real-widget click, the pending note on screen, Esc not closing the inventory too.
+- Esc (W2, `[V-SRC]` decompile): `GauntletInventoryScreen.OnFrameTick` reads `IsHotKeyReleased("Exit")` on its own layer's `Input`; `InputContext` returns false while `IsKeysAllowed` is false, which `ScreenManager.Update` sets for layers below a layer with input restrictions. That protects the inventory only while the report layer exists in the frame; whether `OnApplicationTick` runs before or after `ScreenManager.Tick` is decided by the native loop and not visible in managed code, so `TradeReportScreen.Tick` closes one frame after the Exit release (`_closeRequested`). Still to confirm in a rig run: Esc closes only the report.

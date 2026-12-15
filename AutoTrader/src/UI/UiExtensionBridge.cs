@@ -33,6 +33,7 @@ namespace AutoTrader.UI
             UIExtender extender = UIExtender.Create(ModuleName);
             extender.Register(typeof(UiExtensionBridge).Assembly);
             extender.Enable();
+            TaleWorlds.Library.Debug.Print("AutoTraderSpeed: UIExtenderEx registered, the trade report button is enabled");
         }
     }
 }

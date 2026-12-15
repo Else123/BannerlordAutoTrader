@@ -37,6 +37,8 @@ namespace AutoTrader.UI
         private static TradeReportVM _viewModel;
         private static readonly List<SpriteCategory> _loadedCategories = new List<SpriteCategory>();
 
+        // Esc was released: the window closes on the next tick (see Tick), not in the frame of the key.
+        private static bool _closeRequested;
         private static bool _timeTouched;
         private static bool _previousTimeLock;
         private static CampaignTimeControlMode _previousTimeMode;
@@ -195,10 +197,17 @@ namespace AutoTrader.UI
             }
             try
             {
-                if (Campaign.Current == null || ScreenManager.TopScreen != _screen
-                    || _layer.Input.IsHotKeyReleased(GenericPanelGameKeyCategory.Exit))
+                if (Campaign.Current == null || ScreenManager.TopScreen != _screen || _closeRequested)
                 {
                     Cleanup();
+                }
+                else if (_layer.Input.IsHotKeyReleased(GenericPanelGameKeyCategory.Exit))
+                {
+                    // The inventory layer below reads the same Exit release in its screen tick. Whether this tick runs
+                    // before or after ScreenManager.Tick of the frame is not known from managed code, so the layer (and
+                    // with it the input restriction that blocks the inventory) stays until the next frame, when the
+                    // release is over.
+                    _closeRequested = true;
                 }
             }
             catch (Exception e)
@@ -215,6 +224,7 @@ namespace AutoTrader.UI
             ScreenBase screen = _screen;
             GauntletMovieIdentifier movie = _movie;
             TradeReportVM viewModel = _viewModel;
+            _closeRequested = false;
             _layer = null;
             _screen = null;
             _movie = null;

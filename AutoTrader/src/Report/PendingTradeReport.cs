@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AutoTrader.Report
 {
@@ -68,6 +69,27 @@ namespace AutoTrader.Report
             }
             // History.Add ignores a report without lines; only a really added report counts.
             return _history.Add(report);
+        }
+
+        /// <summary>
+        /// What the report window lists: the history, with the run still staged in the open trade screen put in front
+        /// (<paramref name="firstIsPending"/>). Left out when it has no lines or when the trade screen was reset since
+        /// the run staged it: Done would discard it.
+        /// </summary>
+        public static IReadOnlyList<TradeRunReport> Display(IReadOnlyList<TradeRunReport> history, TradeRunReport pending,
+            bool resetSinceStage, out bool firstIsPending)
+        {
+            // A reset run is discarded on Done (WasBooked), so listing it as "applied with Done" would be untrue.
+            firstIsPending = pending != null && pending.Lines.Count > 0 && !resetSinceStage;
+            if (!firstIsPending)
+            {
+                return history;
+            }
+
+            List<TradeRunReport> shown = new List<TradeRunReport>(history.Count + 1);
+            shown.Add(pending);
+            shown.AddRange(history);
+            return shown;
         }
 
         /// <summary>

@@ -15,6 +15,12 @@ namespace AutoTrader
     {
         public bool IsTradingActive { get; set; }
 
+        /// <summary>True when the open trade screen was reset after the run staged its trades (the run is then discarded on Done).</summary>
+        public bool WasTradeScreenReset()
+        {
+            return _logicConnector.WasTradeScreenReset();
+        }
+
         private readonly ILogicConnector _logicConnector;
 
         private float _availableInventoryCapacity;

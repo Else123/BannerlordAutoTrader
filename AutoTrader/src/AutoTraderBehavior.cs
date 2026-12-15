@@ -38,17 +38,8 @@ namespace AutoTrader
         /// </summary>
         public IReadOnlyList<TradeRunReport> ReportsForDisplay(out bool firstIsPending)
         {
-            TradeRunReport pending = _pendingReport.Pending;
-            firstIsPending = pending != null && pending.Lines.Count > 0;
-            if (!firstIsPending)
-            {
-                return _reportHistory.Reports;
-            }
-
-            List<TradeRunReport> shown = new List<TradeRunReport>(_reportHistory.Reports.Count + 1);
-            shown.Add(pending);
-            shown.AddRange(_reportHistory.Reports);
-            return shown;
+            return PendingTradeReport.Display(_reportHistory.Reports, _pendingReport.Pending,
+                _autoTraderLogic.WasTradeScreenReset(), out firstIsPending);
         }
 
         public TradeBehavior(AutoTraderLogic autoTraderLogic)

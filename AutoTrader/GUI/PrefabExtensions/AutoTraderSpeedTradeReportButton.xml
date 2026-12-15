@@ -5,10 +5,13 @@
   warnings stack above it, so nothing is covered. The list lays out its children, so no margins place it.
   Binding context: the inventory view model (SPInventoryVM); AtReportButtonText and ExecuteAtOpenTradeReport
   come from TradeReportButtonMixin. Shown in trade mode only (IsTrading is vanilla; a hidden child takes no
-  room in the list). Native look only: the vanilla primary button brush and its text brush, as the report
-  window's own Done button. GamepadNavigationIndex 0 as the vanilla swap button next to it. Single root widget.
+  room in the list). Native look only: the vanilla secondary button brush (Popup.Cancel.Button.NineGrid, the grey
+  button next to the green Done of vanilla popups) with the popup text brush, so it does not compete with the
+  green vanilla Done below it. No GamepadNavigationIndex: that list has no navigation scope of its own and its
+  vanilla children carry no index (the swap button's index 0 belongs to its own scope SwapPlacesButtonScope).
+  Single root widget.
 -->
-<ButtonWidget Id="AutoTraderSpeedReportButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="260" SuggestedHeight="56" HorizontalAlignment="Center" MarginTop="6" Brush="Popup.Done.Button.NineGrid" Command.Click="ExecuteAtOpenTradeReport" IsVisible="@IsTrading" GamepadNavigationIndex="0" UpdateChildrenStates="true">
+<ButtonWidget Id="AutoTraderSpeedReportButton" DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="260" SuggestedHeight="56" HorizontalAlignment="Center" MarginTop="6" Brush="Popup.Cancel.Button.NineGrid" Command.Click="ExecuteAtOpenTradeReport" IsVisible="@IsTrading" UpdateChildrenStates="true">
   <Children>
     <TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="35" HorizontalAlignment="Center" VerticalAlignment="Center" Brush="Popup.Button.Text" Text="@AtReportButtonText" />
   </Children>

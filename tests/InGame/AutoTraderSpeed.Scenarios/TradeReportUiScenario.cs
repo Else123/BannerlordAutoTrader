@@ -333,6 +333,13 @@ namespace AutoTraderSpeed.Scenarios
                     manualBuy ?? "bought");
                 yield return ScenarioStep.Ticks(2);
 
+                // The reset run is discarded on Done, so the button must not offer it as "applied with Done".
+                bool resetFirstIsPending;
+                IReadOnlyList<TradeRunReport> resetShown = trade.ReportsForDisplay(out resetFirstIsPending);
+                ctx.Check("pending.reset-hidden", !resetFirstIsPending && resetShown.Count == trade.TradeReports.Count,
+                    "no pending first entry in the display list after Reset (list = history, " + trade.TradeReports.Count + " entries)",
+                    "firstIsPending " + resetFirstIsPending + ", list " + resetShown.Count + " entries");
+
                 foreach (ScenarioStep step in ScreenFixture.CloseInventory(false))
                 {
                     yield return step;
@@ -496,6 +503,50 @@ namespace AutoTraderSpeed.Scenarios
                             deVm.ExecuteClose();
                             yield return ScenarioStep.Ticks(2);
                             ctx.Check("de.closed", !TradeReportScreen.IsOpen, "German window closed", TradeReportScreen.IsOpen ? "still open" : "closed");
+                        }
+
+                        // The new elements in German: a trade screen opened under German with a staged run (button, pending note).
+                        TradeRun deRun = new TradeRun();
+                        foreach (ScenarioStep step in StartTrade(ctx, trade, "de-run", deRun))
+                        {
+                            yield return step;
+                        }
+                        if (deRun.Opened)
+                        {
+                            yield return ScenarioStep.Ticks(ScreenTicks);
+                            foreach (ScenarioStep step in Screenshot(ctx, "trade-screen-button-de"))
+                            {
+                                yield return step;
+                            }
+
+                            bool deClicked = ClickReportCommand(ctx);
+                            TradeReportVM dePending = TradeReportScreen.ViewModel;
+                            ctx.Check("de.pending-opened", deClicked && TradeReportScreen.IsOpen && dePending != null,
+                                "report window open from the button in German while the run is pending", TradeReportScreen.IsOpen ? "open" : "not open");
+                            if (dePending != null)
+                            {
+                                yield return ScenarioStep.Ticks(SettleTicks);
+                                ctx.Check("de.pending-note", dePending.IsPendingShown && !string.IsNullOrEmpty(dePending.PendingText)
+                                    && !dePending.PendingText.StartsWith("Applied", StringComparison.Ordinal),
+                                    "pending note shown in German", "shown " + dePending.IsPendingShown + ", text '" + Cut(dePending.PendingText) + "'");
+                                foreach (ScenarioStep step in Screenshot(ctx, "trade-report-from-button-de"))
+                                {
+                                    yield return step;
+                                }
+                            }
+                            TradeReportScreen.Close();
+                            yield return ScenarioStep.Ticks(2);
+                            foreach (ScenarioStep step in ScreenFixture.CloseInventory(true))
+                            {
+                                yield return step;
+                            }
+                            bool deRunClosed = !ScreenFixture.IsInventoryOpen;
+                            ctx.Check("de.run-screen-closed", deRunClosed, "no inventory state after Cancel", deRunClosed ? "closed" : "still open");
+                            if (!deRunClosed)
+                            {
+                                yield break;
+                            }
+                            yield return ScenarioStep.Ticks(ScreenTicks);
                         }
 
                         languageChanged = false;
