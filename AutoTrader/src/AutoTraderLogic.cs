@@ -26,6 +26,10 @@ namespace AutoTrader
         private readonly ILogicConnector _logicConnector;
 
         private float _availableInventoryCapacity;
+        // Room for the grain reserve buys: the full capacity, not the MaxTotalCapacity share.
+        private float _fullInventoryCapacity;
+        // Resale cargo is over the capacity budget, judged without the protected reserve grain (T-0663).
+        private bool _overCargoQuota;
         private int _availablePlayerGold;
         private int _availableMerchantGold;
 
@@ -248,6 +252,10 @@ namespace AutoTrader
 
                 TradeScreenOpened = true;
                 ComputeCashFloor();
+                // The reserve grain is only known once the daily food use is read above; without a buy before the
+                // first sale the flag would still be the one from the run start, judged without the reserve.
+                _overCargoQuota = BuyGate.OverCargoQuota(_lastCapacity, _lastWeight, AutoTraderConfig.UseInventorySpaceValue,
+                    ReserveGrainWeight());
                 ProofRunStart();
                 AutoTraderHelpers.PrintDebugMessage("##### Restocking #####");
                 BuyProcess(RestockFilter);
@@ -313,13 +321,30 @@ namespace AutoTrader
             }, (TradeRunReport)null);
         }
 
+        // Weight of the grain the reserve protects: min(grain held, reserve units) x unit weight. 0 when the reserve is not
+        // active (restock off) or the daily food use is unknown, which keeps the plain quota.
+        private float ReserveGrainWeight()
+        {
+            if (!AutoTraderConfig.ResupplyValue || _foodUseUnknown)
+            {
+                return 0f;
+            }
+            int units = Math.Min(_logicConnector.GetGrainCount(),
+                FoodReserve.ReserveUnits(AutoTraderConfig.KeepGrainDaysValue, _dailyFoodUse));
+            return units * _logicConnector.GetGrainUnitWeight();
+        }
+
         private void UpdateAvailableInventoryCapacity()
         {
             float currentWeight = _logicConnector.GetCurrentWeight();
             float inventoryCapacity = _logicConnector.GetInventoryCapacity();
            
-            _availableInventoryCapacity = inventoryCapacity * ((float)AutoTraderConfig.UseInventorySpaceValue / 100.0f);
-            _availableInventoryCapacity -= currentWeight;
+            _availableInventoryCapacity = BuyGate.AvailableCapacity(inventoryCapacity, currentWeight,
+                AutoTraderConfig.UseInventorySpaceValue, ReportReason.ResaleProfit);
+            _fullInventoryCapacity = BuyGate.AvailableCapacity(inventoryCapacity, currentWeight,
+                AutoTraderConfig.UseInventorySpaceValue, ReportReason.GrainReserve);
+            _overCargoQuota = BuyGate.OverCargoQuota(inventoryCapacity, currentWeight, AutoTraderConfig.UseInventorySpaceValue,
+                ReserveGrainWeight());
             _lastWeight = currentWeight;
             _lastCapacity = inventoryCapacity;
             AutoTraderHelpers.PrintDebugMessage(" - actual availableInventoryCapacity: " + _availableInventoryCapacity.ToString());
@@ -1175,7 +1200,7 @@ namespace AutoTrader
                 return;
             }
 
-            bool overQuota = _availableInventoryCapacity < 0f;
+            bool overQuota = _overCargoQuota;
             AutoTraderHelpers.PrintDebugMessage(" - [warehouse] owned town: goldBlocked=" + _goldBlockedStacks.Count
                 + " priceBlocked=" + _priceBlockedStacks.Count + " overCargoQuota=" + overQuota);
 
@@ -1492,7 +1517,7 @@ namespace AutoTrader
             if (decision.Verdict == BuyVerdict.Buy)
             {
                 _useWageReserve = CashFloor.WageReserveSpendable(_foodOnly, decision.Code, GrainDaysNow(), AutoTraderConfig.KeepGrainDaysValue);
-                if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+                if (!CheckBasicBuyRequirements(amount, buyoutPrice, decision.Code))
                 {
                     return false;
                 }
@@ -1558,7 +1583,7 @@ namespace AutoTrader
             {
                 if (_buyLivestockBudget > 0)
                 {
-                    if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+                    if (!CheckBasicBuyRequirements(amount, buyoutPrice, ReportReason.LivestockForHerd))
                     {
                         return false;
                     }
@@ -1581,7 +1606,7 @@ namespace AutoTrader
             if (AutoTraderSpecialRules.CheckBuyMaxCapacityRule(_logicConnector, (int)_logicConnector.GetInventoryCapacity(), ownAmount))
             {
                 // A stack the party cannot buy anyway (gold, cargo, stock) is not a floor skip.
-                if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+                if (!CheckBasicBuyRequirements(amount, buyoutPrice, ReportReason.ResaleProfit))
                 {
                     return false;
                 }
@@ -1650,7 +1675,7 @@ namespace AutoTrader
                 }
             }
 
-            if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+            if (!CheckBasicBuyRequirements(amount, buyoutPrice, ReportReason.LivestockForTrade))
             {
                 return false;
             }
@@ -2036,7 +2061,7 @@ namespace AutoTrader
         {
             MarketOffer best;
             LossFloorVerdict verdict = LossFloor.Evaluate(priceHere, averagePurchase, offers,
-                _availableInventoryCapacity < 0f,
+                _overCargoQuota,
                 new LossFloorSettings(AutoTraderConfig.NoLossSalesValue, AutoTraderConfig.LossFloorMarginPercentValue,
                     AutoTraderConfig.TransportPercentPer100DistanceValue),
                 out best);
@@ -2063,7 +2088,7 @@ namespace AutoTrader
             return true;
         }
 
-        private bool CheckBasicBuyRequirements(int amount, int price)
+        private bool CheckBasicBuyRequirements(int amount, int price, ReportReason reason)
         {
             AutoTraderHelpers.PrintDebugMessage("### Checking basic buy requirements ###");
             if (price >= BuyGold())
@@ -2081,9 +2106,10 @@ namespace AutoTrader
 
             // Animals weigh nothing on land; under the fleet basis they are checked with their sea weight.
             float cargoWeight = CurrentCargoWeight();
-            if (!BuyGate.FitsCargo(cargoWeight, _availableInventoryCapacity))
+            float room = BuyGate.UsesFullCapacity(reason) ? _fullInventoryCapacity : _availableInventoryCapacity;
+            if (!BuyGate.FitsCargo(cargoWeight, room))
             {
-                AutoTraderHelpers.PrintDebugMessage("- do not buy because not enough capacity: " + cargoWeight.ToString() + " > " + _availableInventoryCapacity.ToString());
+                AutoTraderHelpers.PrintDebugMessage("- do not buy because not enough capacity: " + cargoWeight.ToString() + " > " + room.ToString());
                 return false;
             }
 

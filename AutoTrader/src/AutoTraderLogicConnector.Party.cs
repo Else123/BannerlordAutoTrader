@@ -330,6 +330,11 @@ namespace AutoTrader
             return PartyBase.MainParty.ItemRoster.GetItemNumber(DefaultItems.Grain);
         }
 
+        public float GetGrainUnitWeight()
+        {
+            return DefaultItems.Grain.Weight;
+        }
+
         public int GetHardwoodCount()
         {
             return PartyBase.MainParty.ItemRoster.GetItemNumber(DefaultItems.HardWood);

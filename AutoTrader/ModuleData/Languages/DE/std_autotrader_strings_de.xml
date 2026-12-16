@@ -79,7 +79,7 @@
     <string id="AutoTrader_Mcm_KeepWages_Name" text="Sold zurücklegen (Tage)" />
     <string id="AutoTrader_Mcm_KeepWages_Hint" text="Gold, das für so viele Tage Truppensold zurückgelegt wird (Teil der Bargeldgrenze)." />
     <string id="AutoTrader_Mcm_MaxTotalCapacity_Name" text="Max. genutzte Gesamtkapazität (%)" />
-    <string id="AutoTrader_Mcm_MaxTotalCapacity_Hint" text="Wie viel der Ladekapazität der Händler insgesamt füllen darf." />
+    <string id="AutoTrader_Mcm_MaxTotalCapacity_Hint" text="Wie viel der Ladekapazität der Händler insgesamt füllen darf. Der Getreidevorrat darf den Rest nutzen." />
     <string id="AutoTrader_Mcm_MaxSharePerGood_Name" text="Max. Anteil je Ware (%)" />
     <string id="AutoTrader_Mcm_MaxSharePerGood_Hint" text="Den Kauf einer einzelnen Ware stoppen, sobald sie diesen Anteil der Kapazität belegt." />
     <string id="AutoTrader_Mcm_CargoBasis_Name" text="Ladebasis" />

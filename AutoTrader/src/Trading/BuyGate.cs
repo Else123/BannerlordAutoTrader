@@ -1,3 +1,4 @@
+using System;
 using AutoTrader.Report;
 
 namespace AutoTrader.Trading
@@ -198,6 +199,42 @@ namespace AutoTrader.Trading
         public static bool FitsCargo(float cargoWeight, float availableCapacity)
         {
             return cargoWeight <= 0f || cargoWeight <= availableCapacity;
+        }
+
+        /// <summary>
+        /// Weight the party can still take on for a purchase with this reason. The grain reserve may fill the
+        /// whole carrying capacity; everything else (including the food stopgap) keeps the configured percentage.
+        /// </summary>
+        public static float AvailableCapacity(float inventoryCapacity, float currentWeight, int usePercent, ReportReason reason)
+        {
+            int percent = UsesFullCapacity(reason) ? 100 : usePercent;
+            return inventoryCapacity * ((float)percent / 100.0f) - currentWeight;
+        }
+
+        /// <summary>
+        /// Whether the resale cargo is over the capacity budget. The protected reserve grain
+        /// (<paramref name="reserveGrainWeight"/>) is outside the resale quota, so it is left out of the weight: reserve
+        /// buys may fill the 90-100 % band without making resale goods look overloaded (loss floor, warehouse).
+        /// A real overload (total weight above the capacity) always counts, whatever the reserve.
+        /// </summary>
+        public static bool OverCargoQuota(float inventoryCapacity, float currentWeight, int usePercent, float reserveGrainWeight)
+        {
+            if (currentWeight > inventoryCapacity)
+            {
+                return true;
+            }
+
+            return AvailableCapacity(inventoryCapacity, currentWeight - Math.Max(0f, reserveGrainWeight), usePercent,
+                ReportReason.ResaleProfit) < 0f;
+        }
+
+        /// <summary>
+        /// Only the grain reserve buy is not bound by the capacity percentage. The food stopgap, the total food
+        /// top-up above the reserve and all resale reasons are.
+        /// </summary>
+        public static bool UsesFullCapacity(ReportReason reason)
+        {
+            return reason == ReportReason.GrainReserve;
         }
 
         public static BuyDecision Evaluate(in ItemView item, in BuySettings s, in BuyBudgets budgets,

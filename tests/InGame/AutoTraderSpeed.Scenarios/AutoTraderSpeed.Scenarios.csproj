@@ -96,6 +96,7 @@
     <Compile Include="ScenariosSubModule.cs" />
     <Compile Include="HealthScenario.cs" />
     <Compile Include="ModLogFile.cs" />
+    <Compile Include="AfterReleaseGold.cs" />
     <Compile Include="DeltaText.cs" />
     <Compile Include="TradeStateBackup.cs" />
     <Compile Include="PurchaseRecords.cs" />

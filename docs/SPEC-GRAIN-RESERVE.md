@@ -55,6 +55,20 @@ expensive trade foods must not be used up as food. Before this slice (verified i
    is intended (grain is the basis). After a release, the food reserve buys (`GrainReserve`, `FoodStopgap`, `FoodReserveRestock`)
    are free while `grainDays < R` (`AllowedAfterRelease`, `WageReserveSpendable`).
 
+## Capacity (T-0663)
+Reserve buys (`GrainReserve`) may use up to 100 % of the carrying capacity (never more,
+so the party is not overloaded). The food stopgap (`FoodStopgap`) is not part of this: it keeps the resale budget, like
+resale and the total-food top-up (`FoodReserveRestock`), the MCM budget
+"MaxTotalCapacity" (default 90 %). Why: in rig long run 20261216-155950-8474 the party at Myzea carried 570 of 630; the 90 %
+budget was -3, so no grain fitted although 60 weight units were free and the reserve was short. `BuyGate.AvailableCapacity`
+and `BuyGate.UsesFullCapacity` hold the rule.
+The over-quota judgement (loss floor "Overloaded", warehouse `OverCargoQuota`) leaves out the reserve grain
+(min(grain held, reserve units) x unit weight, only while the restock is on and the daily food use is known), so reserve grain
+in the 90-100 % band never triggers loss sales or storing. A real overload (total weight above 100 % of the capacity) always
+counts as over quota, whatever the reserve. Stopgap food is not exempt, so it is kept out of the 90-100 % band.
+`BuyGate.OverCargoQuota` holds the rule. The pack-animal advisor (`SpeedTrading/PartySpeedAdvisor`) still judges the raw weight
+including reserve grain; this is intentional, since more capacity helps.
+
 ## MCM (Supplies)
 - New "Grain reserve (days)" (`KeepGrainDays`, 0-30, default 5, Order 3). 0 turns the reserve off.
 - "Keep food for (days)" (`KeepFoodDays`): the total food top-up target while the gold is Comfortable (grain first); hint reworded.

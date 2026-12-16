@@ -329,7 +329,7 @@ namespace AutoTraderSpeed.Scenarios
 
                 case "b":
                     foreach (ScenarioStep step in CheckTrap(ctx, tag, items, trade, newestBefore, runFloor, decisionFloor, goldBefore, goldAfter,
-                        potteryBefore, potteryAfter, grainDaysAfter, keepGrainDays, forcedLines, party))
+                        potteryBefore, potteryAfter, grainDaysAfter, keepGrainDays, forcedLines, party, log))
                     {
                         yield return step;
                     }
@@ -389,17 +389,34 @@ namespace AutoTraderSpeed.Scenarios
                 + ", grain days after " + grainDaysAfter + ", order: " + (bought.Count == 0 ? "no purchases" : string.Join(", ", bought)));
         }
 
+        // The release pass stops at 2C (SPEC-CASH-FLOOR rule 1). The last buy pass runs after it: reserve food may use the normal
+        // gold, every other buy only the gold above 2C (V-neu1, CashFloor.AllowedAfterRelease). So the gold after the run is 2C
+        // minus the reserve food at worst: whether it stays above 2C depends only on how far the last released unit overshoots.
+        // Checked: the release stop is at 2C or more, every other buy after it leaves gold >= 2C, and the gold after the run
+        // plus the reserve food is at 2C or more.
+        private static void CheckGoldAt2C(IScenarioContext ctx, string tag, int decisionFloor, int goldAfter, string log)
+        {
+            AfterReleaseGold r = AfterReleaseGold.Read(log, decisionFloor);
+            int twoC = 2 * decisionFloor;
+            ctx.Check(tag + ".gold-at-2c", r.Holds(decisionFloor, goldAfter),
+                "release stop at gold >= 2C of the decision (C " + decisionFloor + " -> " + twoC + "), every buy after it other than reserve food ("
+                + string.Join("/", AfterReleaseGold.ReserveFoodReasons) + ") leaves gold >= 2C, gold after the run + the reserve food >= 2C",
+                (r.StopGold >= 0 ? "release stop gold " + r.StopGold : "no release stop line") + ", reserve food after it " + r.ReserveFood
+                + ", other buys after it " + r.OtherBuys + ", gold after " + goldAfter
+                + (r.BelowTwoC.Count == 0 ? "" : ", buys below 2C: " + string.Join(" | ", r.BelowTwoC)));
+        }
+
         // The trap: the release pass sells pottery, the run ends at 2C or more, one chat line, a SoldToCoverWages report line,
         // food covered, and the gold survives ObservedDays campaign days (wages are paid at the daily tick).
         private static IEnumerable<ScenarioStep> CheckTrap(IScenarioContext ctx, string tag, SeedItems items, TradeBehavior trade, TradeRunReport newestBefore,
-            int floor, int decisionFloor, int goldBefore, int goldAfter, int potteryBefore, int potteryAfter, int grainDaysAfter, int keepGrainDays, int forcedLines, MobileParty party)
+            int floor, int decisionFloor, int goldBefore, int goldAfter, int potteryBefore, int potteryAfter, int grainDaysAfter, int keepGrainDays, int forcedLines, MobileParty party,
+            string log)
         {
             ctx.Check(tag + ".premise", floor > 0 && goldBefore < floor, "gold at the start (" + goldBefore + ") below the run's C",
                 "gold " + goldBefore + ", C " + floor);
             ctx.Check(tag + ".pottery-released", potteryAfter < potteryBefore, items.LossGood.StringId + " released at least partly (count falls)",
                 potteryBefore + " -> " + potteryAfter);
-            ctx.Check(tag + ".gold-at-2c", decisionFloor > 0 && goldAfter >= 2 * decisionFloor, "gold after the run >= 2C of the decision (C " + decisionFloor + " -> " + 2 * decisionFloor + ")",
-                "gold after " + goldAfter);
+            CheckGoldAt2C(ctx, tag, decisionFloor, goldAfter, log);
             ctx.Check(tag + ".one-forced-sale-line", forcedLines == 1, "exactly one chat line containing '" + ForcedSaleMarker + "'", forcedLines + " line(s)");
 
             TradeRunReport newest = trade.TradeReports.Count > 0 && !ReferenceEquals(trade.TradeReports[0], newestBefore) ? trade.TradeReports[0] : null;
