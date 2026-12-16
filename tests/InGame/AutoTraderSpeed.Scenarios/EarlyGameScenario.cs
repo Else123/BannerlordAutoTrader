@@ -45,12 +45,6 @@ namespace AutoTraderSpeed.Scenarios
         private const int ObservedDays = 2;
         private const string ForcedSaleMarker = "to cover wages";
         private const string CashFloorSkipMarker = "[buy] Skip: cash floor";
-        private static readonly Regex ReleaseStopLine = new Regex(@"\[floor\] release stop gold=(\d+) C=(\d+)", RegexOptions.CultureInvariant);
-        private static readonly Regex BuyProofLine = new Regex(@"\[buy\] (.+?) x\d+ @\d+ reason=(\w+) \(gold (\d+)->(\d+)\)", RegexOptions.CultureInvariant);
-        private static readonly HashSet<string> ReserveFoodReasons = new HashSet<string>
-        {
-            nameof(ReportReason.GrainReserve), nameof(ReportReason.FoodStopgap), nameof(ReportReason.FoodReserveRestock)
-        };
 
         private const int LootCount = 3;
         private const int TradeGoodCount = 15;
@@ -402,38 +396,14 @@ namespace AutoTraderSpeed.Scenarios
         // plus the reserve food is at 2C or more.
         private static void CheckGoldAt2C(IScenarioContext ctx, string tag, int decisionFloor, int goldAfter, string log)
         {
-            Match stop = ReleaseStopLine.Match(log);
-            int stopGold = stop.Success ? int.Parse(stop.Groups[1].Value) : -1;
+            AfterReleaseGold r = AfterReleaseGold.Read(log, decisionFloor);
             int twoC = 2 * decisionFloor;
-            int reserveFood = 0;
-            int otherBuys = 0;
-            var below = new List<string>();
-            if (stop.Success)
-            {
-                foreach (Match buy in BuyProofLine.Matches(log, stop.Index + stop.Length))
-                {
-                    int spent = int.Parse(buy.Groups[3].Value) - int.Parse(buy.Groups[4].Value);
-                    if (ReserveFoodReasons.Contains(buy.Groups[2].Value))
-                    {
-                        reserveFood += spent;
-                    }
-                    else
-                    {
-                        otherBuys++;
-                        int left = int.Parse(buy.Groups[4].Value);
-                        if (left < twoC)
-                        {
-                            below.Add(buy.Groups[1].Value.Trim() + " reason=" + buy.Groups[2].Value + " gold left " + left);
-                        }
-                    }
-                }
-            }
-            ctx.Check(tag + ".gold-at-2c", decisionFloor > 0 && stopGold >= twoC && below.Count == 0 && goldAfter + reserveFood >= twoC,
+            ctx.Check(tag + ".gold-at-2c", r.Holds(decisionFloor, goldAfter),
                 "release stop at gold >= 2C of the decision (C " + decisionFloor + " -> " + twoC + "), every buy after it other than reserve food ("
-                + string.Join("/", ReserveFoodReasons.ToArray()) + ") leaves gold >= 2C, gold after the run + the reserve food >= 2C",
-                (stop.Success ? "release stop gold " + stopGold : "no release stop line") + ", reserve food after it " + reserveFood
-                + ", other buys after it " + otherBuys + ", gold after " + goldAfter
-                + (below.Count == 0 ? "" : ", buys below 2C: " + string.Join(" | ", below.ToArray())));
+                + string.Join("/", AfterReleaseGold.ReserveFoodReasons) + ") leaves gold >= 2C, gold after the run + the reserve food >= 2C",
+                (r.StopGold >= 0 ? "release stop gold " + r.StopGold : "no release stop line") + ", reserve food after it " + r.ReserveFood
+                + ", other buys after it " + r.OtherBuys + ", gold after " + goldAfter
+                + (r.BelowTwoC.Count == 0 ? "" : ", buys below 2C: " + string.Join(" | ", r.BelowTwoC)));
         }
 
         // The trap: the release pass sells pottery, the run ends at 2C or more, one chat line, a SoldToCoverWages report line,
