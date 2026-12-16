@@ -36,8 +36,8 @@ namespace AutoTraderSpeed.Scenarios
     /// them), on arrival the live <c>autotrader_town</c> option runs, the party leaves and the next leg starts, until 60 campaign days
     /// have passed. No battle is fought: the party is ignored by other parties; a map event or a foreign encounter fails
     /// <c>noBattle</c> and ends the phase.
-    /// A segment stops early after 240 s real time and leaves the rest to the later segments of the phase; the last segment of a phase goes
-    /// on until 60 days or its own 240 s are used (<c>days-reached</c> then reports the shortfall). The first segment of a phase sets it up,
+    /// A segment stops early after 180 s real time and leaves the rest to the later segments of the phase; the last segment of a phase goes
+    /// on until 60 days or its own 180 s are used (<c>days-reached</c> then reports the shortfall). The first segment of a phase sets it up,
     /// the last one emits the per-phase checks (prefix "on." / "off."): herd-le-men, no-same-town-loop, livestock-net-positive (on only),
     /// grain-reserve-held, men-stable, days-reached, visits, noBattle, visits-ran; "off.no-livestock-trade-buys"; "compare.logged" and the
     /// final restore (cleanup.*) come with off-4. Every segment adds one "segment" check. The world is not reset between the phases (only the
@@ -49,7 +49,7 @@ namespace AutoTraderSpeed.Scenarios
         private const int TargetDays = 60;
         private const int SegmentsPerPhase = 4;
         private const int SegmentDays = 15;
-        private const double SegmentBudgetSeconds = 240;
+        private const double SegmentBudgetSeconds = 180;
         private const int Men = 40;
         // Wages of 40 mid-tier troops are about 200 gold a day: 40,000 gold keep the cash floor out of the way for 60 days.
         private const int StartGold = 40000;
