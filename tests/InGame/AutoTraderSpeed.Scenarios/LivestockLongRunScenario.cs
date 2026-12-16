@@ -421,8 +421,8 @@ namespace AutoTraderSpeed.Scenarios
 
             int men = party.Party.NumberOfAllMembers;
             int foot = party.Party.NumberOfMenWithoutHorse;
-            ctx.Check(k + ".premise", men == Men && Hero.MainHero.Gold == StartGold && foot >= men - 1 && !party.IsMoving && party.MapEvent == null,
-                Men + " members (at most the hero mounted), " + StartGold + " gold, standing in the start town, no map event",
+            ctx.Check(k + ".premise", men == rig.TargetMen && men >= 15 && Hero.MainHero.Gold == StartGold && foot >= men - 1 && !party.IsMoving && party.MapEvent == null,
+                rig.TargetMen + " members (min of " + Men + " and the party size limit, at least 15; at most the hero mounted), " + StartGold + " gold, standing in the start town, no map event",
                 "members " + men + ", on foot " + foot + ", gold " + Hero.MainHero.Gold + ", moving " + party.IsMoving + ", wage " + party.TotalWage + ", start town " + rig.Start.StringId);
 
             p.Day0 = ctx.Day;
@@ -820,7 +820,8 @@ namespace AutoTraderSpeed.Scenarios
             int grainDays = FoodReserve.GrainDays(grain, use);
             string where = party.CurrentSettlement != null ? "town " + party.CurrentSettlement.StringId
                 : "en route" + (target != null ? " to " + target.StringId : string.Empty);
-            rig.Ctx.Log("longrun " + p.Key + " day " + days + ": " + where + ", men " + men + ", herd " + herd + " (vanilla formula), grain " + grain + ", grain days " + ProofLines.Days(grainDays)
+            rig.Ctx.Log("longrun " + p.Key + " day " + days + ": " + where + ", men " + men + " (limit " + party.Party.PartySizeLimit + ", morale "
+                + party.Morale.ToString("0", CultureInfo.InvariantCulture) + "), herd " + herd + " (vanilla formula), grain " + grain + ", grain days " + ProofLines.Days(grainDays)
                 + " (reserve " + rig.Settings.KeepGrainDays + "), gold " + Hero.MainHero.Gold + ", livestock since last line bought " + p.TodayBuyUnits + " u/" + p.TodayBuyGold
                 + " g, sold " + p.TodaySellUnits + " u/" + p.TodaySellGold + " g, run net so far " + p.RunNet + ", livestock realized " + p.RealizedTrade + (starving ? ", STARVING" : string.Empty));
             p.TodayBuyUnits = 0;
@@ -893,11 +894,14 @@ namespace AutoTraderSpeed.Scenarios
                 rig.Troops = null;
             }
 
-            int need = Men - party.Party.NumberOfAllMembers;
+            // Vanilla lets troops above the party size limit leave day by day, which would shrink the men the herd is compared with.
+            rig.TargetMen = Math.Min(Men, party.Party.PartySizeLimit);
+            int need = rig.TargetMen - party.Party.NumberOfAllMembers;
             if (need > 0)
             {
                 rig.Troops = FixedTroops.AddMidTier(need);
-                rig.Ctx.Log("added " + rig.Troops.Added + " x " + rig.Troops.TroopId + " -> members " + party.Party.NumberOfAllMembers + " (target " + Men + ")");
+                rig.Ctx.Log("added " + rig.Troops.Added + " x " + rig.Troops.TroopId + " -> members " + party.Party.NumberOfAllMembers + " (target " + rig.TargetMen
+                    + " = min(" + Men + ", party size limit " + party.Party.PartySizeLimit + "))");
             }
 
             party.ItemRoster.Clear();
@@ -1048,6 +1052,7 @@ namespace AutoTraderSpeed.Scenarios
 
         private sealed class Rig
         {
+            public int TargetMen;
             public IScenarioContext Ctx;
             public TradeBehavior Trade;
             public AutoTraderMcmSettings Settings;
