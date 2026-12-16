@@ -39,7 +39,7 @@ namespace AutoTraderSpeed.Scenarios
         private static readonly Regex WorkshopLine = new Regex(
             @"^\[workshop\] (?<type>.*) \((?<town>[^()]*)\): share (?<cur>\d+)% -> target (?<target>\d+)% \(held (?<held>\d+)%\)",
             RegexOptions.CultureInvariant | RegexOptions.Multiline);
-        // "[workshops] day 412: 3 evaluated, 1 would change, ..." (ProofLines.WorkshopsDay)
+        // "[workshops] day 412: 3 evaluated, 2 differ from vanilla, 1 new shadow changes, ..." (ProofLines.WorkshopsDay)
         private static readonly Regex DayLine = new Regex(
             @"^\[workshops\] day (?<day>\d+): (?<evaluated>\d+) evaluated", RegexOptions.CultureInvariant | RegexOptions.Multiline);
         private static readonly Regex OffLine = new Regex(@"^\[workshop\] management off for this session", RegexOptions.CultureInvariant | RegexOptions.Multiline);
