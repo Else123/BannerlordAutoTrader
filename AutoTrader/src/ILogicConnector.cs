@@ -122,6 +122,12 @@ namespace AutoTrader
         /// <summary>The main party's map speed (MobileParty.Speed), for the trade report.</summary>
         float GetPartySpeed();
 
+        /// <summary>The speed model's final speed of the main party (used when <see cref="GetPartySpeed"/> reads 0 inside a settlement); 0 when unavailable.</summary>
+        float GetPartyModelSpeed();
+
+        /// <summary>The main party's herd as the vanilla speed penalty counts it: pack animals, livestock, mounts beyond the foot soldiers.</summary>
+        Trading.HerdLedger GetHerdFigures();
+
         /// <summary>Name of the settlement traded in, or of the caravan party traded with; empty when neither.</summary>
         string GetTradePlaceName();
 

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Inventory;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
@@ -92,6 +93,33 @@ namespace AutoTrader
             MobileParty party = MobileParty.MainParty;
             // MobileParty.Speed asserts when the party is not active.
             return party != null && party.IsActive ? party.Speed : 0f;
+        }
+
+        public float GetPartyModelSpeed()
+        {
+            try
+            {
+                MobileParty party = MobileParty.MainParty;
+                PartySpeedModel model = Campaign.Current != null ? Campaign.Current.Models.PartySpeedCalculatingModel : null;
+                if (party == null || model == null)
+                {
+                    return 0f;
+                }
+                return model.CalculateFinalSpeed(party, model.CalculateBaseSpeed(party, true)).ResultNumber;
+            }
+            catch (Exception e)
+            {
+                AutoTraderHelpers.LogError("AutoTraderLogicConnector.Party.GetPartyModelSpeed", e);
+                return 0f;
+            }
+        }
+
+        // Exactly the expression the vanilla speed penalty uses (rig-measured, LivestockMeasureScenario).
+        public Trading.HerdLedger GetHerdFigures()
+        {
+            ItemRoster roster = PartyBase.MainParty.MobileParty.ItemRoster;
+            return Trading.HerdLedger.FromRoster(roster.NumberOfPackAnimals, roster.NumberOfLivestockAnimals,
+                roster.NumberOfMounts, PartyBase.MainParty.NumberOfMenWithoutHorse);
         }
 
         public string GetTradePlaceName()

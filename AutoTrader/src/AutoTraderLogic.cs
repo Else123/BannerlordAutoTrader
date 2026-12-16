@@ -43,6 +43,21 @@ namespace AutoTrader
         private int _sellLivestockBudget;
         private int _buyLivestockBudget;
 
+        // Livestock as a trade good (docs/SPEC-LIVESTOCK-TRADE.md): the run-local herd, the party size it is capped by,
+        // the animals kept for the herd, and the per-stack destination offers (prices do not move during a run).
+        private HerdLedger _herdLedger = new HerdLedger(0, 0, 0);
+        private int _herdMen;
+        private int _livestockKeep;
+        private bool _tradeLivestockRun;
+        private string _pendingTradeDetail;
+        private readonly Dictionary<string, LivestockOfferSet> _livestockOffers = new Dictionary<string, LivestockOfferSet>();
+
+        private sealed class LivestockOfferSet
+        {
+            public readonly List<LivestockOffer> Offers = new List<LivestockOffer>();
+            public bool NoSpeed;
+        }
+
         // Whether this run's weight and capacity really are the fleet's (set in ComputeMountBudgets).
         // The setting alone is not enough: without ships or War Sails the connector falls back to the
         // land figures, and then the land animal rules apply as well.
@@ -777,6 +792,25 @@ namespace AutoTrader
             AutoTraderHelpers.PrintDebugMessage(" - mount plan: " + recommendation.Reason
                 + " [buyLivestock=" + _buyLivestockBudget + " buffer=" + AutoTraderConfig.TradeBufferPercentValue + "%]");
 
+            _herdLedger = _logicConnector.GetHerdFigures();
+            _herdMen = snapshot.MemberCount;
+            _livestockKeep = LivestockTrade.KeepFloor(AutoTraderConfig.KeepLivestockReserveValue, buyLivestock,
+                recommendation.HerdLivestockTarget);
+            _tradeLivestockRun = AutoTraderConfig.TradeLivestockActive && !_logicConnector.IsCaravan;
+            _pendingTradeDetail = null;
+            _livestockOffers.Clear();
+            if (AutoTraderConfig.TradeLivestockValue && !AutoTraderConfig.TradeLivestockActive)
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - [livestock] not trading: policy "
+                    + (AutoTraderConfig.JunkCattleValue ? "junk" : "keep"));
+            }
+            else if (_tradeLivestockRun)
+            {
+                AutoTraderHelpers.PrintDebugMessage(" - [livestock] herd=" + _herdLedger.Herd + "/" + _herdMen + " (pack " + _herdLedger.Pack
+                    + " livestock " + _herdLedger.Livestock + " excessMounts " + _herdLedger.ExcessMounts + ") keep=" + _livestockKeep
+                    + " minMargin=" + AutoTraderConfig.LivestockMinMarginPercentValue + "%");
+            }
+
             // The advisor plans by land rules. At sea there is no mounted-footmen bonus and no
             // pack-animal capacity, while every animal takes up hold space; livestock stays as the
             // food reserve and is weighed by sea rules in the buy pass.
@@ -1275,6 +1309,20 @@ namespace AutoTrader
             }
             _availableMerchantGold += _logicConnector.IsBuying ? buyoutPrice : -buyoutPrice;
             bool isMount = _logicConnector.IsHorse();
+            // The herd cap holds across all buys of the run: every animal that moves is booked.
+            bool isLivestock = _logicConnector.IsLivestock();
+            if (isLivestock || (isMount && _logicConnector.IsPackAnimal()))
+            {
+                HerdKind kind = isLivestock ? HerdKind.Livestock : HerdKind.Pack;
+                if (_logicConnector.IsBuying)
+                {
+                    _herdLedger.Bought(kind);
+                }
+                else
+                {
+                    _herdLedger.Sold(kind);
+                }
+            }
             if (_logicConnector.IsBuying)
             {
                 _unitsBought++;
@@ -1305,12 +1353,14 @@ namespace AutoTrader
             {
                 NoteFoodUnit(name, _pendingReason);
             }
-            _proofTrades.Add(_logicConnector.IsBuying, name, buyoutPrice, _pendingReason, goldBefore, CurrentGold());
+            _proofTrades.Add(_logicConnector.IsBuying, name, buyoutPrice, _pendingReason, goldBefore, CurrentGold(),
+                LivestockProofDetail(isLivestock, buyoutPrice));
             if (!_logicConnector.IsBuying && _pendingReason == ReportReason.SoldToCoverWages)
             {
                 _runForcedSales++;
             }
             _pendingReason = ReportReason.None;
+            _pendingTradeDetail = null;
             if (_logicConnector.IsBuying)
             {
                 if (!_boughtItems.Exists(x => x == name))
@@ -1391,6 +1441,7 @@ namespace AutoTrader
             _pendingBuyBudget = BuyBudget.None;
             _pendingFodderYield = 0;
             _pendingReason = ReportReason.None;
+            _pendingTradeDetail = null;
             _useWageReserve = false;
             // TODO: Refactor, too many return statements
 
@@ -1448,6 +1499,14 @@ namespace AutoTrader
                     _pendingFodderYield = item.HardwoodSmeltYield;
                 }
                 return true;
+            }
+
+            // Livestock bought to trade: the margin gate below replaces the generic price gate. The herd path
+            // (budget left) keeps the generic gate and the LivestockForHerd branch unchanged.
+            if (_tradeLivestockRun && _logicConnector.IsLivestock()
+                && !(AutoTraderConfig.BuyLivestockValue && _buyLivestockBudget > 0))
+            {
+                return CanBuyTradeLivestock(amount, buyoutPrice, firstUnitOfStack);
             }
 
             // Price niveau
@@ -1542,6 +1601,117 @@ namespace AutoTrader
                 AutoTraderHelpers.PrintDebugMessage("- do not buy because we are at capacity");
                 return false;
             }
+        }
+
+        // One unit of trade livestock (Trading.LivestockTrade): room under the herd cap, then the net margin at the
+        // second-best destination after price impact and the capital cost of the travel days.
+        private bool CanBuyTradeLivestock(int amount, int buyoutPrice, bool firstUnitOfStack)
+        {
+            string name = _logicConnector.GetItemName();
+            int queue = Math.Max(0, _herdLedger.Livestock - _livestockKeep);
+            int room = LivestockTrade.Room(_herdMen, AutoTraderConfig.TradeBufferPercentValue, _herdLedger.Herd,
+                _buyPackBudget + _buyLivestockBudget);
+            int minMargin = AutoTraderConfig.LivestockMinMarginPercentValue;
+            LivestockOfferSet set = GetLivestockOffers();
+            LivestockBuyDecision decision = LivestockTrade.Decide(room, queue, buyoutPrice, set.Offers, minMargin);
+            string facts = "q=" + queue + " price=" + buyoutPrice + " ref=" + decision.Offer.Town + " sell=" + decision.Offer.SellPrice
+                + " est=" + LivestockTrade.SellPriceAt(decision.Offer.SellPrice, queue)
+                + " days=" + decision.Offer.Days.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                + " margin=" + FormatPercent(decision.Margin) + " room=" + room + " herd=" + _herdLedger.Herd + "/" + _herdMen;
+            if (!decision.Buy)
+            {
+                string why = decision.Skip == LivestockSkip.HerdFull ? "herd full"
+                    : decision.Skip == LivestockSkip.LotBeyondRange ? "lot beyond measured range"
+                    : decision.Skip == LivestockSkip.NoOffer ? (set.NoSpeed ? "no speed" : "no offer")
+                    : "margin below minimum";
+                AutoTraderHelpers.PrintDebugMessage(" - [livestock] skip " + name + " " + facts + ": " + why);
+                return false;
+            }
+
+            // The lot is judged once, on the first unit of the stack, like a resale stack.
+            if (firstUnitOfStack)
+            {
+                LivestockLotPlan plan = LivestockTrade.PlanLot(queue, buyoutPrice, room, amount, BuyGold(), set.Offers, minMargin,
+                    AutoTraderConfig.MinResaleProfitGoldValue, AutoTraderConfig.MinResaleProfitPercentValue);
+                if (plan.Skipped)
+                {
+                    AutoTraderHelpers.PrintDebugMessage(" - [livestock] skip " + name + " " + facts + ": expected profit "
+                        + plan.ExpectedProfit + " below floor " + plan.Floor + " [stack " + _logicConnector.GetCurrentStackKey() + "]");
+                    _lastBuyVerdict = BuyVerdict.Skip;
+                    return false;
+                }
+            }
+
+            if (!CheckBasicBuyRequirements(amount, buyoutPrice))
+            {
+                return false;
+            }
+            if (SkipByReleaseBudget(ReportReason.LivestockForTrade, buyoutPrice))
+            {
+                return false;
+            }
+            AutoTraderHelpers.PrintDebugMessage(" - [livestock] buy " + name + " " + facts);
+            _pendingBuyBudget = BuyBudget.None;
+            _pendingReason = ReportReason.LivestockForTrade;
+            _pendingTradeDetail = "margin=" + FormatPercent(decision.Margin) + " to=" + decision.Offer.Town
+                + " days=" + decision.Offer.Days.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        // The destinations of the current livestock stack with their travel days, scanned once per stack and run.
+        private LivestockOfferSet GetLivestockOffers()
+        {
+            string key = _logicConnector.GetCurrentStackKey();
+            LivestockOfferSet set;
+            if (_livestockOffers.TryGetValue(key, out set))
+            {
+                return set;
+            }
+            set = new LivestockOfferSet();
+            float speed = _logicConnector.GetPartySpeed();
+            float fallback = speed > 0f ? 0f : _logicConnector.GetPartyModelSpeed();
+            foreach (MarketOffer offer in _logicConnector.GetNearbySellOffers())
+            {
+                double days;
+                if (offer.SellPrice <= 0)
+                {
+                    continue;
+                }
+                if (!LivestockTrade.TryTravelDays(offer.Distance, speed, fallback, out days))
+                {
+                    set.NoSpeed = true;
+                    continue;
+                }
+                set.Offers.Add(new LivestockOffer(offer.SellPrice, days, offer.TownName));
+            }
+            _livestockOffers[key] = set;
+            return set;
+        }
+
+        // "+23%" / "-4%", whole percent.
+        private static string FormatPercent(double fraction)
+        {
+            double percent = Math.Round(fraction * 100.0);
+            return (percent >= 0.0 ? "+" : "") + percent.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%";
+        }
+
+        // The proof-log detail of a livestock line: the herd after the unit, and the margin figures when trading.
+        private string LivestockProofDetail(bool isLivestock, int price)
+        {
+            if (!isLivestock || !_tradeLivestockRun)
+            {
+                return null;
+            }
+            string detail = "herd=" + _herdLedger.Herd + "/" + _herdMen;
+            if (_logicConnector.IsBuying)
+            {
+                return _pendingReason == ReportReason.LivestockForTrade && _pendingTradeDetail != null
+                    ? detail + " " + _pendingTradeDetail
+                    : detail;
+            }
+            return _pendingPurchasePrice > 0
+                ? detail + " margin=" + FormatPercent((double)(price - _pendingPurchasePrice) / _pendingPurchasePrice)
+                : detail;
         }
 
         // The minimum-profit rule for a plain resale stack (Trading.MinResaleProfit); logs each skipped stack.
@@ -1671,7 +1841,10 @@ namespace AutoTrader
                 AutoTraderConfig.ResupplyValue,
                 AutoTraderConfig.ResupplyValue ? int.MaxValue : _logicConnector.GetFoodDaysRemaining(),
                 AutoTraderConfig.KeepFoodDaysValue,
-                _foodUseUnknown);
+                _foodUseUnknown,
+                tradeLivestock: _tradeLivestockRun,
+                livestockUnits: _herdLedger.Livestock,
+                livestockKeep: _livestockKeep);
         }
 
         /// <summary>
@@ -1760,7 +1933,20 @@ namespace AutoTrader
 
 
             ReportReason priceReason;
-            if (AutoTraderConfig.SimpleTradingAI)
+            if (decision.Verdict == SellVerdict.CheckPrice && _tradeLivestockRun && itemView.IsLivestock && averagePurchase > 0)
+            {
+                // A trade animal sells while the live price keeps the minimum margin over what was paid
+                // (the capital is already spent); the next unit is re-quoted, so the sale stops by itself.
+                priceReason = ReportReason.ProfitTargetReached;
+                if (!LivestockTrade.PriceAllowsSale(buyoutPrice, averagePurchase, AutoTraderConfig.LivestockMinMarginPercentValue, false))
+                {
+                    AutoTraderHelpers.PrintDebugMessage("- do not sell livestock: price " + buyoutPrice + " is below the margin over " + averagePurchase);
+                    NotePriceBlocked();
+                    ReportPriceBlocked(buyoutPrice, averagePurchase);
+                    return false;
+                }
+            }
+            else if (AutoTraderConfig.SimpleTradingAI)
             {
                 // Profit taking: a good bought for less sells once it fetches the profit-taking
                 // percentage (default 125) of the purchase price. Everything else, bought or not,

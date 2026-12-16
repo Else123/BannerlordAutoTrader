@@ -207,7 +207,7 @@ namespace AutoTrader
                 _isBuying ? AutoTraderConfig.BuyArmorValue : AutoTraderConfig.SellArmorValue,
                 _isBuying ? AutoTraderConfig.BuyWeaponsValue : AutoTraderConfig.SellWeaponsValue,
                 AutoTraderConfig.BuySmeltablesForHardwoodValue,
-                _isBuying ? AutoTraderConfig.BuyLivestockValue : AutoTraderConfig.SellLivestockValue,
+                _isBuying ? AutoTraderConfig.BuyLivestockValue || (AutoTraderConfig.TradeLivestockActive && !_isCaravan) : AutoTraderConfig.SellLivestockValue,
                 _isBuying ? AutoTraderConfig.BuyGoodsValue : AutoTraderConfig.SellGoodsValue,
                 _isBuying ? AutoTraderConfig.BuyConsumablesValue : AutoTraderConfig.SellConsumablesValue);
 

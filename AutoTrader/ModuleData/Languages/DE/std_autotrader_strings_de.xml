@@ -138,10 +138,15 @@
     <string id="AutoTrader_Mcm_PackAnimalPolicy_Name" text="Packtiere" />
     <string id="AutoTrader_Mcm_PackAnimalPolicy_Hint" text="Überzählige Packtiere bremsen die Gruppe, tragen aber auch viel Ladung - der Verkauf stoppt, bevor die Gruppe überladen wäre." />
     <string id="AutoTrader_Mcm_BuyLivestock_Name" text="Vieh kaufen" />
-    <string id="AutoTrader_Mcm_BuyLivestock_Hint" text="Kauft Rinder und Schafe bis zum Herdenziel. Solange aktiv, wird Vieh innerhalb des Herdenplatzes behalten und nicht für Gewinn verkauft; nur Tiere über der Truppengröße werden als Überschuss verkauft." />
+    <string id="AutoTrader_Mcm_BuyLivestock_Hint" text="Kauft Rinder und Schafe bis zum Herdenziel als Nahrung. Tiere bis zum Herdenziel werden behalten und nicht für Gewinn verkauft, Viehhandel nutzt den Platz, der übrig bleibt; nur Tiere über der Truppengröße werden als Überschuss verkauft." />
     <string id="AutoTrader_Mcm_LivestockPolicy_Name" text="Vieh" />
-    <string id="AutoTrader_Mcm_LivestockPolicy_Hint" text="Rinder und Schafe erhöhen den Viehtrieb-Geschwindigkeitsmalus und tragen nichts. „Behalten“ verkauft kein Vieh. „Überschuss verkaufen“ verkauft Tiere über der Truppengröße und behält die weiter unten eingestellte Menge; mit „Vieh kaufen“ bleibt auch der Rest der Herde." />
+    <string id="AutoTrader_Mcm_LivestockPolicy_Hint" text="Rinder und Schafe erhöhen den Viehtrieb-Geschwindigkeitsmalus und tragen nichts. „Behalten“ verkauft kein Vieh. „Überschuss verkaufen“ verkauft Tiere über der Truppengröße und behält die weiter unten eingestellte Menge; mit „Vieh kaufen“ bleibt auch der Rest der Herde. Viehhandel braucht „Überschuss verkaufen“." />
     <string id="AutoTrader_Mcm_KeepLivestockReserve_Name" text="Vieh behalten (als Nahrung)" />
+    <string id="AutoTrader_Mcm_KeepLivestockReserve_Hint" text="Tiere, die nie für den Preis verkauft werden, auch nicht im Viehhandel." />
+    <string id="AutoTrader_Mcm_TradeLivestock_Name" text="Vieh handeln" />
+    <string id="AutoTrader_Mcm_TradeLivestock_Hint" text="Kauft Rinder und Schafe dort, wo eine nahe Stadt nach dem Preisverfall durch den Verkauf mehrerer Tiere genug mehr zahlt, und verkauft sie dort. Die Herde (Tiere plus Packtiere) übersteigt nie die Zahl der Männer, sodass Ihr Eure Geschwindigkeit behaltet. Braucht die Vieh-Einstellung „Überschuss verkaufen“." />
+    <string id="AutoTrader_Mcm_LivestockMinMargin_Name" text="Mindestmarge Vieh (%)" />
+    <string id="AutoTrader_Mcm_LivestockMinMargin_Hint" text="Gewinn, den ein Viehkauf nach dem Preisverfall beim Verkauf mehrerer Tiere und nach den Kosten für das auf der Reise gebundene Gold versprechen muss; zugleich der geringste Gewinn, zu dem ein gehandeltes Tier verkauft wird." />
     <string id="AutoTrader_Mcm_WarehouseMode_Name" text="Lager" />
     <string id="AutoTrader_Mcm_WarehouseMode_Hint" text="In Städten Eures Clans Waren, für die der Händler kein Gold mehr hatte, im Lager der Stadt einlagern, statt sie weiterzuschleppen. Der Kommissionsverkauf verkauft dann täglich einen Teil davon in diesen Markt." />
     <string id="AutoTrader_Mcm_ConsignmentShare_Name" text="Täglicher Anteil am Stadtgold (%)" />

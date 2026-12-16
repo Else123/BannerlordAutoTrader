@@ -313,18 +313,29 @@ namespace AutoTrader
         public Dropdown<string> PackAnimalPolicy { get; set; } = Choice(PackPolicies, 1);
 
         [SettingPropertyBool("{=AutoTrader_Mcm_BuyLivestock_Name}Buy livestock", Order = 7, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_BuyLivestock_Hint}Buys cattle and sheep up to the herd target. While on, livestock inside the herd room is kept, not sold for price; only animals above the party size are sold as surplus.")]
+            HintText = "{=AutoTrader_Mcm_BuyLivestock_Hint}Buys cattle and sheep up to the herd target as food. Animals up to the herd target are kept, not sold for price, and trading livestock uses the room that is left; only animals above the party size are sold as surplus.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public bool BuyLivestock { get; set; } = false;
 
         [SettingPropertyDropdown("{=AutoTrader_Mcm_LivestockPolicy_Name}Livestock", Order = 8, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_LivestockPolicy_Hint}Cattle/sheep add to the herd penalty and carry nothing. 'Keep' sells no livestock. 'Sell surplus' sells animals above the party size and keeps the amount set below; with 'Buy livestock' on it keeps the rest of the herd too.")]
+            HintText = "{=AutoTrader_Mcm_LivestockPolicy_Hint}Cattle/sheep add to the herd penalty and carry nothing. 'Keep' sells no livestock. 'Sell surplus' sells animals above the party size and keeps the amount set below; with 'Buy livestock' on it keeps the rest of the herd too. Trading livestock needs 'Sell surplus'.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public Dropdown<string> LivestockPolicy { get; set; } = Choice(LivestockPolicies, 1);
 
-        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepLivestockReserve_Name}Keep livestock (as food)", 0, 200, "0", Order = 9, RequireRestart = false)]
+        [SettingPropertyInteger("{=AutoTrader_Mcm_KeepLivestockReserve_Name}Keep livestock (as food)", 0, 200, "0", Order = 9, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_KeepLivestockReserve_Hint}Animals that are never sold for price, also not traded.")]
         [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
         public int KeepLivestockReserve { get; set; } = 5;
+
+        [SettingPropertyBool("{=AutoTrader_Mcm_TradeLivestock_Name}Trade livestock", Order = 10, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_TradeLivestock_Hint}Buys cattle and sheep where a nearby town pays enough more after the price drop of selling several, and sells them there. The herd (animals plus pack animals) never exceeds the number of men, so the party keeps its speed. Needs the livestock policy 'Sell surplus'.")]
+        [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
+        public bool TradeLivestock { get; set; } = true;
+
+        [SettingPropertyInteger("{=AutoTrader_Mcm_LivestockMinMargin_Name}Minimum livestock margin (%)", 0, 200, "0", Order = 11, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_LivestockMinMargin_Hint}Profit a livestock purchase must promise after the price drop of selling several animals and after the cost of tying up gold while travelling; also the least profit a traded animal is sold at.")]
+        [SettingPropertyGroup(AnimalsGroup, GroupOrder = 4)]
+        public int LivestockMinMargin { get; set; } = 10;
 
         // --- 6. Warehouse ----------------------------------------------------
 
@@ -499,6 +510,8 @@ namespace AutoTrader
             AutoTraderConfig.ManageLivestockHerdValue = livestock == 1;
             AutoTraderConfig.JunkCattleValue = livestock == 2;
             AutoTraderConfig.KeepLivestockReserveValue = s.KeepLivestockReserve;
+            AutoTraderConfig.TradeLivestockValue = s.TradeLivestock;
+            AutoTraderConfig.LivestockMinMarginPercentValue = s.LivestockMinMargin;
 
             AutoTraderConfig.SellSmithingValue = s.SellSmithing;
 
