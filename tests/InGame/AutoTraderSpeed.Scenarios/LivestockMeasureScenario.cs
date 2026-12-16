@@ -32,6 +32,13 @@ namespace AutoTraderSpeed.Scenarios
     /// livestock stocked (20,000 gold, defaults of a fresh settings object except DebugMode): once with the defaults and a
     /// party herd above the party size (what is sold), once with BuyLivestock on and no party livestock (what is bought);
     /// livestock report lines with reasons and the livestock/herd lines of the mod log.
+    /// M4 price impact (right after M3a, before M1/M3b; restores itself): for cow, sheep and hog the best 5 town-to-town pairs by
+    /// first-unit net plus the pair closest to the median net among pairs >= 10 %; per pair lots of 1, 5, 10, 20 units (capped by
+    /// the buy town's stock, the cap is logged): units are bought one at a time in the buy town and sold one at a time in the
+    /// sell town, the price read before each unit through the town's market data (as the trade screen does) and the unit moved
+    /// through the live item rosters, whose update event feeds the market data (Town.OnInventoryUpdated). Total cost and revenue,
+    /// net %, average and last unit prices and the map distance per lot; the check per animal shows that the prices react.
+    /// No gold is moved. Everything is moved back after each lot and the stock counts and first-unit prices are compared.
     /// M2 food order and emergency slaughter: 20 men, 2 days of grain and 10 sheep, no other food; up to 8 campaign days
     /// (ScenarioStep.Days(1)), stopping 2 days after the grain is gone; per day grain, sheep, meat, hides, food days, daily
     /// use, remaining food percentage, starvation flag, days starving and morale.
@@ -128,7 +135,11 @@ namespace AutoTraderSpeed.Scenarios
             try
             {
                 // M3 (a): read-only, first.
-                MeasurePrices(ctx, animals, grain);
+                Dictionary<string, List<Quote>> quotes = MeasurePrices(ctx, animals, grain);
+
+                // M4: after M3a (needs its quotes), before M1/M3b. It only moves animal units between two towns' rosters and the
+                // party roster, moves every unit back after each lot (market data follows the roster events) and checks the counts.
+                MeasurePriceImpact(ctx, quotes, animals);
 
                 // M1: no gold, trade or town needed.
                 MeasureHerdPenalty(ctx, party, model, cow, sheep, troops);
@@ -291,8 +302,9 @@ namespace AutoTraderSpeed.Scenarios
             public int Sell;
         }
 
-        private static void MeasurePrices(IScenarioContext ctx, List<ItemObject> animals, ItemObject grain)
+        private static Dictionary<string, List<Quote>> MeasurePrices(IScenarioContext ctx, List<ItemObject> animals, ItemObject grain)
         {
+            var result = new Dictionary<string, List<Quote>>();
             var items = new List<ItemObject>(animals);
             items.Add(grain);
             if (DefaultItems.Meat != null)
@@ -332,6 +344,7 @@ namespace AutoTraderSpeed.Scenarios
                     }
                 }
 
+                result[item.StringId] = quotes;
                 List<Quote> townQuotes = quotes.Where(q => q.IsTown).ToList();
                 List<Quote> villageQuotes = quotes.Where(q => !q.IsTown).ToList();
                 List<Quote> townStocked = townQuotes.Where(q => q.Stock > 0).ToList();
@@ -350,6 +363,8 @@ namespace AutoTraderSpeed.Scenarios
                 ctx.Log("m3 " + summary);
                 ctx.Check("m3.prices." + item.StringId, quotes.Count > 0, "buy and sell prices read in the markets", summary);
             }
+
+            return result;
         }
 
         private static string Stats(IEnumerable<int> values)
@@ -407,6 +422,259 @@ namespace AutoTraderSpeed.Scenarios
         private static int PairsAtLeast(List<Quote> buyAt, List<Quote> sellAt, double net)
         {
             return Trips(buyAt, sellAt).Count(t => (double)t.Value.Sell / t.Key.Buy - 1.0 >= net);
+        }
+
+        // ---------------------------------------------------------------- M4
+
+        private const int BestPairs = 5;
+        private const double TargetNet = 0.10;
+        private static readonly int[] LotSizes = { 1, 5, 10, 20 };
+        private static readonly string[] ImpactAnimals = { "cow", "sheep", "hog" };
+
+        private sealed class Pair
+        {
+            public Quote Buy;
+            public Quote Sell;
+            public double Net;
+            public string Kind;
+        }
+
+        private sealed class Lot
+        {
+            public int Size;
+            public readonly List<int> Buys = new List<int>();
+            public readonly List<int> Sells = new List<int>();
+            public string RestoreProblem = string.Empty;
+            public long Cost { get { return Buys.Sum(p => (long)p); } }
+            public long Revenue { get { return Sells.Sum(p => (long)p); } }
+            public double Net { get { return Cost > 0 ? (double)(Revenue - Cost) / Cost : double.NaN; } }
+        }
+
+        // Best pairs by first-unit net plus the pair closest to the median net among pairs >= TargetNet; the buy town must have stock.
+        private static List<Pair> PickPairs(List<Quote> quotes)
+        {
+            List<Quote> towns = quotes.Where(q => q.IsTown).ToList();
+            List<Pair> all = Trips(towns.Where(q => q.Stock > 0).ToList(), towns)
+                .Select(t => new Pair { Buy = t.Key, Sell = t.Value, Net = (double)t.Value.Sell / t.Key.Buy - 1.0 })
+                .OrderByDescending(p => p.Net).ThenBy(p => p.Buy.Settlement.StringId, StringComparer.Ordinal)
+                .ThenBy(p => p.Sell.Settlement.StringId, StringComparer.Ordinal).ToList();
+            List<Pair> picked = all.Take(BestPairs).ToList();
+            foreach (Pair p in picked)
+            {
+                p.Kind = "best";
+            }
+
+            List<Pair> good = all.Where(p => p.Net >= TargetNet).ToList();
+            if (good.Count > 0)
+            {
+                double median = good.Count % 2 == 1 ? good[good.Count / 2].Net : (good[good.Count / 2 - 1].Net + good[good.Count / 2].Net) / 2.0;
+                Pair mid = good.Where(p => !picked.Contains(p)).OrderBy(p => Math.Abs(p.Net - median)).FirstOrDefault();
+                if (mid != null)
+                {
+                    mid.Kind = "median";
+                    picked.Add(mid);
+                }
+            }
+
+            return picked;
+        }
+
+        // The price a trade screen shows for the next unit: the town's market data, with the main party as client and the town as merchant
+        // (InventoryLogic.GetItemPrice -> IMarketData.GetPrice). isSelling is from the player's view (false = the player buys).
+        private static int MarketPrice(Settlement town, ItemObject item, bool isSelling)
+        {
+            return town.Town.MarketData.GetPrice(new EquipmentElement(item), MobileParty.MainParty, isSelling, town.Party);
+        }
+
+        private static void Move(ItemRoster roster, ItemObject item, int count)
+        {
+            if (count != 0)
+            {
+                roster.AddToCounts(item, count);
+            }
+        }
+
+        // Buys size units one at a time in buyAt, then sells them one at a time in sellAt; the price is read before each unit and the unit
+        // then moved between the live rosters like InventoryLogic.TransferItem does (its ItemRoster update event reaches
+        // Town.OnInventoryUpdated -> TownMarketData.OnTownInventoryUpdated, which changes the town's in-store data and so the next price).
+        // No gold moves. Whatever was moved is moved back in the finally block.
+        private static Lot ExecuteLot(Settlement buyAt, Settlement sellAt, ItemObject item, int size)
+        {
+            ItemRoster party = MobileParty.MainParty.ItemRoster;
+            int buyStock = buyAt.ItemRoster.GetItemNumber(item);
+            int sellStock = sellAt.ItemRoster.GetItemNumber(item);
+            int partyStock = party.GetItemNumber(item);
+            int buyPrice = MarketPrice(buyAt, item, false);
+            int sellPrice = MarketPrice(sellAt, item, true);
+            var lot = new Lot { Size = size };
+            int fromBuyTown = 0;
+            int toParty = 0;
+            int fromParty = 0;
+            int toSellTown = 0;
+            try
+            {
+                for (int i = 0; i < size; i++)
+                {
+                    lot.Buys.Add(MarketPrice(buyAt, item, false));
+                    buyAt.ItemRoster.AddToCounts(item, -1);
+                    fromBuyTown++;
+                    party.AddToCounts(item, 1);
+                    toParty++;
+                }
+
+                for (int i = 0; i < size; i++)
+                {
+                    lot.Sells.Add(MarketPrice(sellAt, item, true));
+                    party.AddToCounts(item, -1);
+                    fromParty++;
+                    sellAt.ItemRoster.AddToCounts(item, 1);
+                    toSellTown++;
+                }
+            }
+            finally
+            {
+                Move(sellAt.ItemRoster, item, -toSellTown);
+                Move(party, item, fromParty - toParty);
+                Move(buyAt.ItemRoster, item, fromBuyTown);
+                var problems = new List<string>();
+                if (buyAt.ItemRoster.GetItemNumber(item) != buyStock)
+                {
+                    problems.Add("buy town stock " + buyStock + " -> " + buyAt.ItemRoster.GetItemNumber(item));
+                }
+
+                if (sellAt.ItemRoster.GetItemNumber(item) != sellStock)
+                {
+                    problems.Add("sell town stock " + sellStock + " -> " + sellAt.ItemRoster.GetItemNumber(item));
+                }
+
+                if (party.GetItemNumber(item) != partyStock)
+                {
+                    problems.Add("party " + partyStock + " -> " + party.GetItemNumber(item));
+                }
+
+                int buyAfter = MarketPrice(buyAt, item, false);
+                int sellAfter = MarketPrice(sellAt, item, true);
+                if (buyAfter != buyPrice || sellAfter != sellPrice)
+                {
+                    problems.Add("first-unit prices buy " + buyPrice + " -> " + buyAfter + ", sell " + sellPrice + " -> " + sellAfter);
+                }
+
+                lot.RestoreProblem = string.Join("; ", problems);
+            }
+
+            return lot;
+        }
+
+        private static string Distance(Settlement from, Settlement to)
+        {
+            try
+            {
+                return Campaign.Current.Models.MapDistanceModel.GetDistance(from, to, false, false, MobileParty.NavigationType.Default)
+                    .ToString("0.0", CultureInfo.InvariantCulture);
+            }
+            catch (Exception e)
+            {
+                return "n/a (" + e.GetType().Name + ")";
+            }
+        }
+
+        private static string Pct(double net)
+        {
+            return double.IsNaN(net) ? "n/a" : (net * 100).ToString("0.0", CultureInfo.InvariantCulture) + " %";
+        }
+
+        private static void MeasurePriceImpact(IScenarioContext ctx, Dictionary<string, List<Quote>> quotes, List<ItemObject> animals)
+        {
+            foreach (string id in ImpactAnimals)
+            {
+                ItemObject item = animals.FirstOrDefault(i => i.StringId == id);
+                List<Quote> itemQuotes;
+                if (item == null || !quotes.TryGetValue(id, out itemQuotes))
+                {
+                    ctx.Check("m4.measured." + id, false, "price impact measured", "item or quotes missing");
+                    continue;
+                }
+
+                List<Pair> pairs = PickPairs(itemQuotes);
+                int lotsRun = 0;
+                int testedLots = 0;
+                int buyReacted = 0;
+                int sellReacted = 0;
+                var restoreProblems = new List<string>();
+                var results = new List<KeyValuePair<Pair, Dictionary<int, Lot>>>();
+                foreach (Pair pair in pairs)
+                {
+                    Settlement buyAt = pair.Buy.Settlement;
+                    Settlement sellAt = pair.Sell.Settlement;
+                    string distance = Distance(buyAt, sellAt);
+                    var byRequested = new Dictionary<int, Lot>();
+                    var byEffective = new Dictionary<int, Lot>();
+                    results.Add(new KeyValuePair<Pair, Dictionary<int, Lot>>(pair, byRequested));
+                    foreach (int k in LotSizes)
+                    {
+                        int stock = buyAt.ItemRoster.GetItemNumber(item);
+                        int size = Math.Min(k, stock);
+                        if (size <= 0)
+                        {
+                            ctx.Log("m4 " + id + " " + pair.Kind + " " + buyAt.StringId + "->" + sellAt.StringId + " k=" + k + ": buy town has no stock, skipped");
+                            continue;
+                        }
+
+                        Lot lot;
+                        bool reused = byEffective.TryGetValue(size, out lot);
+                        if (!reused)
+                        {
+                            lot = ExecuteLot(buyAt, sellAt, item, size);
+                            byEffective[size] = lot;
+                            lotsRun++;
+                            if (lot.RestoreProblem.Length > 0)
+                            {
+                                restoreProblems.Add(buyAt.StringId + "->" + sellAt.StringId + " k=" + size + ": " + lot.RestoreProblem);
+                            }
+
+                            if (size >= 2)
+                            {
+                                int index = Math.Min(5, size) - 1;
+                                testedLots++;
+                                buyReacted += lot.Buys[index] != lot.Buys[0] ? 1 : 0;
+                                sellReacted += lot.Sells[index] != lot.Sells[0] ? 1 : 0;
+                            }
+                        }
+
+                        byRequested[k] = lot;
+                        ctx.Log("m4 " + id + " " + pair.Kind + " " + buyAt.StringId + "->" + sellAt.StringId + " k=" + k
+                            + (size != k ? " (capped to " + size + ", stock " + stock + (reused ? ", same lot as before" : string.Empty) + ")" : string.Empty)
+                            + ": cost " + lot.Cost + ", revenue " + lot.Revenue + ", net " + Pct(lot.Net)
+                            + ", avg buy " + ((double)lot.Cost / size).ToString("0.0", CultureInfo.InvariantCulture)
+                            + ", avg sell " + ((double)lot.Revenue / size).ToString("0.0", CultureInfo.InvariantCulture)
+                            + ", unit1 buy " + lot.Buys[0] + " sell " + lot.Sells[0] + ", last buy " + lot.Buys[size - 1] + " sell " + lot.Sells[size - 1]
+                            + ", first-unit net (M3a) " + Pct(pair.Net) + ", distance " + distance
+                            + (lot.RestoreProblem.Length > 0 ? ", RESTORE " + lot.RestoreProblem : string.Empty));
+                    }
+                }
+
+                var parts = new List<string>();
+                foreach (int k in LotSizes.Where(l => l >= 5))
+                {
+                    List<Lot> lots = results.Where(r => r.Value.ContainsKey(k)).Select(r => r.Value[k]).ToList();
+                    int keep = lots.Count(l => l.Net >= TargetNet);
+                    int capped = lots.Count(l => l.Size < k);
+                    int fullKeep = lots.Count(l => l.Size == k && l.Net >= TargetNet);
+                    parts.Add("k=" + k + ": " + keep + "/" + lots.Count + " pairs >= " + (TargetNet * 100).ToString("0", CultureInfo.InvariantCulture)
+                        + " % net (capped by stock " + capped + ", full lots >= 10 % " + fullKeep + ")");
+                }
+
+                string summary = id + ": " + pairs.Count + " pairs, " + lotsRun + " lots run; " + string.Join("; ", parts)
+                    + "; price reaction in lots of >= 2 units (unit min(5, size) vs unit 1): buy " + buyReacted + "/" + testedLots + ", sell " + sellReacted + "/" + testedLots;
+                ctx.Log("m4 summary " + summary);
+                ctx.Check("m4.measured." + id, pairs.Count > 0 && lotsRun > 0, "pairs picked from the M3a quotes and lots bought and sold unit by unit", summary);
+                ctx.Check("m4.price-reacts." + id, testedLots > 0 && buyReacted + sellReacted > 0,
+                    "buying/selling units one at a time moves the price (unit 5 or the last unit differs from unit 1), so the method reflects a trade",
+                    testedLots == 0 ? "no lot of >= 2 units could be run" : "buy price reacted in " + buyReacted + "/" + testedLots + " lots, sell price in " + sellReacted + "/" + testedLots);
+                ctx.Check("m4.restored." + id, restoreProblems.Count == 0,
+                    "stock counts of both towns and the party and the first-unit prices are back to their values before each lot",
+                    restoreProblems.Count == 0 ? "all " + lotsRun + " lots restored" : string.Join(" | ", restoreProblems));
+            }
         }
 
         // ---------------------------------------------------------------- M3 (b)
