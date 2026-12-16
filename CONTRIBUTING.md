@@ -51,6 +51,10 @@ To make the project portable, we use a user-specific configuration file to point
   
 - **Release Build**: Change configuration to Release and build (Ctrl+Shift+B)
 
+- **No local paths in the shipped files**: the PDB ships with the mod, so the csproj maps the build folder with `PathMap`.
+  Check a build before release (exit 0 = no `C:\Users\<name>` path in DLL or PDB):
+  `powershell -NoProfile -File tests\Check-NoUserPaths.ps1 -Path AutoTrader\src\bin\x64\Release`
+
 ### Automatic Deployment
 
 When you build the project, it will automatically deploy the mod to your Bannerlord installation:
