@@ -55,6 +55,13 @@ expensive trade foods must not be used up as food. Before this slice (verified i
    is intended (grain is the basis). After a release, the food reserve buys (`GrainReserve`, `FoodStopgap`, `FoodReserveRestock`)
    are free while `grainDays < R` (`AllowedAfterRelease`, `WageReserveSpendable`).
 
+## Capacity (T-0663)
+Reserve buys (`GrainReserve`) and the food stopgap (`FoodStopgap`) may use up to 100 % of the carrying capacity (never more,
+so the party is not overloaded). Resale and the total-food top-up (`FoodReserveRestock`) keep the MCM budget
+"MaxTotalCapacity" (default 90 %). Why: in rig long run 20261216-155950-8474 the party at Myzea carried 570 of 630; the 90 %
+budget was -3, so no grain fitted although 60 weight units were free and the reserve was short. `BuyGate.AvailableCapacity`
+and `BuyGate.UsesFullCapacity` hold the rule.
+
 ## MCM (Supplies)
 - New "Grain reserve (days)" (`KeepGrainDays`, 0-30, default 5, Order 3). 0 turns the reserve off.
 - "Keep food for (days)" (`KeepFoodDays`): the total food top-up target while the gold is Comfortable (grain first); hint reworded.
