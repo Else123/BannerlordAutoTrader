@@ -290,7 +290,7 @@ namespace AutoTrader.Trading
                 {
                     return LivestockTrade.MayLeaveForPrice(s.LivestockUnits, s.LivestockKeep)
                         ? new SellDecision(SellVerdict.CheckPrice, "livestock above the herd keep")
-                        : new SellDecision(SellVerdict.Keep, "livestock within the herd keep", code: ReportReason.NeededForHerd);
+                        : new SellDecision(SellVerdict.Keep, "livestock within the herd room", code: ReportReason.NeededForHerd);
                 }
                 // Not surplus: the herd the trader maintains (or the player asked to keep) is not
                 // sold for price, or the spread is paid twice.

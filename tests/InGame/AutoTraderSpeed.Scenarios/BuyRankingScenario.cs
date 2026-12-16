@@ -111,6 +111,7 @@ namespace AutoTraderSpeed.Scenarios
             int originalWages = settings.KeepWages;
             bool originalDebug = settings.DebugMode;
             bool originalNoLoss = settings.NoLossSales;
+            bool originalTradeLivestock = settings.TradeLivestock;
             bool originalResupply = settings.Resupply;
             int originalMinProfitGold = settings.MinResaleProfitGold;
             int originalMinProfitPercent = settings.MinResaleProfitPercent;
@@ -131,6 +132,8 @@ namespace AutoTraderSpeed.Scenarios
                 settings.DebugMode = true;
                 // The pass may sell between its buy rounds; keep the loss floor out of the way.
                 settings.NoLossSales = false;
+                // Premise: weight-0 trade animals would join the resale ranking as Gold-bound candidates; this scenario ranks goods by cargo weight.
+                settings.TradeLivestock = false;
                 settings.Resupply = false;
                 settings.MinResaleProfitGold = 0;
                 settings.MinResaleProfitPercent = 0;
@@ -205,6 +208,7 @@ namespace AutoTraderSpeed.Scenarios
                 settings.KeepWages = originalWages;
                 settings.DebugMode = originalDebug;
                 settings.NoLossSales = originalNoLoss;
+                settings.TradeLivestock = originalTradeLivestock;
                 settings.Resupply = originalResupply;
                 settings.MinResaleProfitGold = originalMinProfitGold;
                 settings.MinResaleProfitPercent = originalMinProfitPercent;

@@ -364,6 +364,16 @@ namespace SpeedTradingTests
         }
 
         [Fact]
+        public void Livestock_Trade_BuyLivestockOn_WithinKeep_KeepsEstablishedHerdRoomReason()
+        {
+            // The rig scenarios (budget damping) match the established keep text; trade on must not rename it.
+            var d = SellGate.Evaluate(Sheep(), Settings(buyLivestock: true, tradeLivestock: true, livestockUnits: 30, livestockKeep: 30), Budgets());
+            Assert.Equal(SellVerdict.Keep, d.Verdict);
+            Assert.Equal(ReportReason.NeededForHerd, d.Code);
+            Assert.Equal("livestock within the herd room", d.Reason);
+        }
+
+        [Fact]
         public void Livestock_Trade_SurplusBudgetFirst()
         {
             var d = SellGate.Evaluate(Sheep(), Settings(tradeLivestock: true, livestockUnits: 3, livestockKeep: 5), Budgets(livestock: 2));
