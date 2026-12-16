@@ -87,6 +87,12 @@ namespace AutoTrader
                     }
                 }
 
+                if (!LivestockTrade.MayStash(AutoTraderHelpers.IsLivestock(item)))
+                {
+                    AutoTraderHelpers.PrintDebugMessage(" - [warehouse] livestock is never stored");
+                    return 0;
+                }
+
                 itemName = item.Name.ToString();
 
                 EquipmentElement stored = element.EquipmentElement;

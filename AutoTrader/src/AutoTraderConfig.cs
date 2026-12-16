@@ -104,8 +104,9 @@
         // after price impact and the capital cost of the travel days, a purchase must promise.
         public static bool TradeLivestockValue { get; set; } = true;
         public static int LivestockMinMarginPercentValue { get; set; } = 10;
-        // Only with the livestock policy "Sell surplus": "Keep" sells no animal, "Sell all (junk)" sells every one.
-        public static bool TradeLivestockActive { get { return TradeLivestockValue && SellLivestockValue && !JunkCattleValue; } }
+        // Only with the livestock policy "Sell surplus": "Keep" sells no animal, "Sell all (junk)" sells every one;
+        // and only with "Buy goods" on, as a preset without trade goods buys no goods for resale.
+        public static bool TradeLivestockActive { get { return TradeLivestockValue && SellLivestockValue && !JunkCattleValue && BuyGoodsValue; } }
         // Never sell or store goods and items a running quest asks for.
         public static bool ProtectQuestGoodsValue { get; set; } = true;
 

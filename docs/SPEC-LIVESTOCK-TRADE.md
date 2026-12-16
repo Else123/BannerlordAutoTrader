@@ -101,16 +101,19 @@ Not building: livestock stays untradeable; no risk, no feature. Reversibility of
 
 ## Rules
 
-**Activation.** `AutoTraderConfig.TradeLivestockActive = TradeLivestockValue && SellLivestockValue && !JunkCattleValue`, and not a caravan run. Items still pass `ItemFilter` (trade-goods switches apply).
+**Activation.** `AutoTraderConfig.TradeLivestockActive = TradeLivestockValue && SellLivestockValue && !JunkCattleValue && BuyGoodsValue` (a preset without trade goods does not trade animals), and not a caravan run. Items still pass `ItemFilter` (trade-goods switches apply).
 
 **Buy (per unit, in `CanBuy`, after `BuyGate.Evaluate` returned `CheckPrice`, before the generic price gate).** Skipped when `BuyLivestockValue && _buyLivestockBudget > 0` (the herd path owns the unit). Otherwise:
 1. `room >= 1`, else skip (`herd full`).
-2. `q < MaxLotUnits`.
+2. `q < MaxLotUnits`. `q` counts the units of this one item: `min(units of the item owned, max(0, ledger.livestock - K))` (per item, not all livestock above K; the price impact is per item). Room and lot limit are checked before the offers scan.
 3. Offers = `GetNearbySellOffers()` once per livestock stack per pass (cached); per offer `days = distance / (speed * 24)`; the unit's net margin at that offer is `net = floor(s * 0.96^q) / p - 1 - capital(days)`.
+3a. Offers whose `days` exceed `MaxOfferDays = 10.0` are ignored (rig premise accepts 0.1 to 15 days). A NaN, infinite or negative distance gives its own skip reason `no distance` (not `no speed`); an exception in the offers scan yields an empty offer list (`no offer`, logged at debug level), never an aborted run.
 4. Reference = the second-best `net` (the best when only one offer exists). Buy only if `net(reference) >= minMargin / 100` (equality buys).
-5. First unit of the stack only (as `IsBelowMinResaleProfit`): plan the lot - walk `i = 0..` with `q_i = q + i`, `p_i = p * 1.01^i`, stop at the first unit whose reference margin is below `minMargin`, or at room, merchant stock, gold (`BuyGold()`), `MaxLotUnits`; `expected profit = sum(floor(s * 0.96^q_i) - p_i) - sum(p_i) * capital`; skip the stack when it is below `MinResaleProfit.Floor(MinResaleProfitGoldValue, MinResaleProfitPercentValue, available gold)` (same rule and debug line as resale; both settings 0 = off).
+5. First trade unit of each stack key only (tracked per stack key and run, since a stack can switch from the herd path to the trade path mid-stack; as `IsBelowMinResaleProfit`): plan the lot - walk `i = 0..` with `q_i = q + i`, `p_i = p * 1.01^i`, stop at the first unit whose reference margin is below `minMargin`, or at room, merchant stock, gold (`BuyGold()`), `MaxLotUnits`; `expected profit = sum(floor(s * 0.96^q_i) - p_i) - sum(p_i) * capital`; skip the stack when it is below `MinResaleProfit.Floor(MinResaleProfitGoldValue, MinResaleProfitPercentValue, available gold)` (same rule and debug line as resale; both settings 0 = off).
 6. `CheckBasicBuyRequirements`, then `SkipByReleaseBudget(ReportReason.LivestockForTrade, price)`, then `_pendingReason = LivestockForTrade`, `_pendingBuyBudget = None`, proof detail set.
 Ranking unchanged (None tier, `BuyProcess` :968-981). The cap bounds the spend: at most `room` animals per run.
+
+**Never stashed.** Livestock is never deposited to the town warehouse: the trade branch does not note an animal stack as price blocked (the held report line stays), and `DepositItemToStash` refuses animals (`LivestockTrade.MayStash`), so the kept herd can never be stored (animals weigh 0 on land, storing never helps the cargo quota).
 
 **Cap across buys.** `ProcessTransaction` books every bought or sold livestock and pack animal into the `HerdLedger`; `reserved` keeps pack and herd budgets entitled, so a later pack animal or `LivestockForHerd` buy of the same run still fits under `men`.
 

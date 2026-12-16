@@ -52,16 +52,18 @@ namespace AutoTrader.Trading
             }
         }
 
-        public void Sold(HerdKind kind)
+        /// <summary>Books a sold animal; true when the ledger would have gone below zero and was clamped (a drift to log).</summary>
+        public bool Sold(HerdKind kind)
         {
             if (kind == HerdKind.Pack)
             {
+                bool clamped = Pack <= 0;
                 Pack = Math.Max(0, Pack - 1);
+                return clamped;
             }
-            else
-            {
-                Livestock = Math.Max(0, Livestock - 1);
-            }
+            bool clampedLivestock = Livestock <= 0;
+            Livestock = Math.Max(0, Livestock - 1);
+            return clampedLivestock;
         }
     }
 
@@ -154,6 +156,9 @@ namespace AutoTrader.Trading
 
         public const double HoursPerDay = 24.0;
 
+        /// <summary>Offers farther than this many travel days are ignored (the rig premise accepts 0.1 to 15 days).</summary>
+        public const double MaxOfferDays = 10.0;
+
         private const double MarginEpsilon = 1e-9;
 
         /// <summary>The unit at queue position <paramref name="queue"/> sells for <c>floor(s * 0.96^q)</c>.</summary>
@@ -181,6 +186,18 @@ namespace AutoTrader.Trading
             }
             days = distance / (used * HoursPerDay);
             return true;
+        }
+
+        /// <summary>A usable distance: not NaN, not infinite, not negative.</summary>
+        public static bool HasDistance(double distance)
+        {
+            return !double.IsNaN(distance) && !double.IsInfinity(distance) && distance >= 0.0;
+        }
+
+        /// <summary>Animals never go to the warehouse: they weigh nothing on land, so storing them does not help the cargo quota and would take the kept herd.</summary>
+        public static bool MayStash(bool isLivestock)
+        {
+            return !isLivestock;
         }
 
         /// <summary>The capital cost as a fraction of the buy price.</summary>
@@ -228,7 +245,19 @@ namespace AutoTrader.Trading
             {
                 return new LivestockBuyDecision(false, LivestockSkip.NoOffer, 0.0, default(LivestockOffer));
             }
-            return DecideAt(queue, price, offers, minMarginPercent);
+            List<LivestockOffer> reachable = new List<LivestockOffer>(offers.Count);
+            for (int i = 0; i < offers.Count; i++)
+            {
+                if (offers[i].Days <= MaxOfferDays)
+                {
+                    reachable.Add(offers[i]);
+                }
+            }
+            if (reachable.Count == 0)
+            {
+                return new LivestockBuyDecision(false, LivestockSkip.NoOffer, 0.0, default(LivestockOffer));
+            }
+            return DecideAt(queue, price, reachable, minMarginPercent);
         }
 
         private static LivestockBuyDecision DecideAt(int queue, double price, IList<LivestockOffer> offers, int minMarginPercent)

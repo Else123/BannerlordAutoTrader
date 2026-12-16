@@ -349,5 +349,56 @@ namespace SpeedTradingTests
             }
             Assert.Equal(14, bought);
         }
+
+        [Fact]
+        public void Offers_BeyondMaxOfferDays_AreIgnored()
+        {
+            var far = new List<LivestockOffer> { Offer(300, LivestockTrade.MaxOfferDays + 0.1, "Far") };
+            LivestockBuyDecision d = LivestockTrade.Decide(10, 0, 80, far, 10);
+            Assert.False(d.Buy);
+            Assert.Equal(LivestockSkip.NoOffer, d.Skip);
+            Assert.Equal(LivestockSkip.NoOffer, LivestockTrade.PlanLot(0, 80, 10, 10, 10000, far, 10, 0, 0).Skip);
+        }
+
+        [Fact]
+        public void Offers_AtMaxOfferDays_Count_AndAFarOneDoesNotBecomeTheReference()
+        {
+            var at = new List<LivestockOffer> { Offer(300, LivestockTrade.MaxOfferDays, "Edge") };
+            Assert.True(LivestockTrade.Decide(10, 0, 80, at, 10).Buy);
+            // the far offer would be the best one; ignored, the near one is the only (= reference) offer
+            var mixed = new List<LivestockOffer> { Offer(900, 12.0, "Far"), Offer(100, 0.5, "Near") };
+            LivestockBuyDecision d = LivestockTrade.Decide(10, 0, 80, mixed, 10);
+            Assert.Equal("Near", d.Offer.Town);
+        }
+
+        [Fact]
+        public void Sold_ReportsAClampAtZero()
+        {
+            var l = new HerdLedger(1, 1, 0);
+            Assert.False(l.Sold(HerdKind.Livestock));
+            Assert.True(l.Sold(HerdKind.Livestock));
+            Assert.Equal(0, l.Livestock);
+            Assert.False(l.Sold(HerdKind.Pack));
+            Assert.True(l.Sold(HerdKind.Pack));
+            Assert.Equal(0, l.Pack);
+        }
+
+        [Theory]
+        [InlineData(0.0, true)]
+        [InlineData(150.0, true)]
+        [InlineData(-1.0, false)]
+        [InlineData(double.NaN, false)]
+        [InlineData(double.PositiveInfinity, false)]
+        public void HasDistance_RejectsNaNNegativeAndInfinite(double distance, bool expected)
+        {
+            Assert.Equal(expected, LivestockTrade.HasDistance(distance));
+        }
+
+        [Fact]
+        public void Livestock_IsNeverStashed()
+        {
+            Assert.False(LivestockTrade.MayStash(true));
+            Assert.True(LivestockTrade.MayStash(false));
+        }
     }
 }
