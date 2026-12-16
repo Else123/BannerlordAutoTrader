@@ -119,6 +119,7 @@
     <Compile Include="LivestockMeasureScenario.cs" />
     <Compile Include="LivestockTradeScenario.cs" />
     <Compile Include="LivestockLongRunScenario.cs" />
+    <Compile Include="WorkshopsShadowScenario.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The README's example preset file, embedded so the scenario writes exactly the documented text. -->

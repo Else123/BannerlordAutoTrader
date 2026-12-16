@@ -432,6 +432,8 @@ namespace AutoTraderSpeed.Scenarios
                         yield return step;
                     }
 
+                    CheckElementsInsidePanel(ctx);
+
                     vm.ExecuteSelectBought();
                     var rowsBought = SnapshotRows(vm);
                     if (rowsBought.Count > 0)
@@ -965,6 +967,138 @@ namespace AutoTraderSpeed.Scenarios
             width = Coordinate(s, "X");
             height = Coordinate(s, "Y");
             return width > 0f && height > 0f;
+        }
+
+        // ---- ui.elements-inside-panel (T-0683) ----
+
+        private const string ReportLayerName = "AutoTraderSpeedTradeReport"; // GauntletLayer name in TradeReportScreen.Open
+        private const string PanelWidgetId = "PopupContainer";               // the popup in AutoTraderSpeedTradeReport.xml
+        private const float InsideTolerance = 1f;
+        private const int MaxOffendersLogged = 20;
+
+        // Root widget of the report's own layer. TradeReportScreen keeps the layer in a private static; the layer is also on the
+        // top screen's layer list under its name, which needs no reflection on the mod's private state.
+        private static object ReportRoot()
+        {
+            ScreenBase screen = ScreenManager.TopScreen;
+            if (screen == null)
+            {
+                return null;
+            }
+
+            foreach (ScreenLayer layer in screen.Layers)
+            {
+                if (layer != null && layer.Name == ReportLayerName)
+                {
+                    PropertyInfo contextProperty = layer.GetType().GetProperty("UIContext", AnyMember);
+                    object context = contextProperty == null ? null : contextProperty.GetValue(layer);
+                    PropertyInfo rootProperty = context == null ? null : context.GetType().GetProperty("Root", AnyMember);
+                    return rootProperty == null ? null : rootProperty.GetValue(context);
+                }
+            }
+
+            return null;
+        }
+
+        // Whether the widget clips its children to its own rectangle (Widget.ClipContents, e.g. the viewport of a scrollable panel).
+        private static bool ClipsChildren(object widget)
+        {
+            PropertyInfo clip = widget.GetType().GetProperty("ClipContents", AnyMember);
+            return clip != null && clip.PropertyType == typeof(bool) && (bool)clip.GetValue(widget);
+        }
+
+        /// <summary>
+        /// ui.elements-inside-panel: every visible widget below the popup (<c>PopupContainer</c>) lies inside the popup's global
+        /// rectangle, 1 px tolerance. Positions and sizes are Widget.GlobalPosition and Widget.Size in pixels at the rig's resolution.
+        /// A widget inside a clipping ancestor (ClipContents, e.g. the scrolled rows) counts with the part that is not clipped; a
+        /// widget fully clipped away or without area is skipped, as is a subtree that is not visible. The 32:9 proof comes later,
+        /// through a rig resolution switch (T-0684); this check is then run at that resolution as well.
+        /// </summary>
+        private static void CheckElementsInsidePanel(IScenarioContext ctx)
+        {
+            object root = ReportRoot();
+            object panel = root == null ? null : FindWidgets(root, PanelWidgetId).FirstOrDefault();
+            float px, py, pw, ph;
+            if (panel == null || !TryRect(panel, out px, out py, out pw, out ph))
+            {
+                ctx.Check("ui.elements-inside-panel", false, "widget " + PanelWidgetId + " in the report layer with a laid-out rectangle",
+                    root == null ? "report layer or its root not found" : panel == null ? "panel widget not found" : "panel has no size");
+                return;
+            }
+
+            var offenders = new List<string>();
+            int[] counted = { 0 };
+            var clips = new List<float[]>();
+            CollectOutside(panel, clips, px, py, pw, ph, offenders, counted);
+            ctx.Log("report panel " + PanelWidgetId + " (" + (int)px + "," + (int)py + " " + (int)pw + "x" + (int)ph + "): " + counted[0]
+                + " visible widget(s) checked, " + offenders.Count + " outside");
+            foreach (string offender in offenders.Take(MaxOffendersLogged))
+            {
+                ctx.Log("outside the panel: " + offender);
+            }
+
+            ctx.Check("ui.elements-inside-panel", counted[0] > 0 && offenders.Count == 0,
+                "every visible widget below " + PanelWidgetId + " inside its rectangle (" + InsideTolerance + " px tolerance)",
+                counted[0] + " checked, " + (offenders.Count == 0 ? "none outside" : offenders.Count + " outside, first: " + offenders[0]));
+        }
+
+        private static void CollectOutside(object parent, List<float[]> clips, float px, float py, float pw, float ph, List<string> offenders, int[] counted)
+        {
+            PropertyInfo childrenProperty = parent.GetType().GetProperty("Children", AnyMember);
+            System.Collections.IEnumerable children = childrenProperty == null ? null : childrenProperty.GetValue(parent) as System.Collections.IEnumerable;
+            if (children == null)
+            {
+                return;
+            }
+
+            foreach (object child in children)
+            {
+                if (child == null || !IsShown(child))
+                {
+                    continue;
+                }
+
+                float x, y, w, h;
+                bool hasArea = TryRect(child, out x, out y, out w, out h);
+                float left = x, top = y, right = x + w, bottom = y + h;
+                if (hasArea)
+                {
+                    foreach (float[] clip in clips)
+                    {
+                        left = Math.Max(left, clip[0]);
+                        top = Math.Max(top, clip[1]);
+                        right = Math.Min(right, clip[2]);
+                        bottom = Math.Min(bottom, clip[3]);
+                    }
+
+                    if (right <= left || bottom <= top)
+                    {
+                        continue; // clipped away completely: not on screen, and so are its children
+                    }
+
+                    counted[0]++;
+                    if (left < px - InsideTolerance || top < py - InsideTolerance
+                        || right > px + pw + InsideTolerance || bottom > py + ph + InsideTolerance)
+                    {
+                        PropertyInfo id = child.GetType().GetProperty("Id", AnyMember);
+                        offenders.Add(child.GetType().Name + " '" + (id == null ? null : id.GetValue(child) as string) + "' " + Describe(child)
+                            + (clips.Count > 0 ? ", visible part (" + (int)left + "," + (int)top + " " + (int)(right - left) + "x" + (int)(bottom - top) + ")" : string.Empty)
+                            + " vs panel (" + (int)px + "," + (int)py + " " + (int)pw + "x" + (int)ph + ")");
+                    }
+                }
+
+                bool clipsChildren = hasArea && ClipsChildren(child);
+                if (clipsChildren)
+                {
+                    clips.Add(new[] { left, top, right, bottom });
+                }
+
+                CollectOutside(child, clips, px, py, pw, ph, offenders, counted);
+                if (clipsChildren)
+                {
+                    clips.RemoveAt(clips.Count - 1);
+                }
+            }
         }
 
         private static bool Overlaps(object a, object b)
