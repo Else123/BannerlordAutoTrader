@@ -252,6 +252,10 @@ namespace AutoTrader
 
                 TradeScreenOpened = true;
                 ComputeCashFloor();
+                // The reserve grain is only known once the daily food use is read above; without a buy before the
+                // first sale the flag would still be the one from the run start, judged without the reserve.
+                _overCargoQuota = BuyGate.OverCargoQuota(_lastCapacity, _lastWeight, AutoTraderConfig.UseInventorySpaceValue,
+                    ReserveGrainWeight());
                 ProofRunStart();
                 AutoTraderHelpers.PrintDebugMessage("##### Restocking #####");
                 BuyProcess(RestockFilter);
@@ -322,7 +326,9 @@ namespace AutoTrader
         private float ReserveGrainWeight()
         {
             if (!AutoTraderConfig.ResupplyValue || _foodUseUnknown)
+            {
                 return 0f;
+            }
             int units = Math.Min(_logicConnector.GetGrainCount(),
                 FoodReserve.ReserveUnits(AutoTraderConfig.KeepGrainDaysValue, _dailyFoodUse));
             return units * _logicConnector.GetGrainUnitWeight();
