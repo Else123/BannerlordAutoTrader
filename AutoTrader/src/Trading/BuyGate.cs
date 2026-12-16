@@ -202,8 +202,8 @@ namespace AutoTrader.Trading
         }
 
         /// <summary>
-        /// Weight the party can still take on for a purchase with this reason. The grain reserve and the food
-        /// stopgap may fill the whole carrying capacity; everything else keeps the configured percentage.
+        /// Weight the party can still take on for a purchase with this reason. The grain reserve may fill the
+        /// whole carrying capacity; everything else (including the food stopgap) keeps the configured percentage.
         /// </summary>
         public static float AvailableCapacity(float inventoryCapacity, float currentWeight, int usePercent, ReportReason reason)
         {
@@ -215,20 +215,26 @@ namespace AutoTrader.Trading
         /// Whether the resale cargo is over the capacity budget. The protected reserve grain
         /// (<paramref name="reserveGrainWeight"/>) is outside the resale quota, so it is left out of the weight: reserve
         /// buys may fill the 90-100 % band without making resale goods look overloaded (loss floor, warehouse).
+        /// A real overload (total weight above the capacity) always counts, whatever the reserve.
         /// </summary>
         public static bool OverCargoQuota(float inventoryCapacity, float currentWeight, int usePercent, float reserveGrainWeight)
         {
+            if (currentWeight > inventoryCapacity)
+            {
+                return true;
+            }
+
             return AvailableCapacity(inventoryCapacity, currentWeight - Math.Max(0f, reserveGrainWeight), usePercent,
                 ReportReason.ResaleProfit) < 0f;
         }
 
         /// <summary>
-        /// The reserve buys (grain reserve, food stopgap) are not bound by the capacity percentage. The total food
+        /// Only the grain reserve buy is not bound by the capacity percentage. The food stopgap, the total food
         /// top-up above the reserve and all resale reasons are.
         /// </summary>
         public static bool UsesFullCapacity(ReportReason reason)
         {
-            return reason == ReportReason.GrainReserve || reason == ReportReason.FoodStopgap;
+            return reason == ReportReason.GrainReserve;
         }
 
         public static BuyDecision Evaluate(in ItemView item, in BuySettings s, in BuyBudgets budgets,

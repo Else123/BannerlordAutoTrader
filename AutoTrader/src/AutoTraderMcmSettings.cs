@@ -142,7 +142,7 @@ namespace AutoTrader
         public int KeepWages { get; set; } = 3;
 
         [SettingPropertyInteger("{=AutoTrader_Mcm_MaxTotalCapacity_Name}Max total capacity used (%)", 0, 100, "0", Order = 1, RequireRestart = false,
-            HintText = "{=AutoTrader_Mcm_MaxTotalCapacity_Hint}How much of the cargo capacity the trader may fill in total.")]
+            HintText = "{=AutoTrader_Mcm_MaxTotalCapacity_Hint}How much of the cargo capacity the trader may fill in total. The grain reserve may use the rest.")]
         [SettingPropertyGroup(BudgetGroup, GroupOrder = 1)]
         public int MaxTotalCapacity { get; set; } = 90;
 

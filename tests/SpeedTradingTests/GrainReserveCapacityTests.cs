@@ -43,7 +43,7 @@ namespace SpeedTradingTests
         {
             Assert.Equal(resaleRoom, BuyGate.AvailableCapacity(capacity, weight, 90, ReportReason.ResaleProfit), 2);
             Assert.Equal(reserveRoom, BuyGate.AvailableCapacity(capacity, weight, 90, ReportReason.GrainReserve), 2);
-            Assert.Equal(reserveRoom, BuyGate.AvailableCapacity(capacity, weight, 90, ReportReason.FoodStopgap), 2);
+            Assert.Equal(resaleRoom, BuyGate.AvailableCapacity(capacity, weight, 90, ReportReason.FoodStopgap), 2);
             Assert.Equal(resaleRoom, BuyGate.AvailableCapacity(capacity, weight, 90, ReportReason.FoodReserveRestock), 2);
         }
 
@@ -62,11 +62,32 @@ namespace SpeedTradingTests
             Assert.False(BuyGate.FitsCargo(GrainWeight, BuyGate.AvailableCapacity(630f, 625f, 90, ReportReason.GrainReserve)));
         }
 
-        // Reserve grain in the 90-100 % band (resale room -3) is outside the resale quota.
+        // Reserve grain in the 90-100 % band (resale room -3) is outside the resale quota: 5 grain held x 10 = 50.
         [Fact]
         public void OverCargoQuota_Myzea_ReserveGrainIsExempt()
         {
-            Assert.False(BuyGate.OverCargoQuota(630f, 570f, 90, 60f));
+            Assert.False(BuyGate.OverCargoQuota(630f, 570f, 90, 5 * GrainWeight));
+        }
+
+        [Fact]
+        public void OverCargoQuota_RealOverload_CountsWhateverTheReserve()
+        {
+            Assert.True(BuyGate.OverCargoQuota(630f, 631f, 90, 70f));
+        }
+
+        // 90 % of 630 = 567: exactly on the line is not over, one unit above is.
+        [Fact]
+        public void OverCargoQuota_AtTheNinetyPercentLine()
+        {
+            Assert.False(BuyGate.OverCargoQuota(630f, 567f, 90, 0f));
+            Assert.True(BuyGate.OverCargoQuota(630f, 568f, 90, 0f));
+        }
+
+        [Fact]
+        public void OverCargoQuota_NegativeReserveWeight_IsTreatedAsZero()
+        {
+            Assert.Equal(BuyGate.OverCargoQuota(630f, 568f, 90, 0f), BuyGate.OverCargoQuota(630f, 568f, 90, -50f));
+            Assert.True(BuyGate.OverCargoQuota(630f, 568f, 90, -50f));
         }
 
         [Fact]
@@ -84,7 +105,7 @@ namespace SpeedTradingTests
 
         [Theory]
         [InlineData(ReportReason.GrainReserve, true)]
-        [InlineData(ReportReason.FoodStopgap, true)]
+        [InlineData(ReportReason.FoodStopgap, false)]   // stopgap food is not reserve grain: keeps the resale budget
         [InlineData(ReportReason.FoodReserveRestock, false)]   // the total-food top-up is above the reserve: keeps the budget
         [InlineData(ReportReason.ResaleProfit, false)]
         public void OnlyTheReserveBuysUseTheFullCapacity(ReportReason reason, bool expected)

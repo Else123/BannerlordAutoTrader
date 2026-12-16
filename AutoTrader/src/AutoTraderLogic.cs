@@ -26,7 +26,7 @@ namespace AutoTrader
         private readonly ILogicConnector _logicConnector;
 
         private float _availableInventoryCapacity;
-        // Room for the reserve buys (grain reserve, food stopgap): the full capacity, not the MaxTotalCapacity share.
+        // Room for the grain reserve buys: the full capacity, not the MaxTotalCapacity share.
         private float _fullInventoryCapacity;
         // Resale cargo is over the capacity budget, judged without the protected reserve grain (T-0663).
         private bool _overCargoQuota;
