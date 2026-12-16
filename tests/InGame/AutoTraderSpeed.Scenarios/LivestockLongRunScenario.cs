@@ -23,32 +23,44 @@ using TestRig.Harness.Logic;
 namespace AutoTraderSpeed.Scenarios
 {
     /// <summary>
-    /// autotrader.livestock-longrun (T-0663): the long-run guarantees of livestock trading, measured while the party plays like a
-    /// trading player. Two phases of the same length with the shipped default settings (a fresh <see cref="AutoTraderMcmSettings"/>),
-    /// phase "on" as shipped (TradeLivestock on), phase "off" with TradeLivestock = false; both start from the same set-up (40 members
-    /// with mid-tier foot troops, 15,000 gold, only grain for the reserve, the same start town with its market as captured).
+    /// autotrader.livestock-longrun-on-1..4 and -off-1..4 (T-0663): the long-run guarantees of livestock trading, measured while the party
+    /// plays like a trading player. The harness ends every scenario after 300 s real time, so the run is split into 8 segment scenarios
+    /// (4 per phase, up to 15 campaign days each, 60 days per phase) that run one after another in the same game session and share their
+    /// state through <see cref="LongRunState"/>. Phase "on" uses the shipped default settings (a fresh <see cref="AutoTraderMcmSettings"/>,
+    /// TradeLivestock on), phase "off" TradeLivestock = false; both start from the same set-up (40 members with mid-tier foot troops,
+    /// 40,000 gold, only grain for the reserve, the same start town with its market as captured; "off" re-checks the start town and takes the
+    /// nearest usable town if it no longer works).
     /// Route rule, the same in both phases and not biased by the AutoTrader: from the town just visited the main party is ordered
     /// (<c>SetMoveGoToSettlement</c>) to the nearest town by map distance that is none of the last 4 visited, not besieged, without a map
     /// event and whose faction is not at war with the player; the game runs in <c>ScenarioStep.Days(1)</c> steps (time only runs inside
     /// them), on arrival the live <c>autotrader_town</c> option runs, the party leaves and the next leg starts, until 60 campaign days
     /// have passed. No battle is fought: the party is ignored by other parties; a map event or a foreign encounter fails
-    /// <c>noBattle</c> and ends the phase. Checks per phase (prefix "on." / "off."): herd-le-men, no-same-town-loop,
-    /// livestock-net-positive (on only), grain-reserve-held, days-reached, visits, noBattle, visits-ran; "off.no-livestock-trade-buys";
-    /// "compare.logged". The comparison numbers are in the log. The world is not reset between the phases (only the start town's
-    /// market and gold are), so the two phases see different markets; the campaign is never saved.
+    /// <c>noBattle</c> and ends the phase.
+    /// A segment stops early after 240 s real time and leaves the rest to the later segments of the phase; the last segment of a phase goes
+    /// on until 60 days or its own 240 s are used (<c>days-reached</c> then reports the shortfall). The first segment of a phase sets it up,
+    /// the last one emits the per-phase checks (prefix "on." / "off."): herd-le-men, no-same-town-loop, livestock-net-positive (on only),
+    /// grain-reserve-held, men-stable, days-reached, visits, noBattle, visits-ran; "off.no-livestock-trade-buys"; "compare.logged" and the
+    /// final restore (cleanup.*) come with off-4. Every segment adds one "segment" check. The world is not reset between the phases (only the
+    /// start town's market and gold are), so the two phases see different markets; the campaign is never saved.
     /// </summary>
-    public sealed class LivestockLongRunScenario : IScenario
+    public abstract class LivestockLongRunScenario : IScenario
     {
         private const string TownOptionId = "autotrader_town";
         private const int TargetDays = 60;
+        private const int SegmentsPerPhase = 4;
+        private const int SegmentDays = 15;
+        private const double SegmentBudgetSeconds = 240;
         private const int Men = 40;
-        private const int StartGold = 15000;
+        // Wages of 40 mid-tier troops are about 200 gold a day: 40,000 gold keep the cash floor out of the way for 60 days.
+        private const int StartGold = 40000;
         private const int MinVisits = 8;
+        private const int MinGrainRuns = 3;
         private const int RecentExcluded = 4;
         private const int MaxLegDays = 14;
         private const int MaxViolationsShown = 5;
         private const string CrashLogMarker = "Something terrible happened";
-        private const double OpenTimeoutSeconds = 10;
+        private const double OpenSoftSeconds = 10;
+        private const double OpenHardSeconds = 15;
         private const double MenuSoftSeconds = 15;
         // Longer than AutoTrader's 15-tick inventory display refresh: closing earlier breaks Gauntlet.
         private const int ScreenTicks = 30;
@@ -60,9 +72,144 @@ namespace AutoTraderSpeed.Scenarios
         private static readonly Regex RunStart = new Regex(@"\[run\] start town=.+? gold=(?<g>-?\d+) band=(?<b>\w+) C=(?<c>\d+)", RegexOptions.CultureInvariant);
         private static readonly Regex RunEnd = new Regex(@"\[run\] end sold=(?<s>\d+) bought=(?<b>\d+) net=(?<n>[+-]?\d+)", RegexOptions.CultureInvariant);
 
-        public string Id => "autotrader.livestock-longrun";
+        private readonly bool _on;
+        private readonly int _index;
+
+        protected LivestockLongRunScenario(bool on, int index)
+        {
+            _on = on;
+            _index = index;
+        }
+
+        public string Id => "autotrader.livestock-longrun-" + (_on ? "on" : "off") + "-" + _index.ToString(CultureInfo.InvariantCulture);
 
         public IEnumerable<ScenarioStep> Run(IScenarioContext ctx)
+        {
+            // Starts with the first MoveNext, which the harness does at once when the scenario starts.
+            Stopwatch watch = Stopwatch.StartNew();
+            string k = _on ? "on" : "off";
+            string seg = k + "-" + _index.ToString(CultureInfo.InvariantCulture);
+            bool first = _index == 1;
+            bool last = _index == SegmentsPerPhase;
+
+            if (_on && first)
+            {
+                LongRunState.Reset();
+                string setupProblem = Setup(ctx);
+                if (setupProblem != null)
+                {
+                    LongRunState.Aborted = "set-up failed: " + setupProblem;
+                    yield break;
+                }
+            }
+            else
+            {
+                string problem = LongRunState.Problem(_on, first);
+                if (problem != null)
+                {
+                    ctx.Log(seg + ": " + problem + ", segment not played");
+                    ctx.Check(k + ".premise", false, "the state of the earlier segments is usable", problem);
+                    yield break;
+                }
+            }
+
+            Rig rig = LongRunState.Rig;
+            rig.Ctx = ctx;
+            MobileParty party = MobileParty.MainParty;
+            bool finished = false;
+            try
+            {
+                if (_on && first)
+                {
+                    party.IgnoreByOtherPartiesTill(CampaignTime.Never);
+                }
+
+                Phase p;
+                if (first)
+                {
+                    p = new Phase { Key = k, LivestockOn = _on };
+                    if (_on)
+                    {
+                        LongRunState.On = p;
+                    }
+                    else
+                    {
+                        LongRunState.Off = p;
+                    }
+
+                    foreach (ScenarioStep step in StartPhase(rig, p))
+                    {
+                        yield return step;
+                    }
+
+                    if (LongRunState.Aborted != null)
+                    {
+                        yield break;
+                    }
+                }
+                else
+                {
+                    p = _on ? LongRunState.On : LongRunState.Off;
+                }
+
+                string stop = "phase already finished";
+                bool played = !p.Done;
+                if (played)
+                {
+                    p.Segments++;
+                    int limit = last ? TargetDays : Math.Min(TargetDays, SegmentDays * _index);
+                    var segment = new SegmentResult();
+                    foreach (ScenarioStep step in PlaySegment(rig, p, limit, watch, segment))
+                    {
+                        yield return step;
+                    }
+
+                    stop = segment.Stop;
+                    p.Days = ctx.Day - p.Day0;
+                    if (p.Aborted != null || last || p.Days >= TargetDays)
+                    {
+                        p.Done = true;
+                        p.EndGold = Hero.MainHero.Gold;
+                        ctx.Log(k + " phase end after " + p.Days + " days" + (p.Aborted != null ? " (aborted: " + p.Aborted + ")" : string.Empty) + ", visits " + p.Visits
+                            + ", min gold " + p.MinGold + ", min men " + p.MinMen + " (start " + p.StartMen + ")");
+                        party.SetMoveModeHold();
+                        FinishChecks(rig, p);
+                    }
+                }
+
+                double seconds = watch.Elapsed.TotalSeconds;
+                ctx.Log(seg + " end: phase " + k + ", days so far " + p.Days + ", visits so far " + p.Visits + ", real seconds used " + seconds.ToString("0.0", CultureInfo.InvariantCulture)
+                    + " (stop: " + stop + ")");
+                ctx.Check(k + ".segment-" + _index, !played || p.Aborted == null, "segment " + seg + " ran without a phase abort",
+                    "days " + p.Days + ", visits " + p.Visits + ", " + seconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, stop: " + stop + (p.Aborted != null ? ", aborted: " + p.Aborted : string.Empty));
+
+                if (!_on && last)
+                {
+                    CompareAndCheck(ctx);
+                }
+
+                finished = true;
+            }
+            finally
+            {
+                // An intermediate segment that ended normally keeps the world as it is for the next segment.
+                bool keep = finished && !last && LongRunState.Aborted == null;
+                if (!finished && LongRunState.Aborted == null)
+                {
+                    LongRunState.Aborted = "segment " + seg + " ended early (error, timeout or stop)";
+                }
+
+                if (!keep)
+                {
+                    RestoreAll(rig, ctx);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ set-up and restore
+
+        // Returns null when the run is set up, else the reason. Changes nothing in the game.
+        private static string Setup(IScenarioContext ctx)
         {
             AutoTraderMcmSettings settings = AutoTraderMcmSettings.Instance;
             ctx.Check("setup.mcm", settings != null, "AutoTraderMcmSettings.Instance != null", settings != null ? "ok" : "null");
@@ -79,65 +226,69 @@ namespace AutoTraderSpeed.Scenarios
                 (grain != null ? "grain" : "no grain") + ", livestock " + string.Join("/", livestock.Keys));
             if (settings == null || trade == null || records == null || grain == null || livestock.Count == 0)
             {
-                yield break;
+                return "a set-up check failed";
             }
 
             MobileParty party = MobileParty.MainParty;
             Settlement start = TownFixture.FindTown(s => s.OwnerClan != Clan.PlayerClan && TownFixture.IsAtPeaceWithPlayer(s));
+            ctx.Check("setup.start-town", start != null, "a foreign town at peace with the player", start != null ? start.StringId : "none");
             if (start == null)
             {
-                throw new InvalidOperationException("no foreign town at peace with the player");
+                return "no foreign town at peace with the player";
             }
 
             ctx.Log("start town " + start.StringId + " (gold " + start.Town.Gold + "); mod log " + ModLogFile.Path);
 
-            TradeStateBackup backup = TradeStateBackup.Capture(start);
-            int originalMembers = party.Party.NumberOfAllMembers;
-            int originalGold = Hero.MainHero.Gold;
-            Dictionary<string, int> originalPartyItems = ItemCounts(party.ItemRoster);
-            Dictionary<string, object> originalSettings = EarlyGameScenario.SettingsValues.Read(settings);
-            CampaignVec2 originalPosition = party.Position;
-            bool wasIgnored = party.ShouldBeIgnored;
-            ItemRoster startItems = new ItemRoster(start.ItemRoster);
-            int startTownGold = start.Town.Gold;
-
             var rig = new Rig
             {
                 Ctx = ctx, Trade = trade, Settings = settings, Records = records, Grain = grain, Livestock = livestock, Start = start,
-                StartItems = startItems, StartTownGold = startTownGold,
-                Defaults = EarlyGameScenario.SettingsValues.Read(new AutoTraderMcmSettings())
+                StartItems = new ItemRoster(start.ItemRoster), StartTownGold = start.Town.Gold,
+                Defaults = EarlyGameScenario.SettingsValues.Read(new AutoTraderMcmSettings()),
+                Backup = TradeStateBackup.Capture(start),
+                OriginalMembers = party.Party.NumberOfAllMembers,
+                OriginalGold = Hero.MainHero.Gold,
+                OriginalPartyItems = ItemCounts(party.ItemRoster),
+                OriginalSettings = EarlyGameScenario.SettingsValues.Read(settings),
+                OriginalPosition = party.Position,
+                WasIgnored = party.ShouldBeIgnored
             };
-            var results = new List<Phase>();
+            LongRunState.Rig = rig;
+            LongRunState.Started = true;
+            return null;
+        }
 
+        // Puts back everything the run changed and emits the cleanup checks. Never throws.
+        private static void RestoreAll(Rig rig, IScenarioContext ctx)
+        {
+            if (rig == null || rig.Restored)
+            {
+                return;
+            }
+
+            rig.Restored = true;
+            MobileParty party = MobileParty.MainParty;
+            AutoTraderMcmSettings settings = rig.Settings;
             try
             {
-                party.IgnoreByOtherPartiesTill(CampaignTime.Never);
-                foreach (bool on in new[] { true, false })
-                {
-                    var phase = new Phase { Key = on ? "on" : "off", LivestockOn = on };
-                    results.Add(phase);
-                    foreach (ScenarioStep step in RunPhase(rig, phase))
-                    {
-                        yield return step;
-                    }
-                }
-            }
-            finally
-            {
-                EarlyGameScenario.SettingsValues.Write(settings, originalSettings);
+                EarlyGameScenario.SettingsValues.Write(settings, rig.OriginalSettings);
                 AutoTraderMcmSettings.Apply();
 
                 // Cancel an open screen first: Cancel resets the rosters to its own backup.
                 TownFixture.LeaveTownNow();
-                backup.RestoreAndCheck(ctx);
+                foreach (TradeStateBackup extra in rig.ExtraBackups)
+                {
+                    ctx.Log(extra.Restore());
+                }
+
+                rig.Backup.RestoreAndCheck(ctx);
                 try
                 {
-                    start.ItemRoster.Clear();
-                    start.ItemRoster.Add(startItems);
-                    start.Town.ChangeGold(startTownGold - start.Town.Gold);
-                    party.Position = originalPosition;
+                    rig.Start.ItemRoster.Clear();
+                    rig.Start.ItemRoster.Add(rig.StartItems);
+                    rig.Start.Town.ChangeGold(rig.StartTownGold - rig.Start.Town.Gold);
+                    party.Position = rig.OriginalPosition;
                     party.SetMoveModeHold();
-                    if (!wasIgnored)
+                    if (!rig.WasIgnored)
                     {
                         party.IgnoreByOtherPartiesTill(CampaignTime.Now);
                     }
@@ -153,32 +304,35 @@ namespace AutoTraderSpeed.Scenarios
                     rig.Troops = null;
                 }
 
-                ctx.Check("cleanup.hero-gold", Hero.MainHero.Gold == originalGold, "hero gold as before (" + originalGold + ")", Hero.MainHero.Gold.ToString(CultureInfo.InvariantCulture));
+                ctx.Check("cleanup.hero-gold", Hero.MainHero.Gold == rig.OriginalGold, "hero gold as before (" + rig.OriginalGold + ")", Hero.MainHero.Gold.ToString(CultureInfo.InvariantCulture));
                 Dictionary<string, int> partyItemsNow = ItemCounts(party.ItemRoster);
-                ctx.Check("cleanup.party-items", SameCounts(originalPartyItems, partyItemsNow), "party cargo as before (" + originalPartyItems.Count + " kinds)",
+                ctx.Check("cleanup.party-items", SameCounts(rig.OriginalPartyItems, partyItemsNow), "party cargo as before (" + rig.OriginalPartyItems.Count + " kinds)",
                     partyItemsNow.Count + " kinds");
-                ctx.Check("cleanup.troops", party.Party.NumberOfAllMembers == originalMembers, "party members as before (" + originalMembers + ")",
+                ctx.Check("cleanup.troops", party.Party.NumberOfAllMembers == rig.OriginalMembers, "party members as before (" + rig.OriginalMembers + ")",
                     party.Party.NumberOfAllMembers.ToString(CultureInfo.InvariantCulture));
                 Dictionary<string, object> settingsNow = EarlyGameScenario.SettingsValues.Read(settings);
-                bool sameSettings = originalSettings.Count == settingsNow.Count && originalSettings.All(kv => settingsNow.ContainsKey(kv.Key) && Equals(kv.Value, settingsNow[kv.Key]));
+                bool sameSettings = rig.OriginalSettings.Count == settingsNow.Count && rig.OriginalSettings.All(kv => settingsNow.ContainsKey(kv.Key) && Equals(kv.Value, settingsNow[kv.Key]));
                 ctx.Check("cleanup.mcm", sameSettings, "MCM values as before the scenario", sameSettings ? "same" : "differ");
-                ctx.Check("cleanup.start-town", start.Town.Gold == startTownGold && SameCounts(ItemCounts(startItems), ItemCounts(start.ItemRoster)),
-                    "start town gold and market as before", "gold " + start.Town.Gold + "/" + startTownGold);
+                ctx.Check("cleanup.start-town", rig.Start.Town.Gold == rig.StartTownGold && SameCounts(ItemCounts(rig.StartItems), ItemCounts(rig.Start.ItemRoster)),
+                    "start town gold and market as before", "gold " + rig.Start.Town.Gold + "/" + rig.StartTownGold);
             }
-
-            CompareAndCheck(ctx, results);
+            catch (Exception e)
+            {
+                ctx.Log("restore failed: " + e.GetType().Name + ": " + e.Message);
+            }
         }
 
         // ------------------------------------------------------------------ phase
 
-        private static IEnumerable<ScenarioStep> RunPhase(Rig rig, Phase p)
+        // First segment of a phase: back to the (re-checked) start town with its market as captured, party and settings as the phase needs them.
+        private static IEnumerable<ScenarioStep> StartPhase(Rig rig, Phase p)
         {
             IScenarioContext ctx = rig.Ctx;
             MobileParty party = MobileParty.MainParty;
             string k = p.Key;
             ctx.Log("===== longrun phase " + k + " (TradeLivestock " + (p.LivestockOn ? "on" : "off") + ") =====");
 
-            // Out of the town of the previous phase, back to the start town with its market as captured: only done at the phase start.
+            // Out of the town of the previous phase.
             if (party.CurrentSettlement != null)
             {
                 foreach (ScenarioStep step in TownFixture.LeaveTown())
@@ -188,6 +342,38 @@ namespace AutoTraderSpeed.Scenarios
             }
 
             TownFixture.LeaveTownNow();
+            if (!p.LivestockOn)
+            {
+                // Sixty days later the start town may be at war, besieged or occupied by an event; never throw, pick the nearest usable one.
+                string problem = null;
+                if (PlayerEncounter.Current != null || party.CurrentSettlement != null || party.MapEvent != null)
+                {
+                    problem = "the party is still in an encounter or map event after leaving";
+                }
+                else if (!StartUsable(rig.Start))
+                {
+                    Settlement alt = NearestTown(rig.Start, new List<Settlement>(), new HashSet<string>(StringComparer.Ordinal), true);
+                    if (alt == null)
+                    {
+                        problem = "start town " + rig.Start.StringId + " no longer works (war, siege or map event) and no other town does";
+                    }
+                    else
+                    {
+                        ctx.Log("off: start town " + rig.Start.StringId + " no longer works (peace " + TownFixture.IsAtPeaceWithPlayer(rig.Start) + ", siege " + (rig.Start.SiegeEvent != null)
+                            + ", map event " + (rig.Start.Party.MapEvent != null) + "), using the nearest town " + alt.StringId + " instead");
+                        rig.SwitchStart(alt);
+                    }
+                }
+
+                if (problem != null)
+                {
+                    ctx.Log("off: " + problem);
+                    ctx.Check("off.premise", false, "a usable start town and a free party for phase off", problem);
+                    LongRunState.Aborted = "phase off start: " + problem;
+                    yield break;
+                }
+            }
+
             party.Position = rig.Start.GatePosition;
             rig.Start.ItemRoster.Clear();
             rig.Start.ItemRoster.Add(rig.StartItems);
@@ -202,35 +388,78 @@ namespace AutoTraderSpeed.Scenarios
             ctx.Log(k + " settings: defaults, TradeLivestock " + s.TradeLivestock + ", BuyLivestock " + s.BuyLivestock + ", livestock policy " + s.LivestockPolicy.SelectedIndex
                 + ", KeepGrainDays " + s.KeepGrainDays + ", KeepWages " + s.KeepWages + ", SearchRadius " + s.SearchRadius + ", DebugMode " + s.DebugMode + ", ProofLog " + s.ProofLog);
 
-            foreach (ScenarioStep step in TownFixture.EnterTown(rig.Start))
+            // EnterTown throws when the town cannot be entered; a yield cannot sit inside a try with a catch, so it is driven by hand.
+            string enterError = null;
+            IEnumerator<ScenarioStep> enter = TownFixture.EnterTown(rig.Start).GetEnumerator();
+            while (true)
             {
-                yield return step;
+                bool more;
+                try
+                {
+                    more = enter.MoveNext();
+                }
+                catch (Exception e)
+                {
+                    enterError = e.GetType().Name + ": " + e.Message;
+                    more = false;
+                }
+
+                if (!more)
+                {
+                    break;
+                }
+
+                yield return enter.Current;
+            }
+
+            if (enterError != null)
+            {
+                ctx.Check(k + ".premise", false, "the party enters the start town " + rig.Start.StringId, enterError);
+                LongRunState.Aborted = "phase " + k + " start: entering " + rig.Start.StringId + " failed: " + enterError;
+                yield break;
             }
 
             int men = party.Party.NumberOfAllMembers;
             int foot = party.Party.NumberOfMenWithoutHorse;
             ctx.Check(k + ".premise", men == Men && Hero.MainHero.Gold == StartGold && foot >= men - 1 && !party.IsMoving && party.MapEvent == null,
                 Men + " members (at most the hero mounted), " + StartGold + " gold, standing in the start town, no map event",
-                "members " + men + ", on foot " + foot + ", gold " + Hero.MainHero.Gold + ", moving " + party.IsMoving + ", wage " + party.TotalWage);
+                "members " + men + ", on foot " + foot + ", gold " + Hero.MainHero.Gold + ", moving " + party.IsMoving + ", wage " + party.TotalWage + ", start town " + rig.Start.StringId);
 
             p.Day0 = ctx.Day;
             p.StartGold = Hero.MainHero.Gold;
-            Settlement here = rig.Start;
-            Settlement target = null;
-            bool pendingVisit = true;
-            bool visitOk = true;
-            int legDays = 0;
+            p.StartMen = men;
+            p.MinMen = men;
+            p.MinGold = Hero.MainHero.Gold;
+            p.Here = rig.Start;
+            p.PendingVisit = true;
+            p.VisitOk = true;
+        }
+
+        // One segment: plays campaign days until the segment's day limit, the phase's end or the real-time budget. The loop state is in the phase.
+        private static IEnumerable<ScenarioStep> PlaySegment(Rig rig, Phase p, int limit, Stopwatch watch, SegmentResult result)
+        {
+            IScenarioContext ctx = rig.Ctx;
+            MobileParty party = MobileParty.MainParty;
+            string k = p.Key;
+            result.Stop = "day limit " + limit;
 
             while (true)
             {
                 int days = ctx.Day - p.Day0;
-                if (pendingVisit)
+                if (p.Aborted == null && watch.Elapsed.TotalSeconds >= SegmentBudgetSeconds)
                 {
-                    pendingVisit = false;
-                    if (visitOk)
+                    result.Stop = "time budget of " + SegmentBudgetSeconds.ToString("0", CultureInfo.InvariantCulture) + " s used at day " + days + ", the rest is left to later segments";
+                    ctx.Log(k + " " + result.Stop);
+                    break;
+                }
+
+                if (p.PendingVisit)
+                {
+                    p.PendingVisit = false;
+                    if (p.VisitOk)
                     {
-                        p.History.Add(here);
-                        foreach (ScenarioStep step in Visit(rig, p, here, days))
+                        p.History.Add(p.Here);
+                        foreach (ScenarioStep step in Visit(rig, p, p.Here, days))
                         {
                             yield return step;
                         }
@@ -238,11 +467,11 @@ namespace AutoTraderSpeed.Scenarios
 
                     if (days < TargetDays)
                     {
-                        Settlement next = NextTown(p, here);
+                        Settlement next = NextTown(p, p.Here);
                         if (next == null)
                         {
-                            ctx.Log(k + " no next town from " + here.StringId + ", phase ends early");
-                            p.Aborted = "no next town from " + here.StringId + " on day " + days;
+                            ctx.Log(k + " no next town from " + p.Here.StringId + ", phase ends early");
+                            p.Aborted = "no next town from " + p.Here.StringId + " on day " + days;
                         }
                         else
                         {
@@ -260,30 +489,41 @@ namespace AutoTraderSpeed.Scenarios
 
                             if (party.CurrentSettlement != null || PlayerEncounter.Current != null)
                             {
-                                p.Aborted = "still in an encounter after leaving " + here.StringId + " on day " + days;
+                                p.Aborted = "still in an encounter after leaving " + p.Here.StringId + " on day " + days;
                             }
                             else
                             {
-                                target = next;
-                                legDays = 0;
-                                float distance = MapDistance(here, next);
+                                p.Target = next;
+                                p.LegDays = 0;
+                                float distance = MapDistance(p.Here, next);
                                 party.SetMoveGoToSettlement(next, MobileParty.NavigationType.Default, false);
-                                ctx.Log(k + " leg " + p.Legs++ + ": " + here.StringId + " -> " + next.StringId + ", map distance " + distance.ToString("0.0", CultureInfo.InvariantCulture)
+                                ctx.Log(k + " leg " + p.Legs++ + ": " + p.Here.StringId + " -> " + next.StringId + ", map distance " + distance.ToString("0.0", CultureInfo.InvariantCulture)
                                     + ", speed " + ModelSpeed(party).ToString("0.00", CultureInfo.InvariantCulture));
                             }
                         }
                     }
                 }
 
-                Sample(rig, p, days, target);
-                if (days >= TargetDays || p.Aborted != null)
+                if (p.LastSampleDay != days)
                 {
+                    p.LastSampleDay = days;
+                    Sample(rig, p, days, p.Target);
+                }
+
+                if (days >= limit || p.Aborted != null)
+                {
+                    if (p.Aborted != null)
+                    {
+                        result.Stop = "phase aborted";
+                    }
+
                     break;
                 }
 
                 yield return ScenarioStep.Days(1);
-                legDays++;
+                p.LegDays++;
                 days = ctx.Day - p.Day0;
+                Settlement target = p.Target;
 
                 bool atTarget = party.CurrentSettlement == target || (PlayerEncounter.Current != null && PlayerEncounter.EncounterSettlement == target);
                 if (party.MapEvent != null || (PlayerEncounter.Current != null && !atTarget))
@@ -291,7 +531,7 @@ namespace AutoTraderSpeed.Scenarios
                     p.BattleDetail = "day " + days + ": map event " + (party.MapEvent != null) + ", encounter " + (PlayerEncounter.Current != null)
                         + ", settlement " + (party.CurrentSettlement != null ? party.CurrentSettlement.StringId : "none") + ", target " + (target != null ? target.StringId : "none");
                     ctx.Log(k + " NOT A QUIET RUN: " + p.BattleDetail);
-                    p.Aborted = "battle or foreign encounter";
+                    p.Aborted = "battle or foreign encounter (" + p.BattleDetail + ")";
                     TownFixture.LeaveTownNow();
                     continue;
                 }
@@ -308,10 +548,10 @@ namespace AutoTraderSpeed.Scenarios
                         yield return step;
                     }
 
-                    here = target;
-                    pendingVisit = true;
-                    visitOk = TownFixture.IsInTownMenu();
-                    if (!visitOk)
+                    p.Here = target;
+                    p.PendingVisit = true;
+                    p.VisitOk = TownFixture.IsInTownMenu();
+                    if (!p.VisitOk)
                     {
                         p.Denied.Add(target.StringId);
                         p.SkippedVisits++;
@@ -328,19 +568,13 @@ namespace AutoTraderSpeed.Scenarios
                     ctx.Log(k + " day " + days + ": move order was gone, re-issued toward " + target.StringId);
                 }
 
-                if (legDays > MaxLegDays)
+                if (p.LegDays > MaxLegDays)
                 {
                     p.StuckLegs++;
-                    p.Aborted = "no arrival at " + target.StringId + " after " + legDays + " days";
+                    p.Aborted = "no arrival at " + target.StringId + " after " + p.LegDays + " days";
                     ctx.Log(k + " " + p.Aborted);
                 }
             }
-
-            p.Days = ctx.Day - p.Day0;
-            p.EndGold = Hero.MainHero.Gold;
-            ctx.Log(k + " phase end after " + p.Days + " days" + (p.Aborted != null ? " (aborted: " + p.Aborted + ")" : "") + ", visits " + p.Visits);
-            party.SetMoveModeHold();
-            FinishChecks(rig, p);
         }
 
         // Arrival detection helper: the town menu, or ten stable ticks on an access-denied menu, or 15 s.
@@ -379,7 +613,14 @@ namespace AutoTraderSpeed.Scenarios
             MobileParty party = MobileParty.MainParty;
             string k = p.Key;
             p.Visits++;
-            bool grainOnSale = town.ItemRoster.GetItemNumber(rig.Grain) > 0;
+
+            // Grain the market has against the grain the reserve still needs: a run only counts for grain-reserve-held when the reserve was reachable.
+            int reserve = rig.Settings.KeepGrainDays;
+            double useBefore = Math.Max(0.0, -party.FoodChange);
+            int grainBefore = party.ItemRoster.GetItemNumber(rig.Grain);
+            int marketGrain = town.ItemRoster.GetItemNumber(rig.Grain);
+            int grainNeeded = (int)Math.Ceiling(reserve * useBefore) - grainBefore;
+            bool grainReachable = marketGrain >= Math.Max(0, grainNeeded);
             MenuContext menu = Campaign.Current.CurrentMenuContext;
             GameMenuOption option = menu != null && menu.GameMenu != null ? menu.GameMenu.MenuOptions.FirstOrDefault(o => o.IdString == TownOptionId) : null;
 
@@ -395,8 +636,11 @@ namespace AutoTraderSpeed.Scenarios
                 rig.Trade.AutoTradeGoodsConsequence(null);
             }
 
-            yield return ScenarioStep.Until(() => ScreenFixture.IsInventoryOpen || HasCrashSince(logOffset), OpenTimeoutSeconds,
-                "inventory screen open or '" + CrashLogMarker + "' logged");
+            // Soft timeout like WaitForTownMenu: a slow open or a failed run is a failed visit, not a harness timeout.
+            Stopwatch openWatch = Stopwatch.StartNew();
+            yield return ScenarioStep.Until(
+                () => ScreenFixture.IsInventoryOpen || HasCrashSince(logOffset) || openWatch.Elapsed.TotalSeconds >= OpenSoftSeconds,
+                OpenHardSeconds, "inventory screen open, '" + CrashLogMarker + "' logged or " + OpenSoftSeconds.ToString("0", CultureInfo.InvariantCulture) + " s");
             bool opened = ScreenFixture.IsInventoryOpen;
             if (opened)
             {
@@ -438,10 +682,10 @@ namespace AutoTraderSpeed.Scenarios
                 int q = int.Parse(m.Groups["q"].Value, CultureInfo.InvariantCulture);
                 int price = int.Parse(m.Groups["p"].Value, CultureInfo.InvariantCulture);
                 string reason = m.Groups["reason"].Value;
-                Queue<Lot> lots;
+                List<Lot> lots;
                 if (!p.Lots.TryGetValue(item, out lots))
                 {
-                    lots = new Queue<Lot>();
+                    lots = new List<Lot>();
                     p.Lots[item] = lots;
                 }
 
@@ -456,36 +700,43 @@ namespace AutoTraderSpeed.Scenarios
                         p.TradeBuyLines++;
                     }
 
-                    lots.Enqueue(new Lot { Qty = q, Price = price, Trade = trade });
+                    lots.Add(new Lot { Qty = q, Price = price, Trade = trade });
                 }
                 else
                 {
                     soldNames.Add(item);
                     sellUnits += q;
                     sellGold += q * price;
-                    int left = q;
-                    while (left > 0 && lots.Count > 0)
-                    {
-                        Lot lot = lots.Peek();
-                        int use = Math.Min(left, lot.Qty);
-                        long profit = (long)use * (price - lot.Price);
-                        if (lot.Trade)
-                        {
-                            p.RealizedTrade += profit;
-                        }
-                        else
-                        {
-                            p.RealizedOther += profit;
-                        }
 
-                        lot.Qty -= use;
-                        left -= use;
-                        if (lot.Qty == 0)
+                    // FIFO, but trade lots first: a sale consumes the oldest LivestockForTrade lots before herd lots of the same item.
+                    int left = q;
+                    foreach (bool tradePass in new[] { true, false })
+                    {
+                        for (int i = 0; i < lots.Count && left > 0; i++)
                         {
-                            lots.Dequeue();
+                            Lot lot = lots[i];
+                            if (lot.Trade != tradePass)
+                            {
+                                continue;
+                            }
+
+                            int use = Math.Min(left, lot.Qty);
+                            long profit = (long)use * (price - lot.Price);
+                            if (lot.Trade)
+                            {
+                                p.RealizedTrade += profit;
+                            }
+                            else
+                            {
+                                p.RealizedOther += profit;
+                            }
+
+                            lot.Qty -= use;
+                            left -= use;
                         }
                     }
 
+                    lots.RemoveAll(l => l.Qty == 0);
                     if (left > 0)
                     {
                         p.UnmatchedUnits += left;
@@ -516,23 +767,30 @@ namespace AutoTraderSpeed.Scenarios
             double use2 = Math.Max(0.0, -party.FoodChange);
             int grainNow = party.ItemRoster.GetItemNumber(rig.Grain);
             int grainDays = FoodReserve.GrainDays(grainNow, use2);
-            int reserve = rig.Settings.KeepGrainDays;
-            bool checkedRun = grainOnSale && start.Success && startGold >= floor;
+            bool checkedRun = grainReachable && start.Success && startGold >= floor;
             if (checkedRun)
             {
                 p.GrainRunsChecked++;
                 if (grainDays < reserve)
                 {
-                    p.GrainViolations.Add("day " + days + " " + town.StringId + ": grain days " + ProofLines.Days(grainDays) + " < " + reserve + " (gold at start " + startGold + ", C " + floor + ")");
+                    p.GrainViolations.Add("day " + days + " " + town.StringId + ": grain days " + ProofLines.Days(grainDays) + " < " + reserve + " (gold at start " + startGold + ", C " + floor
+                        + ", weight " + WeightText(party) + ")");
                 }
             }
 
             int men = party.Party.NumberOfAllMembers;
             int herd = Herd(party);
             NoteHerd(p, herd, men, days, "after the run at " + town.StringId);
+            NoteWallet(p, men);
             ctx.Log(k + " visit " + p.Visits + " at " + town.StringId + " day " + days + ": gold " + (start.Success ? startGold.ToString(CultureInfo.InvariantCulture) : "?") + " -> " + Hero.MainHero.Gold
                 + ", livestock bought " + buyUnits + " u/" + buyGold + " g (trade lines so far " + p.TradeBuyLines + "), sold " + sellUnits + " u/" + sellGold + " g, herd " + herd + "/" + men
-                + ", grain " + grainNow + " (" + ProofLines.Days(grainDays) + " days, reserve " + reserve + ", market grain " + grainOnSale + ", checked " + checkedRun + ")");
+                + ", grain " + grainNow + " (" + ProofLines.Days(grainDays) + " days, reserve " + reserve + ", market grain " + marketGrain + ", needed " + grainNeeded + ", reachable " + grainReachable + ", checked " + checkedRun + ")"
+                + ", weight " + WeightText(party));
+        }
+
+        private static string WeightText(MobileParty party)
+        {
+            return party.TotalWeightCarried.ToString("0.0", CultureInfo.InvariantCulture) + "/" + party.InventoryCapacity.ToString("0.0", CultureInfo.InvariantCulture);
         }
 
         // ------------------------------------------------------------------ per day
@@ -543,6 +801,7 @@ namespace AutoTraderSpeed.Scenarios
             int men = party.Party.NumberOfAllMembers;
             int herd = Herd(party);
             NoteHerd(p, herd, men, days, "day sample");
+            NoteWallet(p, men);
             bool starving = party.Party.IsStarving;
             if (starving)
             {
@@ -570,6 +829,12 @@ namespace AutoTraderSpeed.Scenarios
             p.TodaySellGold = 0;
         }
 
+        private static void NoteWallet(Phase p, int men)
+        {
+            p.MinGold = Math.Min(p.MinGold, Hero.MainHero.Gold);
+            p.MinMen = Math.Min(p.MinMen, men);
+        }
+
         private static void NoteHerd(Phase p, int herd, int men, int days, string when)
         {
             double ratio = men > 0 ? herd / (double)men : (herd > 0 ? double.PositiveInfinity : 0.0);
@@ -594,13 +859,28 @@ namespace AutoTraderSpeed.Scenarios
         private static Settlement NextTown(Phase p, Settlement origin)
         {
             List<Settlement> recent = p.History.Skip(Math.Max(0, p.History.Count - RecentExcluded)).ToList();
+            return NearestTown(origin, recent, p.Denied, false);
+        }
+
+        // The route rule: the nearest town by map distance that is not the origin, not recently visited, not denied, not besieged, without a map event and at peace.
+        private static Settlement NearestTown(Settlement origin, ICollection<Settlement> recent, ICollection<string> denied, bool foreignOnly)
+        {
             return Settlement.All
-                .Where(s => s.IsTown && s != origin && !recent.Contains(s) && !p.Denied.Contains(s.StringId) && s.SiegeEvent == null && s.Party.MapEvent == null
-                    && TownFixture.IsAtPeaceWithPlayer(s))
+                .Where(s => s.IsTown && s != origin && !recent.Contains(s) && !denied.Contains(s.StringId) && Usable(s) && (!foreignOnly || s.OwnerClan != Clan.PlayerClan))
                 .Select(s => new { Town = s, Distance = MapDistance(origin, s) })
                 .Where(x => x.Distance > 0 && x.Distance < 100000f)
                 .OrderBy(x => x.Distance).ThenBy(x => x.Town.StringId, StringComparer.Ordinal)
                 .Select(x => x.Town).FirstOrDefault();
+        }
+
+        private static bool Usable(Settlement s)
+        {
+            return s.SiegeEvent == null && s.Party.MapEvent == null && TownFixture.IsAtPeaceWithPlayer(s);
+        }
+
+        private static bool StartUsable(Settlement s)
+        {
+            return s.IsTown && s.OwnerClan != Clan.PlayerClan && Usable(s);
         }
 
         // Party of exactly Men members, StartGold, no purchase records, only grain for the reserve.
@@ -636,19 +916,22 @@ namespace AutoTraderSpeed.Scenarios
             IScenarioContext ctx = rig.Ctx;
             string k = p.Key;
             MobileParty party = MobileParty.MainParty;
+            string reason = p.Aborted != null ? ", aborted: " + p.Aborted : string.Empty;
 
             ctx.Check(k + ".noBattle", p.BattleDetail == null && p.StuckLegs == 0, "no map event or foreign encounter, every leg ended in a town",
                 p.BattleDetail ?? (p.StuckLegs == 0 ? "none" : "stuck legs " + p.StuckLegs + ", " + p.Aborted));
-            ctx.Check(k + ".days-reached", p.Days >= TargetDays, ">= " + TargetDays + " campaign days in the phase", p.Days + " days" + (p.Aborted != null ? ", aborted: " + p.Aborted : string.Empty));
-            ctx.Check(k + ".visits", p.Visits >= MinVisits, ">= " + MinVisits + " town visits with an AutoTrader run", p.Visits + " visits, " + p.SkippedVisits + " skipped (denied), " + p.Reorders + " re-issued orders");
+            ctx.Check(k + ".days-reached", p.Days >= TargetDays, ">= " + TargetDays + " campaign days in the phase", p.Days + " days, " + p.Segments + " segment(s)" + reason);
+            ctx.Check(k + ".visits", p.Visits >= MinVisits, ">= " + MinVisits + " town visits with an AutoTrader run", p.Visits + " visits, " + p.SkippedVisits + " skipped (denied), " + p.Reorders + " re-issued orders" + reason);
             ctx.Check(k + ".visits-ran", p.FailedRuns == 0, "every AutoTrader run opened and closed the screen and ended with a [run] end line", p.FailedRuns + " failed of " + p.Visits);
             ctx.Check(k + ".herd-le-men", p.HerdOver == 0 && p.MaxRatioWhen != null, "herd (pack + livestock + max(0, mounts - men without horse)) <= men on every day and after every run",
                 "max herd/men " + p.MaxRatioWhen + ", violations " + p.HerdOver + (p.HerdOverDetail.Count > 0 ? ": " + string.Join("; ", p.HerdOverDetail.ToArray()) : string.Empty));
+            ctx.Check(k + ".men-stable", p.MinMen >= p.StartMen && p.StartMen > 0, "men never below the start count (" + p.StartMen + "): no desertion, so herd-vs-men compares like with like",
+                "min men " + p.MinMen + ", min gold " + p.MinGold + " (start " + p.StartGold + ")");
             ctx.Check(k + ".no-same-town-loop", p.SameTownViolations.Count == 0, "no livestock item both bought and sold in one town visit",
                 p.SameTownViolations.Count == 0 ? "none" : string.Join("; ", p.SameTownViolations.ToArray()));
-            ctx.Check(k + ".grain-reserve-held", p.GrainViolations.Count == 0 && p.StarvingDays == 0,
-                "grain days >= KeepGrainDays (" + rig.Settings.KeepGrainDays + ") after every run in a town with grain while gold >= the cash floor, and never starving",
-                "runs checked " + p.GrainRunsChecked + ", starving days " + p.StarvingDays + (p.StarvingDetail.Count > 0 ? " (" + string.Join(", ", p.StarvingDetail.ToArray()) + ")" : string.Empty)
+            ctx.Check(k + ".grain-reserve-held", p.GrainViolations.Count == 0 && p.StarvingDays == 0 && p.GrainRunsChecked >= MinGrainRuns,
+                "grain days >= KeepGrainDays (" + rig.Settings.KeepGrainDays + ") after every run in a town whose market had the grain still needed while gold >= the cash floor, at least " + MinGrainRuns + " such runs, and never starving",
+                "runs checked " + p.GrainRunsChecked + " (need >= " + MinGrainRuns + "), starving days " + p.StarvingDays + (p.StarvingDetail.Count > 0 ? " (" + string.Join(", ", p.StarvingDetail.ToArray()) + ")" : string.Empty)
                 + (p.GrainViolations.Count > 0 ? "; violations: " + string.Join("; ", p.GrainViolations.Take(MaxViolationsShown).ToArray()) : string.Empty));
 
             // Mark to market of the remaining trade stock at the sell price of the last visited town (first-unit price: an upper bound for a large stock).
@@ -656,7 +939,7 @@ namespace AutoTraderSpeed.Scenarios
             long remainingUnits = 0;
             long remainingCost = 0;
             long remainingValue = 0;
-            foreach (KeyValuePair<string, Queue<Lot>> pair in p.Lots)
+            foreach (KeyValuePair<string, List<Lot>> pair in p.Lots)
             {
                 ItemObject item = rig.Livestock[pair.Key];
                 int units = pair.Value.Where(l => l.Trade).Sum(l => l.Qty);
@@ -679,7 +962,7 @@ namespace AutoTraderSpeed.Scenarios
             if (p.LivestockOn)
             {
                 ctx.Check(k + ".livestock-net-positive", p.RealizedTrade > 0 && total > 0,
-                    "realized livestock trade profit (sell revenue - FIFO cost of LivestockForTrade units) > 0 and realized + mark-to-market > 0",
+                    "realized livestock trade profit (sell revenue - FIFO cost of LivestockForTrade units, trade lots first) > 0 and realized + mark-to-market > 0",
                     "realized " + p.RealizedTrade + ", mark-to-market " + p.Mtm + " (" + remainingUnits + " u left), total " + total + ", trade buy lines " + p.TradeBuyLines);
             }
             else
@@ -688,15 +971,27 @@ namespace AutoTraderSpeed.Scenarios
             }
         }
 
-        private static void CompareAndCheck(IScenarioContext ctx, List<Phase> results)
+        private static void CompareAndCheck(IScenarioContext ctx)
         {
+            var results = new List<Phase>();
+            if (LongRunState.On != null)
+            {
+                results.Add(LongRunState.On);
+            }
+
+            if (LongRunState.Off != null)
+            {
+                results.Add(LongRunState.Off);
+            }
+
             bool ok = results.Count == 2 && results.All(p => p.Days > 0 && p.SpeedCount > 0 && p.Visits > 0);
             foreach (Phase p in results)
             {
                 ctx.Log("compare " + p.Key + ": gold " + p.StartGold + " -> " + p.EndGold + " (" + (p.EndGold - p.StartGold >= 0 ? "+" : string.Empty) + (p.EndGold - p.StartGold) + "), AutoTrader run net " + p.RunNet
                     + ", livestock net realized " + p.RealizedTrade + " + mark-to-market " + p.Mtm + " = " + (p.RealizedTrade + p.Mtm) + ", days " + p.Days + ", visits " + p.Visits
                     + ", average party speed " + (p.SpeedCount > 0 ? (p.SpeedSum / p.SpeedCount).ToString("0.00", CultureInfo.InvariantCulture) : "n/a")
-                    + ", max herd/men " + (p.MaxRatioWhen ?? "n/a") + ", starving days " + p.StarvingDays);
+                    + ", max herd/men " + (p.MaxRatioWhen ?? "n/a") + ", starving days " + p.StarvingDays + ", min gold " + p.MinGold + ", min men " + p.MinMen
+                    + ", towns " + string.Join(">", p.History.Select(s => s.StringId).ToArray()));
             }
 
             ctx.Check("compare.logged", ok, "both phases produced days, visits and speed samples (numbers are in the log lines 'compare on/off')",
@@ -704,6 +999,52 @@ namespace AutoTraderSpeed.Scenarios
         }
 
         // ------------------------------------------------------------------ state
+
+        // The state the 8 segment scenarios share (the scenario classes live in one assembly and one game session). Reset by on-1.
+        private static class LongRunState
+        {
+            public static bool Started;
+            public static string Aborted;
+            public static Rig Rig;
+            public static Phase On;
+            public static Phase Off;
+
+            public static void Reset()
+            {
+                Started = false;
+                Aborted = null;
+                Rig = null;
+                On = null;
+                Off = null;
+            }
+
+            // Null when a later segment can go on, else the reason it must not play.
+            public static string Problem(bool on, bool first)
+            {
+                if (!Started || Rig == null)
+                {
+                    return "no state: an earlier segment failed or was skipped (on-1 sets the run up)";
+                }
+
+                if (Aborted != null)
+                {
+                    return "an earlier segment aborted the run: " + Aborted;
+                }
+
+                Phase needed = first && !on ? LongRunState.On : (on ? LongRunState.On : LongRunState.Off);
+                if (needed == null)
+                {
+                    return "the phase data of the earlier segments is missing";
+                }
+
+                return null;
+            }
+        }
+
+        private sealed class SegmentResult
+        {
+            public string Stop;
+        }
 
         private sealed class Rig
         {
@@ -718,6 +1059,27 @@ namespace AutoTraderSpeed.Scenarios
             public int StartTownGold;
             public Dictionary<string, object> Defaults;
             public FixedTroops Troops;
+            public TradeStateBackup Backup;
+            public readonly List<TradeStateBackup> ExtraBackups = new List<TradeStateBackup>();
+            public int OriginalMembers;
+            public int OriginalGold;
+            public Dictionary<string, int> OriginalPartyItems;
+            public Dictionary<string, object> OriginalSettings;
+            public CampaignVec2 OriginalPosition;
+            public bool WasIgnored;
+            public bool Restored;
+
+            // A new start town for phase off: the old one gets its captured market back at once, the new one is captured now and restored at the end.
+            public void SwitchStart(Settlement town)
+            {
+                Start.ItemRoster.Clear();
+                Start.ItemRoster.Add(StartItems);
+                Start.Town.ChangeGold(StartTownGold - Start.Town.Gold);
+                ExtraBackups.Insert(0, TradeStateBackup.Capture(town));
+                Start = town;
+                StartItems = new ItemRoster(town.ItemRoster);
+                StartTownGold = town.Town.Gold;
+            }
         }
 
         private sealed class Lot
@@ -731,21 +1093,35 @@ namespace AutoTraderSpeed.Scenarios
         {
             public string Key;
             public bool LivestockOn;
+            public bool Done;
             public int Day0;
             public int Days;
             public int StartGold;
             public int EndGold;
+            public int StartMen;
+            public int MinMen = int.MaxValue;
+            public int MinGold = int.MaxValue;
             public int Visits;
             public int SkippedVisits;
             public int FailedRuns;
             public int Legs;
             public int Reorders;
             public int StuckLegs;
+            public int Segments;
             public string Aborted;
             public string BattleDetail;
+
+            // Loop state carried from segment to segment.
+            public Settlement Here;
+            public Settlement Target;
+            public bool PendingVisit;
+            public bool VisitOk = true;
+            public int LegDays;
+            public int LastSampleDay = int.MinValue;
+
             public readonly List<Settlement> History = new List<Settlement>();
             public readonly HashSet<string> Denied = new HashSet<string>(StringComparer.Ordinal);
-            public readonly Dictionary<string, Queue<Lot>> Lots = new Dictionary<string, Queue<Lot>>(StringComparer.Ordinal);
+            public readonly Dictionary<string, List<Lot>> Lots = new Dictionary<string, List<Lot>>(StringComparer.Ordinal);
             public int TradeBuyLines;
             public long RealizedTrade;
             public long RealizedOther;
@@ -827,4 +1203,21 @@ namespace AutoTraderSpeed.Scenarios
             return ModLogFile.ReadSince(logOffset).IndexOf(CrashLogMarker, StringComparison.Ordinal) >= 0;
         }
     }
+
+    // Thin segment scenarios of one long run (the harness needs a public parameterless constructor per scenario id).
+    public sealed class LivestockLongRunOn1 : LivestockLongRunScenario { public LivestockLongRunOn1() : base(true, 1) { } }
+
+    public sealed class LivestockLongRunOn2 : LivestockLongRunScenario { public LivestockLongRunOn2() : base(true, 2) { } }
+
+    public sealed class LivestockLongRunOn3 : LivestockLongRunScenario { public LivestockLongRunOn3() : base(true, 3) { } }
+
+    public sealed class LivestockLongRunOn4 : LivestockLongRunScenario { public LivestockLongRunOn4() : base(true, 4) { } }
+
+    public sealed class LivestockLongRunOff1 : LivestockLongRunScenario { public LivestockLongRunOff1() : base(false, 1) { } }
+
+    public sealed class LivestockLongRunOff2 : LivestockLongRunScenario { public LivestockLongRunOff2() : base(false, 2) { } }
+
+    public sealed class LivestockLongRunOff3 : LivestockLongRunScenario { public LivestockLongRunOff3() : base(false, 3) { } }
+
+    public sealed class LivestockLongRunOff4 : LivestockLongRunScenario { public LivestockLongRunOff4() : base(false, 4) { } }
 }
