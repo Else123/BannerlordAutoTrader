@@ -114,6 +114,40 @@ namespace AutoTrader.Diagnostics
                 + " forcedSales=" + forcedSales + " stopgaps=" + stopgaps);
         }
 
+        /// <summary>
+        /// "[workshop] Brewery (Sargot): share 0% -> target 50% (held 50%), A +8.2%, Abar +6.0%, stock vs sell now +12/day, reason StockingPays: stocking pays after transport and risk, shadow"
+        /// (T-0629 slice 1, docs/SPEC-WORKSHOPS.md): one line per owned workshop and campaign day. "shadow" = AT changed nothing.
+        /// <paramref name="bandUnknown"/> adds ", band unknown" before it (no AT run yet, the band is taken as Comfortable).
+        /// </summary>
+        public static string Workshop(string type, string town, int currentPct, int targetPct, int heldPct, double advantage, double abar,
+            double profitPerDay, string reason, string reasonText, bool bandUnknown)
+        {
+            return Tagged("workshop", type + " (" + town + "): share " + currentPct + "% -> target " + targetPct + "% (held " + heldPct + "%), A "
+                + SignedPercent(advantage) + ", Abar " + SignedPercent(abar) + ", stock vs sell now " + SignedWhole(profitPerDay)
+                + "/day, reason " + reason + ": " + reasonText + (bandUnknown ? ", band unknown" : "") + ", shadow");
+        }
+
+        /// <summary>"[workshops] day 412: 3 evaluated, 1 would change, stock vs sell now +12/day, 0 foreign": once per daily tick with at least one evaluated workshop.</summary>
+        public static string WorkshopsDay(int day, int evaluated, int wouldChange, double profitPerDay, int foreign)
+        {
+            return Tagged("workshops", "day " + day + ": " + evaluated + " evaluated, " + wouldChange + " would change, stock vs sell now "
+                + SignedWhole(profitPerDay) + "/day, " + foreign + " foreign");
+        }
+
+        /// <summary>A fraction as a signed percent with one decimal: 0.082 gives "+8.2%".</summary>
+        public static string SignedPercent(double fraction)
+        {
+            double pct = Math.Round(fraction * 100.0, 1, MidpointRounding.AwayFromZero);
+            return (pct >= 0 ? "+" : "-") + Math.Abs(pct).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+        }
+
+        /// <summary>A number rounded to a whole value with an explicit sign: 11.6 gives "+12", -0.2 gives "+0".</summary>
+        public static string SignedWhole(double value)
+        {
+            long n = (long)Math.Round(value, MidpointRounding.AwayFromZero);
+            return (n >= 0 ? "+" : "-") + Math.Abs(n).ToString(CultureInfo.InvariantCulture);
+        }
+
         /// <summary>"[error] AutoTraderLogic.ReportFoodRun: InvalidOperationException: message" - one line, cut after 300 characters.</summary>
         public static string Error(string where, string exceptionType, string message)
         {

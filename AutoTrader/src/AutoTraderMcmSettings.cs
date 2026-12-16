@@ -360,6 +360,11 @@ namespace AutoTrader
         [SettingPropertyGroup(WarehouseGroup, GroupOrder = 5)]
         public int CaravanCommission { get; set; } = 15;
 
+        [SettingPropertyBool("{=AutoTrader_Mcm_ManageWorkshops_Name}Manage my workshops", Order = 4, RequireRestart = false,
+            HintText = "{=AutoTrader_Mcm_ManageWorkshops_Hint}AutoTrader plans the output share of your workshops by profit. In this version it only logs the plan (proof log) and changes nothing. Turning it off stops the planning.")]
+        [SettingPropertyGroup(WarehouseGroup, GroupOrder = 5)]
+        public bool ManageWorkshops { get; set; } = true;
+
         // --- 7. Diagnostics --------------------------------------------------
 
         [SettingPropertyBool("{=AutoTrader_Mcm_DebugMode_Name}Debug logging", Order = 0, RequireRestart = false,
@@ -520,6 +525,7 @@ namespace AutoTrader
             AutoTraderConfig.ConsignmentSharePercentValue = s.ConsignmentShare;
             AutoTraderConfig.ConsignmentMinPriceValue = s.ConsignmentMinPrice;
             AutoTraderConfig.CaravanCommissionPercentValue = s.CaravanCommission;
+            AutoTraderConfig.ManageWorkshopsValue = s.ManageWorkshops;
 
             AutoTraderConfig.DebugMode = s.DebugMode;
             AutoTraderConfig.ProofLog = s.ProofLog;

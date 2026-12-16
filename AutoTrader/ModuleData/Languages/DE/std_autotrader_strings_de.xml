@@ -155,6 +155,8 @@
     <string id="AutoTrader_Mcm_ConsignmentMinPrice_Hint" text="Waren, die pro Stück weniger wert sind, bleiben im Lager." />
     <string id="AutoTrader_Mcm_CaravanCommission_Name" text="Karawanenprovision (%)" />
     <string id="AutoTrader_Mcm_CaravanCommission_Hint" text="Der Anteil, den Eure eigenen Karawanen dafür nehmen, Lagerwaren zu kaufen und in andere Städte zu bringen." />
+    <string id="AutoTrader_Mcm_ManageWorkshops_Name" text="Meine Werkstätten verwalten" />
+    <string id="AutoTrader_Mcm_ManageWorkshops_Hint" text="AutoTrader plant den Ausgabeanteil Eurer Werkstätten nach Gewinn. In dieser Version wird der Plan nur protokolliert (Beweisprotokoll); es ändert sich nichts. Ausschalten beendet die Planung." />
     <string id="AutoTrader_Mcm_DebugMode_Name" text="Debug-Protokoll" />
     <string id="AutoTrader_Mcm_DebugMode_Hint" text="Standardmäßig aus. Fügt AutoTrader.log (Ordner „Configs“) den vollständigen Entscheidungsverlauf hinzu; die vorherige Sitzung bleibt als AutoTrader.previous.log erhalten. Bremst den Handel." />
     <string id="AutoTrader_Mcm_ProofLog_Name" text="Beweisprotokoll" />

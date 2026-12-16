@@ -1,6 +1,7 @@
 ﻿using Helpers;
 using AutoTrader.Menu;
 using AutoTrader.Report;
+using AutoTrader.Trading;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,6 +19,8 @@ namespace AutoTrader
     {
         // Savegame key of the trade report history (one plain string, see Report.TradeReportSerializer).
         private const string TradeReportsKey = "AutoTraderSpeed_TradeReports";
+        // Savegame key of the workshop ledger (one plain string, see Trading.WorkshopLedger).
+        private const string WorkshopsKey = "AutoTraderSpeed_Workshops";
 
         private AutoTraderLogic _autoTraderLogic;
 
@@ -45,6 +48,8 @@ namespace AutoTrader
         public TradeBehavior(AutoTraderLogic autoTraderLogic)
         {
             _autoTraderLogic = autoTraderLogic;
+            // The logic lives for the whole session: a new campaign must not see the previous campaign's ledger.
+            _autoTraderLogic.WorkshopLedger = new WorkshopLedger();
             _pendingReport = new PendingTradeReport(_reportHistory, AutoTraderHelpers.PrintDebugMessage);
         }
 
@@ -65,6 +70,19 @@ namespace AutoTrader
                 _reportHistory = TradeReportHistory.Deserialize(data, AutoTraderHelpers.LogErrorText);
                 _pendingReport = new PendingTradeReport(_reportHistory, AutoTraderHelpers.PrintDebugMessage);
             }
+
+            string workshops = dataStore.IsSaving ? _autoTraderLogic.WorkshopLedger.Serialize() : null;
+            dataStore.SyncData(WorkshopsKey, ref workshops);
+            if (dataStore.IsLoading)
+            {
+                // Saves from before the workshops, or damaged data, load as an empty ledger.
+                WorkshopLedger ledger = WorkshopLedger.Parse(workshops);
+                if (ledger.DroppedReason != null)
+                {
+                    AutoTraderHelpers.LogErrorText(ledger.DroppedReason);
+                }
+                _autoTraderLogic.WorkshopLedger = ledger;
+            }
         }
 
         // "[day]": once per in-game day, only when a run happened since the last one.
@@ -77,6 +95,16 @@ namespace AutoTrader
             catch (Exception e)
             {
                 AutoTraderHelpers.LogError("TradeBehavior.OnDailyTick", e);
+            }
+
+            // Workshop output share, shadow mode (never throws on its own; this guard covers the MCM refresh).
+            try
+            {
+                _autoTraderLogic.EvaluateWorkshopsDaily();
+            }
+            catch (Exception e)
+            {
+                AutoTraderHelpers.LogError("TradeBehavior.OnDailyTick workshops", e);
             }
         }
 

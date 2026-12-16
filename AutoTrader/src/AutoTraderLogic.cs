@@ -124,6 +124,10 @@ namespace AutoTrader
         private int _wageNeed;
         private int _foodNeed;
         private int _cashFloor;
+        // True once an AT run of this session has computed the cash floor (the workshop shadow band needs one).
+        private bool _cashFloorKnown;
+        // Workshop output share, shadow mode (T-0629 slice 1).
+        private readonly WorkshopShadow _workshops;
         // Gold below the food need with nothing left to release: only food is bought, from all the gold there is.
         private bool _foodOnly;
         private ReleaseTally _releaseTally = new ReleaseTally();
@@ -162,7 +166,7 @@ namespace AutoTrader
         {
             AutoTraderHelpers.PrintDebugMessage("####### AutoTrader Initialization #######");
             _logicConnector = logicConnector;
-            
+            _workshops = new WorkshopShadow(logicConnector);
         }
 
         public void OnApplicationTick()
@@ -252,6 +256,7 @@ namespace AutoTrader
 
                 TradeScreenOpened = true;
                 ComputeCashFloor();
+                _cashFloorKnown = true;
                 // The reserve grain is only known once the daily food use is read above; without a buy before the
                 // first sale the flag would still be the one from the run start, judged without the reserve.
                 _overCargoQuota = BuyGate.OverCargoQuota(_lastCapacity, _lastWeight, AutoTraderConfig.UseInventorySpaceValue,
@@ -264,6 +269,7 @@ namespace AutoTrader
                 ReleaseHeldGoods();
                 BuyProcess(BuyFilter);
                 DepositUnsoldGoods();
+                _workshops.RecordVisit();
                 _proofTrades.Flush();
                 if (_storedUnits > 0)
                 {
@@ -522,6 +528,28 @@ namespace AutoTrader
             _dayForcedSales = 0;
             _dayStopgaps = 0;
             return line;
+        }
+
+        /// <summary>The workshop ledger (saved with the campaign by TradeBehavior).</summary>
+        public WorkshopLedger WorkshopLedger
+        {
+            get { return _workshops.Ledger; }
+            set { _workshops.Ledger = value ?? new WorkshopLedger(); }
+        }
+
+        /// <summary>
+        /// Shadow mode of the workshop output share, once per campaign day: plans every owned workshop and writes the proof
+        /// lines; changes nothing in the game. Never throws.
+        /// </summary>
+        public void EvaluateWorkshopsDaily()
+        {
+            // A switch changed in MCM since the last run counts from the next day on.
+            AutoTraderMcmSettings.Apply();
+            if (!AutoTraderConfig.ManageWorkshopsValue)
+            {
+                return;
+            }
+            _workshops.EvaluateDay(Hero.MainHero.Gold, _cashFloor, _cashFloorKnown);
         }
 
         private void ComputeCashFloor()

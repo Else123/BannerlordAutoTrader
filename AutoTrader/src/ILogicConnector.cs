@@ -181,6 +181,19 @@ namespace AutoTrader
         bool IsCurrentVillage(int townId);
         float GetVillageItemPrice(int townId, bool isSelling);
 
+        // Workshops (T-0629 slice 1, shadow mode: read only)
+        /// <summary>
+        /// Guarded probe, once per session: the warehouse behaviour exists and its getters work on the first owned workshop.
+        /// Null when it passes (also when no workshop is owned yet, then it is tried again later); else the failure text.
+        /// </summary>
+        string ProbeWorkshops();
+
+        /// <summary>Plain values of every owned workshop. Throws on engine failures; a single unreadable town price is skipped.</summary>
+        IReadOnlyList<Trading.WorkshopSnapshot> ReadWorkshops();
+
+        /// <summary>StringId of the town the main party trades in; null in a caravan trade or outside a town.</summary>
+        string GetCurrentTownId();
+
         /// Helper Wrapper
         bool IsArmor();
         bool IsWeapon();

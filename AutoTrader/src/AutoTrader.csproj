@@ -193,6 +193,7 @@
     <Compile Include="AutoTraderLogicConnector.Market.cs" />
     <Compile Include="AutoTraderLogicConnector.Warehouse.cs" />
     <Compile Include="AutoTraderLogicConnector.Quests.cs" />
+    <Compile Include="AutoTraderLogicConnector.Workshops.cs" />
     <Compile Include="AutoTraderSpecialRules.cs" />
     <Compile Include="AutoTraderSubModule.cs" />
     <Compile Include="AutoTraderMcmSettings.cs" />
@@ -235,6 +236,8 @@
     <Compile Include="Trading\TradeBuffer.cs" />
     <Compile Include="Trading\WorkshopPlanner.cs" />
     <Compile Include="Trading\WorkshopLedger.cs" />
+    <Compile Include="Trading\WorkshopSnapshot.cs" />
+    <Compile Include="Trading\WorkshopShadow.cs" />
     <Compile Include="Warehouse\ConsignmentPlanner.cs" />
     <Compile Include="Warehouse\DepositLedger.cs" />
     <Compile Include="Warehouse\DepositUndoPlanner.cs" />

@@ -123,6 +123,8 @@
         public static int ConsignmentSharePercentValue { get; set; } = 25;
         // Items below this unit price stay in the warehouse instead of flooding the market.
         public static int ConsignmentMinPriceValue { get; set; } = 0;
+        // Plan the output share of the player's workshops (docs/SPEC-WORKSHOPS.md). Slice 1: shadow mode, only logs.
+        public static bool ManageWorkshopsValue { get; set; } = true;
 
         // On by default while this fork is in testing: the decision log is what makes in-game
         // behaviour diagnosable afterwards.
