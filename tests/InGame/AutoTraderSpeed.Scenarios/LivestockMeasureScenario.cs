@@ -447,6 +447,20 @@ namespace AutoTraderSpeed.Scenarios
             public string RestoreProblem = string.Empty;
             public long Cost { get { return Buys.Sum(p => (long)p); } }
             public long Revenue { get { return Sells.Sum(p => (long)p); } }
+
+            // What LivestockTrade predicts for the lot from its first measured sell price.
+            public long ModelRevenue
+            {
+                get
+                {
+                    long sum = 0;
+                    for (int q = 0; q < Sells.Count; q++)
+                    {
+                        sum += LivestockTrade.SellPriceAt(Sells[0], q);
+                    }
+                    return sum;
+                }
+            }
             public double Net { get { return Cost > 0 ? (double)(Revenue - Cost) / Cost : double.NaN; } }
         }
 
@@ -585,6 +599,10 @@ namespace AutoTraderSpeed.Scenarios
 
         private static void MeasurePriceImpact(IScenarioContext ctx, Dictionary<string, List<Quote>> quotes, List<ItemObject> animals)
         {
+            int modelLots = 0;
+            int modelOverLots = 0;
+            double worstRatio = 0.0;
+            string worstLot = "none";
             foreach (string id in ImpactAnimals)
             {
                 ItemObject item = animals.FirstOrDefault(i => i.StringId == id);
@@ -638,13 +656,21 @@ namespace AutoTraderSpeed.Scenarios
                                 testedLots++;
                                 buyReacted += lot.Buys[index] != lot.Buys[0] ? 1 : 0;
                                 sellReacted += lot.Sells[index] != lot.Sells[0] ? 1 : 0;
+                                modelLots++;
+                                double ratio = lot.Revenue > 0 ? (double)lot.ModelRevenue / lot.Revenue : double.PositiveInfinity;
+                                modelOverLots += lot.ModelRevenue > lot.Revenue ? 1 : 0;
+                                if (ratio > worstRatio)
+                                {
+                                    worstRatio = ratio;
+                                    worstLot = id + " " + buyAt.StringId + "->" + sellAt.StringId + " k=" + size + " (model " + lot.ModelRevenue + ", measured " + lot.Revenue + ")";
+                                }
                             }
                         }
 
                         byRequested[k] = lot;
                         ctx.Log("m4 " + id + " " + pair.Kind + " " + buyAt.StringId + "->" + sellAt.StringId + " k=" + k
                             + (size != k ? " (capped to " + size + ", stock " + stock + (reused ? ", same lot as before" : string.Empty) + ")" : string.Empty)
-                            + ": cost " + lot.Cost + ", revenue " + lot.Revenue + ", net " + Pct(lot.Net)
+                            + ": cost " + lot.Cost + ", revenue " + lot.Revenue + " (model " + lot.ModelRevenue + "), net " + Pct(lot.Net)
                             + ", avg buy " + ((double)lot.Cost / size).ToString("0.0", CultureInfo.InvariantCulture)
                             + ", avg sell " + ((double)lot.Revenue / size).ToString("0.0", CultureInfo.InvariantCulture)
                             + ", unit1 buy " + lot.Buys[0] + " sell " + lot.Sells[0] + ", last buy " + lot.Buys[size - 1] + " sell " + lot.Sells[size - 1]
@@ -675,6 +701,11 @@ namespace AutoTraderSpeed.Scenarios
                     "stock counts of both towns and the party and the first-unit prices are back to their values before each lot",
                     restoreProblems.Count == 0 ? "all " + lotsRun + " lots restored" : string.Join(" | ", restoreProblems));
             }
+
+            ctx.Check("m4.model-conservative", modelLots > 0 && modelOverLots == 0,
+                "LivestockTrade.SellPriceAt (from the first measured sell price) predicts no more revenue than measured for every executed lot of >= 2 units",
+                modelLots == 0 ? "no lot of >= 2 units could be run"
+                    : modelOverLots + "/" + modelLots + " lots over-estimated; worst model/measured " + worstRatio.ToString("0.000", CultureInfo.InvariantCulture) + " at " + worstLot);
         }
 
         // ---------------------------------------------------------------- M3 (b)

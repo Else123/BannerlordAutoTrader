@@ -138,12 +138,16 @@ namespace AutoTrader.Trading
     /// <summary>
     /// Livestock as a trade good (docs/SPEC-LIVESTOCK-TRADE.md): the price-impact estimate, the capital cost of
     /// the travel days, the margin gate, the lot plan and the sell trigger. Engine-free; the numbers are
-    /// conservative models fitted to two measured points (cow, sheep), kept as named constants.
+    /// conservative models fitted to the measured points (cow, sheep, hog), kept as named constants.
     /// </summary>
     public static class LivestockTrade
     {
-        /// <summary>Sell price lost per unit already sold into the same town, percent (measured: cow ~3 %, sheep ~3 %).</summary>
-        public const int SellImpactPercentPerUnit = 4;
+        /// <summary>
+        /// Exponent p of the sell impact: the unit at queue position q sells for <c>s * (1 + q)^-p</c>. Fitted to the M4 rig
+        /// measurement of cow, sheep and hog (the price falls steeply first, then flatter): 0.27 is at or below every
+        /// measured lot, 0.28 keeps a small buffer.
+        /// </summary>
+        public const double SellImpactExponent = 0.28;
 
         /// <summary>Buy price rise per unit bought, percent; only sizes the lot plan, the live gate uses the real quote.</summary>
         public const int BuyImpactPercentPerUnit = 1;
@@ -161,14 +165,14 @@ namespace AutoTrader.Trading
 
         private const double MarginEpsilon = 1e-9;
 
-        /// <summary>The unit at queue position <paramref name="queue"/> sells for <c>floor(s * 0.96^q)</c>.</summary>
+        /// <summary>The unit at queue position <paramref name="queue"/> sells for <c>floor(s * (1 + q)^-0.28)</c>.</summary>
         public static int SellPriceAt(int firstUnitPrice, int queue)
         {
             if (firstUnitPrice <= 0)
             {
                 return 0;
             }
-            double factor = Math.Pow(1.0 - SellImpactPercentPerUnit / 100.0, Math.Max(0, queue));
+            double factor = Math.Pow(1.0 + Math.Max(0, queue), -SellImpactExponent);
             return (int)Math.Floor(firstUnitPrice * factor + 1e-9);
         }
 
