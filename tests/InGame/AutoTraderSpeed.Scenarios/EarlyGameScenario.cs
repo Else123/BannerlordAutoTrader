@@ -45,6 +45,12 @@ namespace AutoTraderSpeed.Scenarios
         private const int ObservedDays = 2;
         private const string ForcedSaleMarker = "to cover wages";
         private const string CashFloorSkipMarker = "[buy] Skip: cash floor";
+        private static readonly Regex ReleaseStopLine = new Regex(@"\[floor\] release stop gold=(\d+) C=(\d+)", RegexOptions.CultureInvariant);
+        private static readonly Regex BuyProofLine = new Regex(@"\[buy\] (.+?) x\d+ @\d+ reason=(\w+) \(gold (\d+)->(\d+)\)", RegexOptions.CultureInvariant);
+        private static readonly HashSet<string> ReserveFoodReasons = new HashSet<string>
+        {
+            nameof(ReportReason.GrainReserve), nameof(ReportReason.FoodStopgap), nameof(ReportReason.FoodReserveRestock)
+        };
 
         private const int LootCount = 3;
         private const int TradeGoodCount = 15;
@@ -329,7 +335,7 @@ namespace AutoTraderSpeed.Scenarios
 
                 case "b":
                     foreach (ScenarioStep step in CheckTrap(ctx, tag, items, trade, newestBefore, runFloor, decisionFloor, goldBefore, goldAfter,
-                        potteryBefore, potteryAfter, grainDaysAfter, keepGrainDays, forcedLines, party))
+                        potteryBefore, potteryAfter, grainDaysAfter, keepGrainDays, forcedLines, party, log))
                     {
                         yield return step;
                     }
@@ -389,17 +395,50 @@ namespace AutoTraderSpeed.Scenarios
                 + ", grain days after " + grainDaysAfter + ", order: " + (bought.Count == 0 ? "no purchases" : string.Join(", ", bought)));
         }
 
+        // The release pass stops at 2C (SPEC-CASH-FLOOR rule 1). The last buy pass runs after it and may spend on food for the
+        // reserve (rule 2, SPEC-GRAIN-RESERVE), so the gold after the run is 2C minus that food: whether it stays above 2C
+        // depends only on how far the last released unit overshoots 2C. Checked: the release stop is at 2C or more, every buy
+        // after it is reserve food, and the gold after the run plus that food is at 2C or more.
+        private static void CheckGoldAt2C(IScenarioContext ctx, string tag, int decisionFloor, int goldAfter, string log)
+        {
+            Match stop = ReleaseStopLine.Match(log);
+            int stopGold = stop.Success ? int.Parse(stop.Groups[1].Value) : -1;
+            int reserveFood = 0;
+            var other = new List<string>();
+            if (stop.Success)
+            {
+                foreach (Match buy in BuyProofLine.Matches(log, stop.Index + stop.Length))
+                {
+                    int spent = int.Parse(buy.Groups[3].Value) - int.Parse(buy.Groups[4].Value);
+                    if (ReserveFoodReasons.Contains(buy.Groups[2].Value))
+                    {
+                        reserveFood += spent;
+                    }
+                    else
+                    {
+                        other.Add(buy.Groups[1].Value.Trim() + " reason=" + buy.Groups[2].Value);
+                    }
+                }
+            }
+            int twoC = 2 * decisionFloor;
+            ctx.Check(tag + ".gold-at-2c", decisionFloor > 0 && stopGold >= twoC && other.Count == 0 && goldAfter + reserveFood >= twoC,
+                "release stop at gold >= 2C of the decision (C " + decisionFloor + " -> " + twoC + "), after it only reserve food bought ("
+                + string.Join("/", ReserveFoodReasons.ToArray()) + "), gold after the run + that food >= 2C",
+                (stop.Success ? "release stop gold " + stopGold : "no release stop line") + ", reserve food after it " + reserveFood
+                + ", gold after " + goldAfter + (other.Count == 0 ? "" : ", other buys after the release: " + string.Join(" | ", other.ToArray())));
+        }
+
         // The trap: the release pass sells pottery, the run ends at 2C or more, one chat line, a SoldToCoverWages report line,
         // food covered, and the gold survives ObservedDays campaign days (wages are paid at the daily tick).
         private static IEnumerable<ScenarioStep> CheckTrap(IScenarioContext ctx, string tag, SeedItems items, TradeBehavior trade, TradeRunReport newestBefore,
-            int floor, int decisionFloor, int goldBefore, int goldAfter, int potteryBefore, int potteryAfter, int grainDaysAfter, int keepGrainDays, int forcedLines, MobileParty party)
+            int floor, int decisionFloor, int goldBefore, int goldAfter, int potteryBefore, int potteryAfter, int grainDaysAfter, int keepGrainDays, int forcedLines, MobileParty party,
+            string log)
         {
             ctx.Check(tag + ".premise", floor > 0 && goldBefore < floor, "gold at the start (" + goldBefore + ") below the run's C",
                 "gold " + goldBefore + ", C " + floor);
             ctx.Check(tag + ".pottery-released", potteryAfter < potteryBefore, items.LossGood.StringId + " released at least partly (count falls)",
                 potteryBefore + " -> " + potteryAfter);
-            ctx.Check(tag + ".gold-at-2c", decisionFloor > 0 && goldAfter >= 2 * decisionFloor, "gold after the run >= 2C of the decision (C " + decisionFloor + " -> " + 2 * decisionFloor + ")",
-                "gold after " + goldAfter);
+            CheckGoldAt2C(ctx, tag, decisionFloor, goldAfter, log);
             ctx.Check(tag + ".one-forced-sale-line", forcedLines == 1, "exactly one chat line containing '" + ForcedSaleMarker + "'", forcedLines + " line(s)");
 
             TradeRunReport newest = trade.TradeReports.Count > 0 && !ReferenceEquals(trade.TradeReports[0], newestBefore) ? trade.TradeReports[0] : null;
