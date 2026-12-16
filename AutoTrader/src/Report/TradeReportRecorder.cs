@@ -211,11 +211,15 @@ namespace AutoTrader.Report
         private ReportLine GetOrAddLine(ReportAction action, string stackKey, string itemId, string itemName,
             ReportReason reason, string detail)
         {
-            string key = LineKey(action, stackKey);
+            // Bought units get one line per reason: one run can buy the same grain or fish for the grain reserve,
+            // as a stopgap and as the food top-up, and the report must not book all of them under the first reason.
+            string key = action == ReportAction.Bought
+                ? LineKey(action, stackKey) + "|" + reason
+                : LineKey(action, stackKey);
             ReportLine line;
             if (!_lines.TryGetValue(key, out line))
             {
-                // The first unit's reason names the line; later units of the same stack rarely differ.
+                // Other lines: the first unit's reason names the line; later units of the same stack rarely differ.
                 line = new ReportLine
                 {
                     ItemId = itemId ?? string.Empty,

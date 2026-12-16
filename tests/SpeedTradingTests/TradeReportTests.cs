@@ -55,6 +55,26 @@ namespace SpeedTradingTests
         }
 
         [Fact]
+        public void Recorder_SameItemBoughtForTwoReasons_GivesOneLinePerReason()
+        {
+            var recorder = Begun();
+            for (int i = 0; i < 6; i++)
+            {
+                recorder.RecordUnit(ReportAction.Bought, "k1", "fish", "Fish", 14, ReportReason.FoodStopgap);
+            }
+            for (int i = 0; i < 9; i++)
+            {
+                recorder.RecordUnit(ReportAction.Bought, "k1", "fish", "Fish", 14, ReportReason.FoodReserveRestock);
+            }
+
+            TradeRunReport report = recorder.Close(9790, 400f, 600f, 5.6f, false);
+
+            Assert.Equal(2, report.Lines.Count);
+            Assert.Equal(6, report.Lines.Single(l => l.Reason == ReportReason.FoodStopgap).Quantity);
+            Assert.Equal(9, report.Lines.Single(l => l.Reason == ReportReason.FoodReserveRestock).Quantity);
+        }
+
+        [Fact]
         public void Report_TradedGoldEqualsNetGold()
         {
             var recorder = Begun();
