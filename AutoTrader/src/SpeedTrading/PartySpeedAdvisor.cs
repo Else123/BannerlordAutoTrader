@@ -152,10 +152,12 @@ namespace AutoTrader.SpeedTrading
             // (herd above the party size) never undoes the purchase. Kept spare mounts and the pack
             // animals bought in this run count as herd.
             int buyLivestock = 0;
+            int herdLivestockTarget = 0;
             if (_buyLivestock)
             {
                 int herdTarget = p.MemberCount - TradeBuffer.Band(p.MemberCount, _bufferPercent);
-                buyLivestock = Math.Max(0, herdTarget - p.PackAnimals - buyPack - p.Livestock - keptSpare);
+                herdLivestockTarget = Math.Max(0, herdTarget - p.PackAnimals - buyPack - keptSpare);
+                buyLivestock = Math.Max(0, herdLivestockTarget - p.Livestock);
             }
 
             string reason;
@@ -182,7 +184,7 @@ namespace AutoTrader.SpeedTrading
                 reason = "Animals already balanced for speed, upgrades and capacity.";
             }
 
-            return new MountRecommendation(buyRegular, buyPack, sellRegular, sellWar, sellNoble, sellPack, sellLivestock, reason, buyLivestock);
+            return new MountRecommendation(buyRegular, buyPack, sellRegular, sellWar, sellNoble, sellPack, sellLivestock, reason, buyLivestock, herdLivestockTarget);
         }
     }
 }

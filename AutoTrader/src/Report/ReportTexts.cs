@@ -71,6 +71,7 @@ namespace AutoTrader.Report
                 case ReportReason.RidingMountForSpeed: return "{=AutoTrader_Report_Reason_RidingMountForSpeed}Riding mount for speed";
                 case ReportReason.PackAnimalForCargo: return "{=AutoTrader_Report_Reason_PackAnimalForCargo}Pack animal for cargo";
                 case ReportReason.LivestockForHerd: return "{=AutoTrader_Report_Reason_LivestockForHerd}Livestock for the herd";
+                case ReportReason.LivestockForTrade: return "{=AutoTrader_Report_Reason_LivestockForTrade}Livestock for resale";
                 case ReportReason.HardwoodForSmithing: return "{=AutoTrader_Report_Reason_HardwoodForSmithing}Hardwood or smelt fodder for smithing";
 
                 // Sold

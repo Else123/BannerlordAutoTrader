@@ -139,14 +139,26 @@ namespace AutoTrader.Trading
         /// <summary>The shared buy-back buffer, see <see cref="TradeBuffer"/>.</summary>
         public readonly int BufferPercent;
 
+        /// <summary>"Trade livestock" is active (SPEC-LIVESTOCK-TRADE): animals above the herd keep go to the price logic.</summary>
+        public readonly bool TradeLivestock;
+
+        /// <summary>Livestock animals held right now, the unit being checked included (the ledger figure).</summary>
+        public readonly int LivestockUnits;
+
+        /// <summary>The animals trade never sells for price, see <see cref="LivestockTrade.KeepFloor"/>.</summary>
+        public readonly int LivestockKeep;
+
         public SellSettings(int sellUpToTier, bool keepPlayerCraftedWeapons, bool collectSmeltFodder,
             int hardwoodCount, int hardwoodTarget, int hardwoodUnitValue, bool speedAwareMounts,
             bool protectPackAnimals, int keepMountsAboveValue, int grainUnits, int grainTarget,
             double dailyFoodUse, int keepGrainsMax, int keepConsumablesMax, bool junkCattle, bool hardwoodTargetActive = false,
             int bufferPercent = 0, bool buyLivestock = false, bool keepLivestock = false,
             int foodUnits = int.MaxValue, bool restockFood = true, int foodDaysRemaining = int.MaxValue, int keepFoodDays = 0,
-            bool foodUseUnknown = false)
+            bool foodUseUnknown = false, bool tradeLivestock = false, int livestockUnits = 0, int livestockKeep = 0)
         {
+            TradeLivestock = tradeLivestock;
+            LivestockUnits = livestockUnits;
+            LivestockKeep = livestockKeep;
             FoodDaysRemaining = foodDaysRemaining;
             KeepFoodDays = keepFoodDays;
             FoodUseUnknown = foodUseUnknown;
@@ -272,6 +284,13 @@ namespace AutoTrader.Trading
                 {
                     return new SellDecision(SellVerdict.Sell, "livestock herd surplus", SellBudget.Livestock,
                         ReportReason.HerdSurplus);
+                }
+                // Trade livestock: the first K animals are the herd and stay; the rest is trade stock the price logic sells.
+                if (s.TradeLivestock)
+                {
+                    return LivestockTrade.MayLeaveForPrice(s.LivestockUnits, s.LivestockKeep)
+                        ? new SellDecision(SellVerdict.CheckPrice, "livestock above the herd keep")
+                        : new SellDecision(SellVerdict.Keep, "livestock within the herd keep", code: ReportReason.NeededForHerd);
                 }
                 // Not surplus: the herd the trader maintains (or the player asked to keep) is not
                 // sold for price, or the spread is paid twice.

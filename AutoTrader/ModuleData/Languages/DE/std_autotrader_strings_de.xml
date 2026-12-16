@@ -204,6 +204,7 @@
     <string id="AutoTrader_Report_Reason_RidingMountForSpeed" text="Reittier für Tempo" />
     <string id="AutoTrader_Report_Reason_PackAnimalForCargo" text="Packtier für Laderaum" />
     <string id="AutoTrader_Report_Reason_LivestockForHerd" text="Vieh für die Herde" />
+    <string id="AutoTrader_Report_Reason_LivestockForTrade" text="Vieh zum Weiterverkauf" />
     <string id="AutoTrader_Report_Reason_HardwoodForSmithing" text="Hartholz oder Schmelzgut zum Schmieden" />
     <string id="AutoTrader_Report_Reason_ProfitTargetReached" text="Gewinnziel erreicht" />
     <string id="AutoTrader_Report_Reason_BetterPriceHere" text="Hier besserer Preis als in der Nähe" />

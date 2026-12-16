@@ -379,6 +379,42 @@ namespace SpeedTradingTests
         }
 
         [Fact]
+        public void HerdLivestockTarget_IsMenMinusBandMinusPackMinusSpares()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            // 50 members, band 5, 10 pack, 5 animals already held: the target is the herd goal, not the room left.
+            var plan = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10, livestock: 5));
+            Assert.Equal(35, plan.HerdLivestockTarget);
+            Assert.Equal(30, plan.BuyLivestock);
+
+            // 100 members, band 10, 10 pack, 70 foot with 75 ridable: 5 kept spares count -> 100 - 10 - 10 - 0 - 5.
+            var spares = advisor.Recommend(Snapshot(members: 100, foot: 70, regular: 75, pack: 10));
+            Assert.Equal(75, spares.HerdLivestockTarget);
+
+            // Pack animals bought in this run count too (cargo 200 over capacity -> 2 mules).
+            var cargo = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 0, cargoUtilizationPercent: 100)
+                .Recommend(Snapshot(members: 100, foot: 100, pack: 10, weight: 1200f, capacity: 1000f));
+            Assert.Equal(2, cargo.BuyPack);
+            Assert.Equal(100 - 10 - 2, cargo.HerdLivestockTarget);
+        }
+
+        [Fact]
+        public void HerdLivestockTarget_ZeroWithoutBuyLivestock()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: false, bufferPercent: 10);
+            Assert.Equal(0, advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10)).HerdLivestockTarget);
+        }
+
+        [Fact]
+        public void ForMountMode_KeepsHerdLivestockTarget()
+        {
+            var advisor = new PartySpeedAdvisor(buyLivestock: true, bufferPercent: 10);
+            var plan = advisor.Recommend(Snapshot(members: 50, foot: 0, pack: 10));
+            Assert.Equal(35, plan.ForMountMode(false).HerdLivestockTarget);
+            Assert.Equal(35, plan.ForMountMode(true).HerdLivestockTarget);
+        }
+
+        [Fact]
         public void TwoRunSimulation_NoLivestockSoldAfterBuying()
         {
             var advisor = new PartySpeedAdvisor(manageLivestockHerd: true, livestockReserve: 5,

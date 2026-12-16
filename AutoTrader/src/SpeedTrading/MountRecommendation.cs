@@ -31,12 +31,19 @@ namespace AutoTrader.SpeedTrading
         /// <summary>Livestock (cattle/sheep) to buy up to the herd room below the buffer (>= 0).</summary>
         public readonly int BuyLivestock;
 
+        /// <summary>
+        /// The livestock count the herd budget aims for: <c>max(0, men - band - pack - buyPack - keptSpare)</c>;
+        /// 0 without "Buy livestock". Trade livestock keeps this many animals (SPEC-LIVESTOCK-TRADE D7).
+        /// </summary>
+        public readonly int HerdLivestockTarget;
+
         /// <summary>Human-readable rationale (for log/debug).</summary>
         public readonly string Reason;
 
         public MountRecommendation(int buyRegular, int buyPack, int sellRegular, int sellWar, int sellNoble,
-            int sellPack, int sellLivestock, string reason, int buyLivestock = 0)
+            int sellPack, int sellLivestock, string reason, int buyLivestock = 0, int herdLivestockTarget = 0)
         {
+            HerdLivestockTarget = herdLivestockTarget;
             BuyLivestock = buyLivestock;
             BuyRegular = buyRegular;
             BuyPack = buyPack;
@@ -65,7 +72,7 @@ namespace AutoTrader.SpeedTrading
             {
                 return this;
             }
-            return new MountRecommendation(0, BuyPack, 0, 0, 0, SellPack, SellLivestock, Reason, BuyLivestock);
+            return new MountRecommendation(0, BuyPack, 0, 0, 0, SellPack, SellLivestock, Reason, BuyLivestock, HerdLivestockTarget);
         }
     }
 }

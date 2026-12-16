@@ -640,6 +640,35 @@ namespace SpeedTradingTests
 
         // --- discretionary purposes --------------------------------------------
 
+        [Fact]
+        public void LivestockForTrade_IsNotDiscretionary()
+        {
+            Assert.False(CashFloor.IsDiscretionary(ReportReason.LivestockForTrade));
+            Assert.False(CashFloor.IsFoodReserveBuy(ReportReason.LivestockForTrade));
+            // Animals are not consumable food, so a trade buy counts as non-food spend (and is no food-reserve buy).
+            Assert.True(CashFloor.CountsAsNonFoodSpend(true, false));
+        }
+
+        [Fact]
+        public void LivestockForTrade_AfterRelease_OnlyAboveTwoC()
+        {
+            const int floor = 321;                       // 2C = 642
+            const long goldAfterRelease = 1117;          // budget 475
+            Assert.True(CashFloor.AllowedAfterRelease(ReportReason.LivestockForTrade, 3, 5, 475, goldAfterRelease, floor));
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.LivestockForTrade, 3, 5, 476, goldAfterRelease, floor));
+            // Not even a short grain reserve frees it (only the food reserve buy is free).
+            Assert.False(CashFloor.AllowedAfterRelease(ReportReason.LivestockForTrade, 0, 5, 476, goldAfterRelease, floor));
+        }
+
+        [Theory]
+        [InlineData(false, 0, 5)]
+        [InlineData(true, 0, 5)]
+        [InlineData(true, 5, 5)]
+        public void LivestockForTrade_NeverUsesTheWageReserve(bool foodOnly, int grainDays, int keepGrainDays)
+        {
+            Assert.False(CashFloor.WageReserveSpendable(foodOnly, ReportReason.LivestockForTrade, grainDays, keepGrainDays));
+        }
+
         [Theory]
         [InlineData(ReportReason.HardwoodForSmithing, true)]
         [InlineData(ReportReason.RidingMountForSpeed, true)]

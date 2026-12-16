@@ -36,6 +36,9 @@ namespace AutoTrader.Report
         RidingMountForSpeed,
         PackAnimalForCargo,
         LivestockForHerd,
+
+        /// <summary>Livestock bought to sell at a nearby town for profit (Trading.LivestockTrade).</summary>
+        LivestockForTrade,
         HardwoodForSmithing,
 
         // Sold

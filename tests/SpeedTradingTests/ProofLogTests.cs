@@ -23,6 +23,37 @@ namespace SpeedTradingTests
         }
 
         [Fact]
+        public void Transaction_WithDetail_AppendsAfterTheGoldFigures()
+        {
+            Assert.Equal("[buy] Cow x8 @84 reason=LivestockForTrade (gold 5000->4328) herd=14/20 margin=+23% to=Sanala days=1.3",
+                ProofLines.Transaction(true, "Cow", 8, 672, ReportReason.LivestockForTrade, 5000, 4328,
+                    "herd=14/20 margin=+23% to=Sanala days=1.3"));
+            Assert.Equal("[sell] Cow x1 @10 reason=ProfitTargetReached (gold 1->11)",
+                ProofLines.Transaction(false, "Cow", 1, 10, ReportReason.ProfitTargetReached, 1, 11, ""));
+        }
+
+        [Fact]
+        public void Grouper_DetailOfTheLastUnitWins()
+        {
+            var lines = new List<string>();
+            var grouper = new ProofTradeGrouper(lines.Add);
+            grouper.Add(true, "Cow", 80, ReportReason.LivestockForTrade, 1000, 920, "herd=1/20");
+            grouper.Add(true, "Cow", 82, ReportReason.LivestockForTrade, 920, 838, "herd=2/20");
+            grouper.Flush();
+            Assert.Equal(new[] { "[buy] Cow x2 @81 reason=LivestockForTrade (gold 1000->838) herd=2/20" }, lines);
+        }
+
+        [Fact]
+        public void Grouper_WithoutDetail_FormatUnchanged()
+        {
+            var lines = new List<string>();
+            var grouper = new ProofTradeGrouper(lines.Add);
+            grouper.Add(true, "Grain", 5, ReportReason.GrainReserve, 100, 95);
+            grouper.Flush();
+            Assert.Equal(new[] { "[buy] Grain x1 @5 reason=GrainReserve (gold 100->95)" }, lines);
+        }
+
+        [Fact]
         public void Grouper_MergesConsecutiveUnits_AndSplitsOnChange()
         {
             var lines = new List<string>();

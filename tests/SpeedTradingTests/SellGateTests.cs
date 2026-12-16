@@ -12,12 +12,13 @@ namespace SpeedTradingTests
             int grainUnits = 30, int grainTarget = 14, double dailyUse = 1.0, int keepGrainsMax = 100, int keepConsumablesMax = 20,
             bool junkCattle = false, bool hardwoodActive = false, int bufferPercent = 0,
             bool buyLivestock = false, bool keepLivestock = false, int foodUnits = int.MaxValue, bool restockFood = true,
-            int foodDaysRemaining = int.MaxValue, int keepFoodDays = 0, bool foodUseUnknown = false)
+            int foodDaysRemaining = int.MaxValue, int keepFoodDays = 0, bool foodUseUnknown = false,
+            bool tradeLivestock = false, int livestockUnits = 0, int livestockKeep = 0)
         {
             return new SellSettings(sellUpToTier, keepCrafted, collectFodder, hardwoodCount, hardwoodTarget,
                 hardwoodUnitValue, speedAware, protectPack, keepMountsAbove, grainUnits, grainTarget,
                 dailyUse, keepGrainsMax, keepConsumablesMax, junkCattle, hardwoodActive, bufferPercent, buyLivestock, keepLivestock,
-                foodUnits, restockFood, foodDaysRemaining, keepFoodDays, foodUseUnknown);
+                foodUnits, restockFood, foodDaysRemaining, keepFoodDays, foodUseUnknown, tradeLivestock, livestockUnits, livestockKeep);
         }
 
         private static ItemView Hardwood()
@@ -336,6 +337,58 @@ namespace SpeedTradingTests
         {
             var d = SellGate.Evaluate(Sheep(), Settings(junkCattle: true, buyLivestock: true), Budgets());
             Assert.Equal(SellVerdict.Sell, d.Verdict);
+        }
+
+        [Fact]
+        public void Livestock_Trade_AboveKeep_GoesToPrice()
+        {
+            // 8 animals, keep 5: the unit being checked is the 8th, so it is above the keep.
+            var d = SellGate.Evaluate(Sheep(), Settings(tradeLivestock: true, livestockUnits: 8, livestockKeep: 5), Budgets());
+            Assert.Equal(SellVerdict.CheckPrice, d.Verdict);
+            Assert.Equal("livestock above the herd keep", d.Reason);
+        }
+
+        [Fact]
+        public void Livestock_Trade_AboveKeep_BuyLivestockOn_StillGoesToPrice()
+        {
+            var d = SellGate.Evaluate(Sheep(), Settings(buyLivestock: true, tradeLivestock: true, livestockUnits: 31, livestockKeep: 30), Budgets());
+            Assert.Equal(SellVerdict.CheckPrice, d.Verdict);
+        }
+
+        [Fact]
+        public void Livestock_Trade_AtKeep_IsKept_NeededForHerd()
+        {
+            var d = SellGate.Evaluate(Sheep(), Settings(tradeLivestock: true, livestockUnits: 5, livestockKeep: 5), Budgets());
+            Assert.Equal(SellVerdict.Keep, d.Verdict);
+            Assert.Equal(ReportReason.NeededForHerd, d.Code);
+        }
+
+        [Fact]
+        public void Livestock_Trade_SurplusBudgetFirst()
+        {
+            var d = SellGate.Evaluate(Sheep(), Settings(tradeLivestock: true, livestockUnits: 3, livestockKeep: 5), Budgets(livestock: 2));
+            Assert.Equal(SellVerdict.Sell, d.Verdict);
+            Assert.Equal(SellBudget.Livestock, d.Budget);
+            Assert.Equal(ReportReason.HerdSurplus, d.Code);
+        }
+
+        [Fact]
+        public void Livestock_Trade_JunkStillSells()
+        {
+            var d = SellGate.Evaluate(Sheep(), Settings(junkCattle: true, tradeLivestock: true, livestockUnits: 1, livestockKeep: 5), Budgets());
+            Assert.Equal(SellVerdict.Sell, d.Verdict);
+            Assert.Equal(ReportReason.LivestockAsJunk, d.Code);
+        }
+
+        [Fact]
+        public void Livestock_TradeOff_UnchangedFromMain()
+        {
+            // The new figures are ignored while trade is off.
+            Assert.Equal(SellVerdict.CheckPrice,
+                SellGate.Evaluate(Sheep(), Settings(livestockUnits: 1, livestockKeep: 5), Budgets()).Verdict);
+            var kept = SellGate.Evaluate(Sheep(), Settings(buyLivestock: true, livestockUnits: 99, livestockKeep: 0), Budgets());
+            Assert.Equal(SellVerdict.Keep, kept.Verdict);
+            Assert.Equal("livestock within the herd room", kept.Reason);
         }
     }
 }

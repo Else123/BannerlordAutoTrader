@@ -27,11 +27,13 @@ namespace AutoTrader.Diagnostics
         }
 
         /// <summary>"[buy] Grain x15 @6 reason=GrainReserve (gold 1000->910)"; the price is the average of the units.</summary>
+        /// <summary>An optional trailing <paramref name="detail"/> (livestock: herd, margin) follows the gold figures.</summary>
         public static string Transaction(bool buying, string item, int quantity, long totalGold, ReportReason reason,
-            long goldBefore, long goldAfter)
+            long goldBefore, long goldAfter, string detail = null)
         {
             return Tagged(buying ? "buy" : "sell", item + " x" + quantity + " @" + AveragePrice(totalGold, quantity)
-                + " reason=" + reason + " (gold " + goldBefore + "->" + goldAfter + ")");
+                + " reason=" + reason + " (gold " + goldBefore + "->" + goldAfter + ")"
+                + (string.IsNullOrEmpty(detail) ? "" : " " + detail));
         }
 
         public static long AveragePrice(long totalGold, int quantity)
@@ -232,13 +234,15 @@ namespace AutoTrader.Diagnostics
         private long _total;
         private long _goldBefore;
         private long _goldAfter;
+        private string _detail;
 
         public ProofTradeGrouper(Action<string> write)
         {
             _write = write;
         }
 
-        public void Add(bool buying, string item, int price, ReportReason reason, long goldBefore, long goldAfter)
+        public void Add(bool buying, string item, int price, ReportReason reason, long goldBefore, long goldAfter,
+            string detail = null)
         {
             if (_open && (_buying != buying || _item != item || _reason != reason))
             {
@@ -257,6 +261,7 @@ namespace AutoTrader.Diagnostics
             _quantity++;
             _total += price;
             _goldAfter = goldAfter;
+            _detail = detail;
         }
 
         public void Flush()
@@ -266,7 +271,7 @@ namespace AutoTrader.Diagnostics
                 return;
             }
             _open = false;
-            _write(ProofLines.Transaction(_buying, _item, _quantity, _total, _reason, _goldBefore, _goldAfter));
+            _write(ProofLines.Transaction(_buying, _item, _quantity, _total, _reason, _goldBefore, _goldAfter, _detail));
         }
     }
 

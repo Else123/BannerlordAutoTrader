@@ -226,6 +226,7 @@
     <Compile Include="Trading\LossFloor.cs" />
     <Compile Include="Trading\CashFloor.cs" />
     <Compile Include="Trading\FoodReserve.cs" />
+    <Compile Include="Trading\LivestockTrade.cs" />
     <Compile Include="Trading\FoodRunLog.cs" />
     <Compile Include="CashFloorApi.cs" />
     <Compile Include="Trading\SellRules.cs" />

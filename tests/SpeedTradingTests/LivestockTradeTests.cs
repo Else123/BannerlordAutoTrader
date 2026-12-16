@@ -1,0 +1,353 @@
+using System;
+using System.Collections.Generic;
+using AutoTrader.Trading;
+using Xunit;
+
+namespace SpeedTradingTests
+{
+    /// <summary>Engine-free livestock trade figures (docs/SPEC-LIVESTOCK-TRADE.md).</summary>
+    public class LivestockTradeTests
+    {
+        private static LivestockOffer Offer(int sell, double days = 0.0, string town = "T")
+        {
+            return new LivestockOffer(sell, days, town);
+        }
+
+        // ---- herd figures and room ----
+
+        [Fact]
+        public void HerdFigures_FollowTheVanillaFormula()
+        {
+            // pack + livestock + max(0, mounts - foot)
+            var l = HerdLedger.FromRoster(pack: 4, livestock: 6, mounts: 30, menWithoutHorse: 25);
+            Assert.Equal(4 + 6 + 5, l.Herd);
+            Assert.Equal(15, HerdLedger.FromRoster(4, 6, 30, 25).Herd);
+            Assert.Equal(10, HerdLedger.FromRoster(4, 6, 20, 25).Herd);   // fewer mounts than foot soldiers: no excess
+        }
+
+        [Fact]
+        public void Room_IsStopAtMinusHerdMinusReserved()
+        {
+            // men 50, band 5 -> stop at 45; herd 10, reserved 7 -> room 28
+            Assert.Equal(28, LivestockTrade.Room(50, 10, 10, 7));
+        }
+
+        [Fact]
+        public void Room_BufferZero_FillsToMenExactly()
+        {
+            Assert.Equal(40, LivestockTrade.Room(50, 0, 10, 0));
+        }
+
+        [Theory]
+        [InlineData(50, 10, 60, 0)]
+        [InlineData(50, 10, 40, 10)]
+        [InlineData(0, 10, 0, 0)]
+        [InlineData(-3, 10, 0, 0)]
+        public void Room_NeverNegative(int men, int percent, int herd, int reserved)
+        {
+            Assert.Equal(0, LivestockTrade.Room(men, percent, herd, reserved));
+        }
+
+        [Fact]
+        public void Cap_HoldsOverRandomBuySequences()
+        {
+            var rnd = new Random(650);
+            for (int round = 0; round < 2000; round++)
+            {
+                int men = rnd.Next(1, 201);
+                int percent = rnd.Next(0, 4) * 10;
+                int pack = rnd.Next(0, men + 1);
+                int livestock = rnd.Next(0, men - pack + 1);
+                int mounts = rnd.Next(0, men + 1);
+                int foot = rnd.Next(0, men + 1);
+                var ledger = HerdLedger.FromRoster(pack, livestock, mounts, foot);
+                if (ledger.Herd > men)
+                {
+                    continue;   // a party already over the cap is HerdSurplus business, not a buy sequence
+                }
+                int free = men - ledger.Herd;
+                int buyPack = rnd.Next(0, free + 1);
+                int buyHerd = rnd.Next(0, free - buyPack + 1);
+                int reserved = buyPack + buyHerd;
+
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    // trade buys as many as the room allows (the live gate may buy fewer, never more)
+                    int room = LivestockTrade.Room(men, percent, ledger.Herd, reserved);
+                    for (int i = 0; i < room; i++)
+                    {
+                        ledger.Bought(HerdKind.Livestock);
+                        Assert.True(ledger.Herd <= men);
+                    }
+                    // the entitled budgets still fit afterwards
+                    int pk = Math.Min(buyPack, rnd.Next(0, buyPack + 1));
+                    for (int i = 0; i < pk; i++)
+                    {
+                        ledger.Bought(HerdKind.Pack);
+                        buyPack--;
+                        reserved--;
+                        Assert.True(ledger.Herd <= men);
+                    }
+                    int hd = Math.Min(buyHerd, rnd.Next(0, buyHerd + 1));
+                    for (int i = 0; i < hd; i++)
+                    {
+                        ledger.Bought(HerdKind.Livestock);
+                        buyHerd--;
+                        reserved--;
+                        Assert.True(ledger.Herd <= men);
+                    }
+                }
+                Assert.True(ledger.Herd + reserved <= men);
+            }
+        }
+
+        [Fact]
+        public void Ledger_BoughtAndSold_MoveTheFigures()
+        {
+            var l = new HerdLedger(2, 3, 1);
+            l.Bought(HerdKind.Livestock);
+            l.Bought(HerdKind.Pack);
+            l.Sold(HerdKind.Livestock);
+            l.Sold(HerdKind.Livestock);
+            l.Sold(HerdKind.Pack);
+            Assert.Equal(2, l.Livestock);
+            Assert.Equal(2, l.Pack);
+            Assert.Equal(1, l.ExcessMounts);
+            Assert.Equal(5, l.Herd);
+        }
+
+        // ---- price impact ----
+
+        [Fact]
+        public void SellPriceAt_FirstUnitIsExact()
+        {
+            Assert.Equal(159, LivestockTrade.SellPriceAt(159, 0));
+        }
+
+        [Fact]
+        public void SellPriceAt_IsBelowTheMeasuredCowAndSheepPoints()
+        {
+            Assert.True(LivestockTrade.SellPriceAt(159, 11) <= 108);
+            Assert.True(LivestockTrade.SellPriceAt(137, 19) <= 66);
+            Assert.Equal((int)Math.Floor(159 * Math.Pow(0.96, 11)), LivestockTrade.SellPriceAt(159, 11));
+        }
+
+        // ---- travel days and margin ----
+
+        [Fact]
+        public void TravelDays_DistanceOverSpeedTimes24()
+        {
+            double days;
+            Assert.True(LivestockTrade.TryTravelDays(150.0, 5.0, 0.0, out days));
+            Assert.Equal(1.25, days, 9);
+        }
+
+        [Fact]
+        public void TravelDays_SpeedZero_UsesTheFallback()
+        {
+            double days;
+            Assert.True(LivestockTrade.TryTravelDays(120.0, 0.0, 5.0, out days));
+            Assert.Equal(1.0, days, 9);
+        }
+
+        [Fact]
+        public void TravelDays_NoSpeed_NoBuy()
+        {
+            double days;
+            Assert.False(LivestockTrade.TryTravelDays(150.0, 0.0, 0.0, out days));
+            Assert.False(LivestockTrade.TryTravelDays(150.0, -1.0, 0.0, out days));
+        }
+
+        [Fact]
+        public void Margin_SubtractsCapitalCostPerDay()
+        {
+            // 120 / 100 - 1 = 20 %, minus 1 % x 2 days
+            Assert.Equal(0.18, LivestockTrade.Margin(120, 0, 100, 2.0), 9);
+        }
+
+        [Fact]
+        public void Margin_FallsWithQueuePosition()
+        {
+            double a = LivestockTrade.Margin(159, 0, 81, 1.0);
+            double b = LivestockTrade.Margin(159, 5, 81, 1.0);
+            double c = LivestockTrade.Margin(159, 10, 81, 1.0);
+            Assert.True(a > b && b > c);
+        }
+
+        [Fact]
+        public void Margin_ExactlyAtMinimumBuys_OneBelowSkips()
+        {
+            var atMin = LivestockTrade.Decide(10, 0, 100, new[] { Offer(110) }, 10);
+            Assert.True(atMin.Buy);
+            var below = LivestockTrade.Decide(10, 0, 100, new[] { Offer(109) }, 10);
+            Assert.False(below.Buy);
+            Assert.Equal(LivestockSkip.MarginBelowMinimum, below.Skip);
+        }
+
+        [Fact]
+        public void Reference_IsSecondBest_OrTheOnlyOffer()
+        {
+            var best = Offer(200, 0, "Best");
+            var second = Offer(150, 0, "Second");
+            var third = Offer(110, 0, "Third");
+            var d = LivestockTrade.Decide(10, 0, 100, new[] { third, best, second }, 10);
+            Assert.True(d.Buy);
+            Assert.Equal("Second", d.Offer.Town);
+            Assert.Equal(0.5, d.Margin, 9);
+
+            var only = LivestockTrade.Decide(10, 0, 100, new[] { best }, 10);
+            Assert.Equal("Best", only.Offer.Town);
+        }
+
+        [Fact]
+        public void Reference_SecondBestBelowMinimum_NoBuyEvenWithAGreatBest()
+        {
+            var d = LivestockTrade.Decide(10, 0, 100, new[] { Offer(300), Offer(105) }, 10);
+            Assert.False(d.Buy);
+            Assert.Equal(LivestockSkip.MarginBelowMinimum, d.Skip);
+        }
+
+        [Fact]
+        public void NoOffers_NoBuy()
+        {
+            var d = LivestockTrade.Decide(10, 0, 100, new LivestockOffer[0], 10);
+            Assert.False(d.Buy);
+            Assert.Equal(LivestockSkip.NoOffer, d.Skip);
+        }
+
+        [Fact]
+        public void NoRoom_NoBuy_HerdFull()
+        {
+            var d = LivestockTrade.Decide(0, 0, 100, new[] { Offer(500) }, 10);
+            Assert.False(d.Buy);
+            Assert.Equal(LivestockSkip.HerdFull, d.Skip);
+        }
+
+        [Fact]
+        public void QueueAtMaxLot_NoBuy()
+        {
+            var offers = new[] { Offer(100000) };
+            Assert.True(LivestockTrade.Decide(50, LivestockTrade.MaxLotUnits - 1, 100, offers, 10).Buy);
+            var d = LivestockTrade.Decide(50, LivestockTrade.MaxLotUnits, 100, offers, 10);
+            Assert.False(d.Buy);
+            Assert.Equal(LivestockSkip.LotBeyondRange, d.Skip);
+        }
+
+        [Fact]
+        public void BuyPriceZeroOrLess_NoBuy()
+        {
+            Assert.False(LivestockTrade.Decide(5, 0, 0, new[] { Offer(100) }, 10).Buy);
+        }
+
+        // ---- lot plan ----
+
+        [Fact]
+        public void PlanLot_StopsAtFirstUnitBelowMargin()
+        {
+            var plan = LivestockTrade.PlanLot(0, 81, 100, 100, 100000, new[] { Offer(159, 1.25) }, 10, 0, 0);
+            Assert.False(plan.Skipped);
+            Assert.InRange(plan.Units, 1, 14);   // buy impact 1 % per unit stops it earlier than the live gate
+            var next = LivestockTrade.Decide(100, plan.Units, (int)Math.Round(81 * Math.Pow(1.01, plan.Units)), new[] { Offer(159, 1.25) }, 10);
+            Assert.False(next.Buy);
+        }
+
+        [Fact]
+        public void PlanLot_CappedByRoomStockGold()
+        {
+            var offers = new[] { Offer(1000) };
+            Assert.Equal(3, LivestockTrade.PlanLot(0, 100, 3, 50, 100000, offers, 10, 0, 0).Units);
+            Assert.Equal(4, LivestockTrade.PlanLot(0, 100, 50, 4, 100000, offers, 10, 0, 0).Units);
+            Assert.Equal(2, LivestockTrade.PlanLot(0, 100, 50, 50, 250, offers, 10, 0, 0).Units);
+            Assert.Equal(LivestockTrade.MaxLotUnits, LivestockTrade.PlanLot(0, 100, 99, 99, 1000000, offers, 10, 0, 0).Units);
+        }
+
+        [Fact]
+        public void PlanLot_QueueShortensTheLot()
+        {
+            var offers = new[] { Offer(1000) };
+            Assert.Equal(LivestockTrade.MaxLotUnits - 5, LivestockTrade.PlanLot(5, 100, 99, 99, 1000000, offers, 10, 0, 0).Units);
+        }
+
+        [Fact]
+        public void PlanLot_BelowMinProfitFloor_Skips()
+        {
+            var offers = new[] { Offer(130) };   // 3 units at ~30 % of 100 = about 70 gold
+            var ok = LivestockTrade.PlanLot(0, 100, 3, 3, 10000, offers, 10, 50, 0);
+            Assert.False(ok.Skipped);
+            var skip = LivestockTrade.PlanLot(0, 100, 3, 3, 10000, offers, 10, 500, 0);
+            Assert.True(skip.Skipped);
+            Assert.Equal(500, skip.Floor);
+            Assert.True(skip.ExpectedProfit < 500);
+            // the percent-of-gold floor counts too
+            Assert.True(LivestockTrade.PlanLot(0, 100, 3, 3, 10000, offers, 10, 0, 10).Skipped);   // 10 % of 10000 = 1000
+        }
+
+        [Fact]
+        public void PlanLot_BothFloorsZero_RuleOff()
+        {
+            var plan = LivestockTrade.PlanLot(0, 100, 3, 3, 10000, new[] { Offer(111) }, 10, 0, 0);
+            Assert.False(plan.Skipped);
+            Assert.Equal(0, plan.Floor);
+            Assert.True(plan.Units >= 1);
+        }
+
+        [Fact]
+        public void PlanLot_NoUnitPasses_ReportsTheUnitSkip()
+        {
+            var plan = LivestockTrade.PlanLot(0, 100, 5, 5, 10000, new[] { Offer(101) }, 10, 0, 0);
+            Assert.True(plan.Skipped);
+            Assert.Equal(0, plan.Units);
+            Assert.Equal(LivestockSkip.MarginBelowMinimum, plan.Skip);
+        }
+
+        // ---- sell side ----
+
+        [Fact]
+        public void SellTrigger_AtMargin_Sells_OneBelowKeeps()
+        {
+            Assert.True(LivestockTrade.PriceAllowsSale(110, 100, 10, false));
+            Assert.False(LivestockTrade.PriceAllowsSale(109, 100, 10, true));
+        }
+
+        [Fact]
+        public void SellTrigger_NoRecord_UsesGenericRule()
+        {
+            Assert.True(LivestockTrade.PriceAllowsSale(50, 0, 10, true));
+            Assert.False(LivestockTrade.PriceAllowsSale(500, 0, 10, false));
+        }
+
+        [Theory]
+        [InlineData(5, 5, false)]
+        [InlineData(6, 5, true)]
+        [InlineData(0, 0, false)]
+        [InlineData(1, 0, true)]
+        public void MayLeaveForPrice_IsUnitExact(int livestockBefore, int keep, bool expected)
+        {
+            Assert.Equal(expected, LivestockTrade.MayLeaveForPrice(livestockBefore, keep));
+        }
+
+        [Theory]
+        [InlineData(5, false, 30, 5)]
+        [InlineData(5, true, 30, 30)]
+        [InlineData(40, true, 30, 40)]
+        public void KeepFloor_IsReserveOrHerdTarget(int reserve, bool buyLivestock, int target, int expected)
+        {
+            Assert.Equal(expected, LivestockTrade.KeepFloor(reserve, buyLivestock, target));
+        }
+
+        [Fact]
+        public void WorkedExample_Cow81To159_Buys14Units()
+        {
+            // distance 150, speed 5 -> 1.25 days; unit q is bought while 159 * 0.96^q >= 81 * 1.1125
+            double days;
+            Assert.True(LivestockTrade.TryTravelDays(150.0, 5.0, 0.0, out days));
+            var offers = new List<LivestockOffer> { Offer(159, days, "Sanala") };
+            int bought = 0;
+            while (LivestockTrade.Decide(100, bought, 81, offers, 10).Buy)
+            {
+                bought++;
+            }
+            Assert.Equal(14, bought);
+        }
+    }
+}

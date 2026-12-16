@@ -328,6 +328,22 @@ namespace SpeedTradingTests
         // ---- Persistence ----
 
         [Fact]
+        public void LivestockForTrade_RoundTripsThroughTheHistory()
+        {
+            var history = new TradeReportHistory();
+            var recorder = new TradeReportRecorder();
+            recorder.Begin("Town", 5, false, 1000, 10f, 5f);
+            recorder.RecordUnit(ReportAction.Bought, "k1", "cow", "Cow", 80, ReportReason.LivestockForTrade);
+            history.Add(recorder.Close(920, 10f, 100f, 5f, false));
+
+            TradeReportHistory copy = TradeReportHistory.Deserialize(history.Serialize());
+
+            Assert.Equal(ReportReason.LivestockForTrade, copy.Reports[0].Lines[0].Reason);
+            Assert.Equal("{=AutoTrader_Report_Reason_LivestockForTrade}Livestock for resale",
+                ReportTexts.ReasonText(ReportReason.LivestockForTrade));
+        }
+
+        [Fact]
         public void Serialize_RoundTripKeepsEverything()
         {
             var history = new TradeReportHistory();

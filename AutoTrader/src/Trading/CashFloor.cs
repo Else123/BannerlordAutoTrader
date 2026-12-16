@@ -286,7 +286,7 @@ namespace AutoTrader.Trading
 
         /// <summary>
         /// Purchases made for convenience rather than need: hardwood restock, smelt fodder, riding mounts for
-        /// speed. They wait until the gold is back at 2C. Pack animals (overload rule), livestock and resale stay as they are.
+        /// speed. They wait until the gold is back at 2C. Pack animals (overload rule), livestock (herd and trade) and resale stay as they are.
         /// </summary>
         public static bool IsDiscretionary(ReportReason buyReason)
         {
