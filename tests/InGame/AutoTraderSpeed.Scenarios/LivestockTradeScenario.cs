@@ -154,6 +154,7 @@ namespace AutoTraderSpeed.Scenarios
                 rig.SeededRefs = refs.ToDictionary(r => r, r => new ItemRoster(r.ItemRoster));
                 rig.BuyBase = buyBase;
                 rig.RefBase = refBase;
+                rig.RefCowsBefore = new Dictionary<Settlement, int>(refCows);
                 ctx.Log("seeded: buy town cow price " + buyBase.ToString("0", CultureInfo.InvariantCulture) + " -> " + MarketPrice(buy, cow, false).ToString("0", CultureInfo.InvariantCulture)
                     + " (stock " + buyCows + " -> " + buy.ItemRoster.GetItemNumber(cow) + "); dear towns sell price " + string.Join(", ", refs.Select(r =>
                         r.StringId + " " + refBase[r].ToString("0", CultureInfo.InvariantCulture) + " -> " + MarketPrice(r, cow, true).ToString("0", CultureInfo.InvariantCulture))));
@@ -263,15 +264,18 @@ namespace AutoTraderSpeed.Scenarios
             double reference = ratios.Count > 1 ? ratios[1] : 0;
             double minDays = offers.Min(o => o.Days);
             double maxDays = offers.Max(o => o.Days);
-            // A dear town that already had no cows keeps its price (the seeding removes nothing there), so: none cheaper, at least one dearer.
-            bool moved = buyPrice < rig.BuyBase && offers.All(o => o.Sell >= rig.RefBase[o.Town]) && offers.Any(o => o.Sell > rig.RefBase[o.Town]);
+            // A dear town that already had no cows keeps its price (the seeding removes nothing there), so: none cheaper, and at least one
+            // dearer unless every dear town was already without cows (then the market was dear before; the reference ratio still has to hold).
+            bool refsWereEmpty = offers.All(o => rig.RefCowsBefore[o.Town] == 0);
+            bool moved = buyPrice < rig.BuyBase && offers.All(o => o.Sell >= rig.RefBase[o.Town])
+                && (offers.Any(o => o.Sell > rig.RefBase[o.Town]) || refsWereEmpty);
             ctx.Log("a before: men " + men + ", cap " + cap + ", gold " + Hero.MainHero.Gold + ", wage reserve W " + wage + ", speed " + speed.ToString("0.00", CultureInfo.InvariantCulture)
                 + ", buy price " + buyPrice.ToString("0", CultureInfo.InvariantCulture) + ", offers " + string.Join("; ", offers.Select(o => o.Town.StringId + " sell " + o.Sell.ToString("0", CultureInfo.InvariantCulture)
                     + " days " + o.Days.ToString("0.00", CultureInfo.InvariantCulture))));
             ctx.Check("a.premise", men == MenA && offers.Count >= 2 && moved && reference >= MinReferenceRatio && minDays >= 0.1 && maxDays <= 15,
                 "50 members, >= 2 offers, seeded prices moved (buy cheaper, no dear town cheaper and at least one dearer than before), second-best reference first-unit sell / buy >= " + MinReferenceRatio
                 + ", days of nearest and farthest offer within 0.1-15",
-                "members " + men + ", offers " + offers.Count + ", prices moved " + moved + " (buy " + buyPrice.ToString("0", CultureInfo.InvariantCulture) + " vs base " + rig.BuyBase.ToString("0", CultureInfo.InvariantCulture)
+                "members " + men + ", offers " + offers.Count + ", prices moved " + moved + (refsWereEmpty ? " (dear towns had no cows before seeding)" : string.Empty) + " (buy " + buyPrice.ToString("0", CultureInfo.InvariantCulture) + " vs base " + rig.BuyBase.ToString("0", CultureInfo.InvariantCulture)
                 + "), reference ratio " + reference.ToString("0.00", CultureInfo.InvariantCulture) + ", days " + minDays.ToString("0.00", CultureInfo.InvariantCulture) + "-" + maxDays.ToString("0.00", CultureInfo.InvariantCulture));
 
             var run = new RunResult();
@@ -413,13 +417,17 @@ namespace AutoTraderSpeed.Scenarios
             }
         }
 
-        // B: a minimum margin above everything A saw buys nothing.
+        // B: no livestock is bought below the minimum margin. The minimum is set above everything A saw (best + 5), so normally
+        // nothing is bought; when the market offers more than the MCM maximum allows (best + 5 > 200), the minimum is 200 and every
+        // buy must carry a margin of at least 200 %.
         private static IEnumerable<ScenarioStep> PhaseB(Rig rig)
         {
             IScenarioContext ctx = rig.Ctx;
             int best = rig.BestMargin ?? -1;
             int margin = Math.Min(200, best + 5);
-            ctx.Check("b.premise", best >= 0 && best + 5 <= 200, "A saw a best margin, and best + 5 fits the MCM range (0-200)", "best margin " + best + "%, minimum " + margin + "%");
+            bool aboveAll = best + 5 <= 200;
+            ctx.Check("b.premise", best >= 0, "A saw a best margin", "best margin " + best + "%, minimum " + margin + "%"
+                + (aboveAll ? " (above everything A saw)" : " (MCM maximum; the market offers more)"));
             ConfigureSettings(rig, margin, Buffer);
             PrepareParty(rig, MenA, GoldA, true);
             var run = new RunResult();
@@ -436,7 +444,17 @@ namespace AutoTraderSpeed.Scenarios
             List<ProofEntry> buys = ParseProof(run.Log).Where(p => p.Buying && p.Reason == "LivestockForTrade").ToList();
             List<ReportLine> lines = run.Report.Lines.Where(l => l.Action == ReportAction.Bought && l.Reason == ReportReason.LivestockForTrade).ToList();
             bool skip = run.Log.Split('\n').Any(l => l.Contains("[livestock] skip") && l.Contains("margin below minimum"));
-            ctx.Check("b.nothing-bought", buys.Count == 0 && lines.Count == 0, "no LivestockForTrade line (report and proof log) at minimum margin " + margin + "%", "report " + Describe(lines) + ", proof " + buys.Count);
+            if (aboveAll)
+            {
+                ctx.Check("b.nothing-bought", buys.Count == 0 && lines.Count == 0, "no LivestockForTrade line (report and proof log) at minimum margin " + margin + "%", "report " + Describe(lines) + ", proof " + buys.Count);
+            }
+            else
+            {
+                bool allAtMinimum = buys.All(p => p.Margin.HasValue && p.Margin.Value >= margin);
+                ctx.Check("b.nothing-bought", allAtMinimum && lines.Sum(l => l.Quantity) == buys.Sum(p => p.Quantity),
+                    "every LivestockForTrade [buy] line has margin >= " + margin + "% (MCM maximum) and the report shows the same units",
+                    "proof " + (buys.Count == 0 ? "none" : string.Join(" | ", buys.Select(p => p.Text))) + "; report " + Describe(lines));
+            }
             ctx.Check("b.skip-logged", skip, "a '[livestock] skip ... margin below minimum' debug line", skip ? "found" : "none");
         }
 
@@ -611,6 +629,7 @@ namespace AutoTraderSpeed.Scenarios
             public Dictionary<Settlement, ItemRoster> SeededRefs;
             public double BuyBase;
             public Dictionary<Settlement, double> RefBase;
+            public Dictionary<Settlement, int> RefCowsBefore;
             public int BuyGold;
             public FixedTroops Troops;
             public int? BestMargin;
