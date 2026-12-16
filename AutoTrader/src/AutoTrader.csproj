@@ -233,6 +233,8 @@
     <Compile Include="CashFloorApi.cs" />
     <Compile Include="Trading\SellRules.cs" />
     <Compile Include="Trading\TradeBuffer.cs" />
+    <Compile Include="Trading\WorkshopPlanner.cs" />
+    <Compile Include="Trading\WorkshopLedger.cs" />
     <Compile Include="Warehouse\ConsignmentPlanner.cs" />
     <Compile Include="Warehouse\DepositLedger.cs" />
     <Compile Include="Warehouse\DepositUndoPlanner.cs" />

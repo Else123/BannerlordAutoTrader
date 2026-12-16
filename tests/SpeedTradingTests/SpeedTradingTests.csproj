@@ -41,6 +41,8 @@
     <Compile Include="..\..\AutoTrader\src\Trading\FoodRunLog.cs" Link="Trading\FoodRunLog.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\SellRules.cs" Link="Trading\SellRules.cs" />
     <Compile Include="..\..\AutoTrader\src\Trading\TradeBuffer.cs" Link="Trading\TradeBuffer.cs" />
+    <Compile Include="..\..\AutoTrader\src\Trading\WorkshopPlanner.cs" Link="Trading\WorkshopPlanner.cs" />
+    <Compile Include="..\..\AutoTrader\src\Trading\WorkshopLedger.cs" Link="Trading\WorkshopLedger.cs" />
     <Compile Include="..\..\AutoTrader\src\Menu\MenuPlacement.cs" Link="Menu\MenuPlacement.cs" />
     <Compile Include="..\..\AutoTrader\src\Menu\MenuOptionAnchors.cs" Link="Menu\MenuOptionAnchors.cs" />
     <Compile Include="..\..\AutoTrader\src\Report\ReportReason.cs" Link="Report\ReportReason.cs" />
