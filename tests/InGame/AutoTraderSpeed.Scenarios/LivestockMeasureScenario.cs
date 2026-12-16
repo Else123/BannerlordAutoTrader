@@ -22,7 +22,7 @@ namespace AutoTraderSpeed.Scenarios
     /// autotrader.livestock-measure (T-0650): a MEASUREMENT, no product assertions. Every check passes when the measurement
     /// was taken (premise holds, value read); the measured numbers are in the check's <c>actual</c> and in the log. The only
     /// expectation checks are the M1 formula and the "animals weigh nothing on land" reading, both from the research.
-    /// M1 herd speed penalty: parties of 20 and 60 men (mid-tier infantry, no mounts), 0/10/30/60 cows and 30 sheep in the
+    /// M1 herd speed penalty: parties of 20 and 60 men (mid-tier infantry on foot; only the hero may ride), 0/10/30/60 cows and 30 sheep in the
     /// roster; per case the model's base speed (<c>CalculateBaseSpeed</c>, live, no cache write), its explanation lines, the
     /// final speed, the herd line, inventory capacity, carried weight, food and the loss against the same men without animals,
     /// compared with max(-0.8, -0.3 * (herd - men) / men) of the base speed.
@@ -200,8 +200,9 @@ namespace AutoTraderSpeed.Scenarios
                 int men = party.MemberRoster.TotalManCount;
                 int foot = party.Party.NumberOfMenWithoutHorse;
                 string tag = "m1.men" + target;
-                ctx.Check(tag + ".premise", men == target && foot == men,
-                    "men == " + target + " and all on foot (no mounts)",
+                int heroRides = Hero.MainHero.CharacterObject.IsMounted ? 1 : 0;
+                ctx.Check(tag + ".premise", men == target && foot == men - heroRides,
+                    "men == " + target + " and all troops on foot (only the hero may ride; the herd penalty counts men, not mounts)",
                     "men " + men + ", foot " + foot + ", with horse " + party.Party.NumberOfMenWithHorse + ", wounded " + party.MemberRoster.TotalWounded
                     + ", attached parties " + party.AttachedParties.Count);
 
