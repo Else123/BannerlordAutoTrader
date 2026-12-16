@@ -283,7 +283,7 @@ namespace SpeedTradingTests
         {
             var plan = LivestockTrade.PlanLot(0, 81, 100, 100, 100000, new[] { Offer(159, 1.25) }, 10, 0, 0);
             Assert.False(plan.Skipped);
-            Assert.InRange(plan.Units, 1, 14);   // buy impact 1 % per unit stops it earlier than the live gate
+            Assert.Equal(6, plan.Units);   // the live gate stops after 7 (q 0..6); the 1 % buy impact per unit stops the plan one unit earlier
             var next = LivestockTrade.Decide(100, plan.Units, (int)Math.Round(81 * Math.Pow(1.01, plan.Units)), new[] { Offer(159, 1.25) }, 10);
             Assert.False(next.Buy);
         }
