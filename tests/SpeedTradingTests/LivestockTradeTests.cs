@@ -129,7 +129,44 @@ namespace SpeedTradingTests
         {
             Assert.True(LivestockTrade.SellPriceAt(159, 11) <= 108);
             Assert.True(LivestockTrade.SellPriceAt(137, 19) <= 66);
-            Assert.Equal((int)Math.Floor(159 * Math.Pow(0.96, 11)), LivestockTrade.SellPriceAt(159, 11));
+            Assert.Equal((int)Math.Floor(159 * Math.Pow(12.0, -LivestockTrade.SellImpactExponent) + 1e-9), LivestockTrade.SellPriceAt(159, 11));
+        }
+
+        [Theory]
+        [InlineData(283, 4, 186)]
+        [InlineData(283, 9, 153)]
+        [InlineData(267, 9, 148)]
+        [InlineData(131, 4, 93)]
+        [InlineData(131, 9, 77)]
+        [InlineData(131, 19, 63)]
+        [InlineData(96, 4, 67)]
+        [InlineData(96, 9, 56)]
+        [InlineData(96, 19, 46)]
+        [InlineData(90, 4, 64)]
+        [InlineData(90, 9, 53)]
+        [InlineData(90, 19, 43)]
+        public void SellPriceAt_IsAtOrBelowTheM4HighPricePoints(int first, int queue, int measuredLast)
+        {
+            // last-unit sell prices measured in rig job 20261216-011020-a758 (M4, high-price towns)
+            Assert.True(LivestockTrade.SellPriceAt(first, queue) <= measuredLast);
+        }
+
+        [Theory]
+        [InlineData(283, 10, 1940)]
+        [InlineData(271, 5, 1074)]
+        [InlineData(131, 10, 953)]
+        [InlineData(133, 20, 1642)]
+        [InlineData(96, 5, 395)]
+        [InlineData(96, 20, 1192)]
+        [InlineData(64, 20, 1037)]
+        public void LotRevenue_IsAtOrBelowTheM4MeasuredRevenue(int first, int size, int measuredRevenue)
+        {
+            int revenue = 0;
+            for (int q = 0; q < size; q++)
+            {
+                revenue += LivestockTrade.SellPriceAt(first, q);
+            }
+            Assert.True(revenue <= measuredRevenue, "model " + revenue + " > measured " + measuredRevenue);
         }
 
         // ---- travel days and margin ----
@@ -246,7 +283,7 @@ namespace SpeedTradingTests
         {
             var plan = LivestockTrade.PlanLot(0, 81, 100, 100, 100000, new[] { Offer(159, 1.25) }, 10, 0, 0);
             Assert.False(plan.Skipped);
-            Assert.InRange(plan.Units, 1, 14);   // buy impact 1 % per unit stops it earlier than the live gate
+            Assert.Equal(6, plan.Units);   // the live gate stops after 7 (q 0..6); the 1 % buy impact per unit stops the plan one unit earlier
             var next = LivestockTrade.Decide(100, plan.Units, (int)Math.Round(81 * Math.Pow(1.01, plan.Units)), new[] { Offer(159, 1.25) }, 10);
             Assert.False(next.Buy);
         }
@@ -271,7 +308,7 @@ namespace SpeedTradingTests
         [Fact]
         public void PlanLot_BelowMinProfitFloor_Skips()
         {
-            var offers = new[] { Offer(130) };   // 3 units at ~30 % of 100 = about 70 gold
+            var offers = new[] { Offer(160) };   // 3 units sell for 160, 131, 117 against 100..102 = about 100 gold
             var ok = LivestockTrade.PlanLot(0, 100, 3, 3, 10000, offers, 10, 50, 0);
             Assert.False(ok.Skipped);
             var skip = LivestockTrade.PlanLot(0, 100, 3, 3, 10000, offers, 10, 500, 0);
@@ -336,9 +373,9 @@ namespace SpeedTradingTests
         }
 
         [Fact]
-        public void WorkedExample_Cow81To159_Buys14Units()
+        public void WorkedExample_Cow81To159_Buys7Units()
         {
-            // distance 150, speed 5 -> 1.25 days; unit q is bought while 159 * 0.96^q >= 81 * 1.1125
+            // distance 150, speed 5 -> 1.25 days; unit q is bought while 159 * (1+q)^-0.28 >= 81 * 1.1125 (q=6: 92, q=7: 88)
             double days;
             Assert.True(LivestockTrade.TryTravelDays(150.0, 5.0, 0.0, out days));
             var offers = new List<LivestockOffer> { Offer(159, days, "Sanala") };
@@ -347,7 +384,7 @@ namespace SpeedTradingTests
             {
                 bought++;
             }
-            Assert.Equal(14, bought);
+            Assert.Equal(7, bought);
         }
 
         [Fact]

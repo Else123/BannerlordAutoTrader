@@ -12,6 +12,8 @@
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
+    <!-- The PDB ships with the mod: map the build folder so DLL, PDB and stack traces hold no local user path (tests/Check-NoUserPaths.ps1). -->
+    <PathMap>$(MSBuildProjectDirectory)=AutoTraderSpeed</PathMap>
     <ModVersion>1.5.7</ModVersion>
     <NuGetPackageImportStamp>
     </NuGetPackageImportStamp>
