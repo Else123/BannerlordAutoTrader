@@ -3,7 +3,7 @@
 Legend: `[V-SRC]` read in this repo (file:member), `[A]` assumption not verified in code, `[OPEN]` must be checked before the step that depends on it.
 Origin: livestock research T-0650 (rig scenario `autotrader.livestock-measure`, commit b0e5695). Ticket id of the build task not given `[A]`.
 
-Status: requirements decided by the coordinator 2026-12-16 (binding, see "Requirements"); decisions D1-D9 below are the architect's recommendation, waiting for Gate 2.
+Status: requirements decided by the coordinator 2026-12-16 (binding, see "Requirements"); decisions D1-D9 taken at Gate 2; built and merged (main fddab7f), all acceptance criteria verified.
 
 ## Problem
 
@@ -172,22 +172,22 @@ Group "5. Animals" (`AnimalsGroup`), after `KeepLivestockReserve` (Order 9):
 
 ## Acceptance criteria
 
-- [ ] AK1 "Trade livestock" exists in MCM, default ON, EN and DE text (`new AutoTraderMcmSettings().TradeLivestock == true`; `LocalizationKeysTests`).
-- [ ] AK2 Hard cap: for any start state and any sequence of buys (trade, herd budget, pack animals; two passes) the ledger herd never exceeds `men`, and trade stops at `men - band` (buffer 0: exactly `men`). a) unit property test; b) rig: after each run the roster herd (vanilla formula) is `<= men` and equals the `herd=` figure of the last livestock `[buy]` line (the ledger agrees with the roster; closes the `[A]` on men and roster liveness).
-- [ ] AK3 Counting: existing livestock, pack animals and mounts beyond the foot soldiers count; pending pack and herd budgets are reserved (unit tests).
-- [ ] AK4 No buy without margin: a margin below the minimum buys nothing, exactly at it buys; no offer in range buys nothing (unit; rig B).
-- [ ] AK5 Impact: the unit at queue position `q` is valued `floor(s * 0.96^q)`; the lot stops at the first unit below the minimum margin, never beyond 20 units of one item; the constants stay below the measured cow and sheep points (unit).
-- [ ] AK6 Capital cost: `net = relative profit - 1 % x days`, `days = distance / (speed x 24)`; speed 0 falls back to the model speed, still 0 buys nothing (unit); the proof line shows `days=`.
-- [ ] AK7 Same profit rules: the planned lot must reach `MinResaleProfit.Floor`; both settings 0 turn it off; the skip is logged like a resale skip (unit).
-- [ ] AK8 Cash floor: the wage reserve is never spent (gold after the run >= W), after a release only gold above 2C, food-only mode buys no animal, not discretionary (unit `CashFloorTests`; rig G).
-- [ ] AK9 Grain reserve unaffected: a party holding trade livestock still buys grain up to `R` days from grain alone; no livestock line carries `GrainReserve`/`FoodStopgap`/`FoodReserveRestock`; `FoodReserve` and its tests unchanged and green (rig G).
-- [ ] AK10 Sell: trade units above `K` are sold at a town where the live per-unit price is >= average purchase x (1 + minimum margin), unit by unit, and the sale stops when the price falls below it; no sale below the margin (unit `SellGate`/`LivestockTrade`; rig D, E).
-- [ ] AK11 Herd keep: the first `K` animals never leave through the price logic (`NeededForHerd`), unit exact (unit).
-- [ ] AK12 HerdSurplus: formula unchanged, sold first and price blind, only for herd above `men`; trade purchases never create surplus; a party 5 over the cap sells exactly 5 (rig C, F).
-- [ ] AK13 Policy and switch: policy Keep or Junk buys no trade livestock; with "Trade livestock" off every existing livestock behaviour is unchanged (all existing `SellGateTests`, `BuyGateTests`, `PartySpeedAdvisorTests` and the scenario `autotrader.budget-damping` stay green unmodified).
-- [ ] AK14 Proof log: livestock `[buy]` and `[sell]` lines carry `reason=`, `herd=H/M`, `margin=`; other goods' lines are unchanged (`ProofLogTests`).
-- [ ] AK15 Report reason `LivestockForTrade` EN/DE, round trip through the history (`ATR3`), an unknown name still reads as `None`.
-- [ ] AK16 No savegame data, no Harmony patch, mod and scenario build exit 0, all unit tests green.
+- [x] AK1 "Trade livestock" exists in MCM, default ON, EN and DE text (`new AutoTraderMcmSettings().TradeLivestock == true`; `LocalizationKeysTests`).
+- [x] AK2 Hard cap: for any start state and any sequence of buys (trade, herd budget, pack animals; two passes) the ledger herd never exceeds `men`, and trade stops at `men - band` (buffer 0: exactly `men`). a) unit property test; b) rig: after each run the roster herd (vanilla formula) is `<= men` and equals the `herd=` figure of the last livestock `[buy]` line (the ledger agrees with the roster; closes the `[A]` on men and roster liveness).
+- [x] AK3 Counting: existing livestock, pack animals and mounts beyond the foot soldiers count; pending pack and herd budgets are reserved (unit tests).
+- [x] AK4 No buy without margin: a margin below the minimum buys nothing, exactly at it buys; no offer in range buys nothing (unit; rig B).
+- [x] AK5 Impact: the unit at queue position `q` is valued `floor(s * 0.96^q)`; the lot stops at the first unit below the minimum margin, never beyond 20 units of one item; the constants stay below the measured cow and sheep points (unit).
+- [x] AK6 Capital cost: `net = relative profit - 1 % x days`, `days = distance / (speed x 24)`; speed 0 falls back to the model speed, still 0 buys nothing (unit); the proof line shows `days=`.
+- [x] AK7 Same profit rules: the planned lot must reach `MinResaleProfit.Floor`; both settings 0 turn it off; the skip is logged like a resale skip (unit).
+- [x] AK8 Cash floor: the wage reserve is never spent (gold after the run >= W), after a release only gold above 2C, food-only mode buys no animal, not discretionary (unit `CashFloorTests`; rig G).
+- [x] AK9 Grain reserve unaffected: a party holding trade livestock still buys grain up to `R` days from grain alone; no livestock line carries `GrainReserve`/`FoodStopgap`/`FoodReserveRestock`; `FoodReserve` and its tests unchanged and green (rig G).
+- [x] AK10 Sell: trade units above `K` are sold at a town where the live per-unit price is >= average purchase x (1 + minimum margin), unit by unit, and the sale stops when the price falls below it; no sale below the margin (unit `SellGate`/`LivestockTrade`; rig D, E).
+- [x] AK11 Herd keep: the first `K` animals never leave through the price logic (`NeededForHerd`), unit exact (unit).
+- [x] AK12 HerdSurplus: formula unchanged, sold first and price blind, only for herd above `men`; trade purchases never create surplus; a party 5 over the cap sells exactly 5 (rig C, F).
+- [x] AK13 Policy and switch: policy Keep or Junk buys no trade livestock; with "Trade livestock" off every existing livestock behaviour is unchanged (all existing `SellGateTests`, `BuyGateTests`, `PartySpeedAdvisorTests` and the scenario `autotrader.budget-damping` stay green unmodified).
+- [x] AK14 Proof log: livestock `[buy]` and `[sell]` lines carry `reason=`, `herd=H/M`, `margin=`; other goods' lines are unchanged (`ProofLogTests`).
+- [x] AK15 Report reason `LivestockForTrade` EN/DE, round trip through the history (`ATR3`), an unknown name still reads as `None`.
+- [x] AK16 No savegame data, no Harmony patch, mod and scenario build exit 0, all unit tests green.
 
 ## Test plan
 
@@ -234,7 +234,7 @@ Post-commands (as in the other specs): `dotnet test tests\SpeedTradingTests\Spee
 - **Scan cost.** One `GetNearbySellOffers()` scan per livestock stack per buy pass (cached), the same order as the sell pass today.
 - **Rig market seeding** assumes prices follow roster changes (premise of `m4.price-reacts`); a failed premise fails the scenario with a clear message instead of passing vacuously.
 
-## Open questions (for the coordinator)
+## Open questions (for the coordinator, decided at Gate 2)
 
 1. D5: stop at `men - band` (recommended) or exactly at `men`? Requirement 2 is met either way; the band avoids forced HerdSurplus sales after casualties.
 2. D3: margin gate replaces the generic price gate for trade livestock (recommended) or both in series?
@@ -249,5 +249,5 @@ Post-commands (as in the other specs): `dotnet test tests\SpeedTradingTests\Spee
 - Gate1: 2026-12-16 - requirements decided by the coordinator (problem and measurements T-0650).
 - Gate2: 2026-12-16 - decided by the owner under the standing approval, all recommendations taken: (1) stop at `men - band`, hard cap `men`; (2) the margin gate replaces the generic price gate for trade livestock; (3) second-best destination as reference; (4) capital cost 1 %/day as a named constant; (5) the `[A]` points are checked in the rig (A premise, AK2b); (6) accepted; (7) ticket T-0650 (AK4 covers the build).
 - Mode: normal
-- Welle 1: [ ] #1 [ ] #2 - Welle 2: [ ] #3 - Welle 3: [ ] #4
-- Written from reading the code only; nothing was built or run for this spec.
+- Welle 1: [x] #1 [x] #2 (1ffe162) - Welle 2: [x] #3 (aee5e05) - Welle 3: [x] #4 (b58428d; review fixes 88bf305, 87f3f66, fddab7f)
+- Verified 2026-12-16: unit tests 703 passed, 2 skipped; rig ATLT 20261216-021348-a651 51/51 and AT 20261216-021625-08bc 457/457, both on fddab7f.
