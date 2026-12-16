@@ -61,6 +61,9 @@ so the party is not overloaded). Resale and the total-food top-up (`FoodReserveR
 "MaxTotalCapacity" (default 90 %). Why: in rig long run 20261216-155950-8474 the party at Myzea carried 570 of 630; the 90 %
 budget was -3, so no grain fitted although 60 weight units were free and the reserve was short. `BuyGate.AvailableCapacity`
 and `BuyGate.UsesFullCapacity` hold the rule.
+The over-quota judgement (loss floor "Overloaded", warehouse `OverCargoQuota`) leaves out the reserve grain
+(min(grain held, reserve units) x unit weight, only while the restock is on and the daily food use is known), so reserve grain
+in the 90-100 % band never triggers loss sales or storing. `BuyGate.OverCargoQuota` holds the rule.
 
 ## MCM (Supplies)
 - New "Grain reserve (days)" (`KeepGrainDays`, 0-30, default 5, Order 3). 0 turns the reserve off.

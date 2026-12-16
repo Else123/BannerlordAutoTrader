@@ -1,3 +1,4 @@
+using System;
 using AutoTrader.Report;
 
 namespace AutoTrader.Trading
@@ -208,6 +209,17 @@ namespace AutoTrader.Trading
         {
             int percent = UsesFullCapacity(reason) ? 100 : usePercent;
             return inventoryCapacity * ((float)percent / 100.0f) - currentWeight;
+        }
+
+        /// <summary>
+        /// Whether the resale cargo is over the capacity budget. The protected reserve grain
+        /// (<paramref name="reserveGrainWeight"/>) is outside the resale quota, so it is left out of the weight: reserve
+        /// buys may fill the 90-100 % band without making resale goods look overloaded (loss floor, warehouse).
+        /// </summary>
+        public static bool OverCargoQuota(float inventoryCapacity, float currentWeight, int usePercent, float reserveGrainWeight)
+        {
+            return AvailableCapacity(inventoryCapacity, currentWeight - Math.Max(0f, reserveGrainWeight), usePercent,
+                ReportReason.ResaleProfit) < 0f;
         }
 
         /// <summary>

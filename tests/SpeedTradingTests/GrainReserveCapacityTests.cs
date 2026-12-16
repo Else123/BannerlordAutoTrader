@@ -62,6 +62,26 @@ namespace SpeedTradingTests
             Assert.False(BuyGate.FitsCargo(GrainWeight, BuyGate.AvailableCapacity(630f, 625f, 90, ReportReason.GrainReserve)));
         }
 
+        // Reserve grain in the 90-100 % band (resale room -3) is outside the resale quota.
+        [Fact]
+        public void OverCargoQuota_Myzea_ReserveGrainIsExempt()
+        {
+            Assert.False(BuyGate.OverCargoQuota(630f, 570f, 90, 60f));
+        }
+
+        [Fact]
+        public void OverCargoQuota_WithoutReserveExemption_IsOver()
+        {
+            Assert.True(BuyGate.OverCargoQuota(630f, 600f, 90, 0f));
+        }
+
+        [Fact]
+        public void OverCargoQuota_ResaleGoodsAloneAboveBudget_IsOverEvenWithReserve()
+        {
+            // 600 - 20 reserve = 580 of resale goods > 567.
+            Assert.True(BuyGate.OverCargoQuota(630f, 600f, 90, 20f));
+        }
+
         [Theory]
         [InlineData(ReportReason.GrainReserve, true)]
         [InlineData(ReportReason.FoodStopgap, true)]

@@ -28,6 +28,8 @@ namespace AutoTrader
         private float _availableInventoryCapacity;
         // Room for the reserve buys (grain reserve, food stopgap): the full capacity, not the MaxTotalCapacity share.
         private float _fullInventoryCapacity;
+        // Resale cargo is over the capacity budget, judged without the protected reserve grain (T-0663).
+        private bool _overCargoQuota;
         private int _availablePlayerGold;
         private int _availableMerchantGold;
 
@@ -315,6 +317,17 @@ namespace AutoTrader
             }, (TradeRunReport)null);
         }
 
+        // Weight of the grain the reserve protects: min(grain held, reserve units) x unit weight. 0 when the reserve is not
+        // active (restock off) or the daily food use is unknown, which keeps the plain quota.
+        private float ReserveGrainWeight()
+        {
+            if (!AutoTraderConfig.ResupplyValue || _foodUseUnknown)
+                return 0f;
+            int units = Math.Min(_logicConnector.GetGrainCount(),
+                FoodReserve.ReserveUnits(AutoTraderConfig.KeepGrainDaysValue, _dailyFoodUse));
+            return units * _logicConnector.GetGrainUnitWeight();
+        }
+
         private void UpdateAvailableInventoryCapacity()
         {
             float currentWeight = _logicConnector.GetCurrentWeight();
@@ -324,6 +337,8 @@ namespace AutoTrader
                 AutoTraderConfig.UseInventorySpaceValue, ReportReason.ResaleProfit);
             _fullInventoryCapacity = BuyGate.AvailableCapacity(inventoryCapacity, currentWeight,
                 AutoTraderConfig.UseInventorySpaceValue, ReportReason.GrainReserve);
+            _overCargoQuota = BuyGate.OverCargoQuota(inventoryCapacity, currentWeight, AutoTraderConfig.UseInventorySpaceValue,
+                ReserveGrainWeight());
             _lastWeight = currentWeight;
             _lastCapacity = inventoryCapacity;
             AutoTraderHelpers.PrintDebugMessage(" - actual availableInventoryCapacity: " + _availableInventoryCapacity.ToString());
@@ -1179,7 +1194,7 @@ namespace AutoTrader
                 return;
             }
 
-            bool overQuota = _availableInventoryCapacity < 0f;
+            bool overQuota = _overCargoQuota;
             AutoTraderHelpers.PrintDebugMessage(" - [warehouse] owned town: goldBlocked=" + _goldBlockedStacks.Count
                 + " priceBlocked=" + _priceBlockedStacks.Count + " overCargoQuota=" + overQuota);
 
@@ -2040,7 +2055,7 @@ namespace AutoTrader
         {
             MarketOffer best;
             LossFloorVerdict verdict = LossFloor.Evaluate(priceHere, averagePurchase, offers,
-                _availableInventoryCapacity < 0f,
+                _overCargoQuota,
                 new LossFloorSettings(AutoTraderConfig.NoLossSalesValue, AutoTraderConfig.LossFloorMarginPercentValue,
                     AutoTraderConfig.TransportPercentPer100DistanceValue),
                 out best);

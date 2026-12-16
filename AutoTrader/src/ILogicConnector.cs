@@ -80,6 +80,8 @@ namespace AutoTrader
         int GetCheapestFoodPrice();
         /// <summary>Units of grain in the main party's inventory (all stacks).</summary>
         int GetGrainCount();
+        /// <summary>Weight of one unit of grain.</summary>
+        float GetGrainUnitWeight();
         /// <summary>What buying one grain costs the player here; 0 when the merchant has none on sale. Valid once the trade screen is open.</summary>
         int GetGrainPrice();
         bool IsInOwnedTown();
