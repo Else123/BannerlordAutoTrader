@@ -57,6 +57,46 @@ namespace SpeedTradingTests
         }
 
         [Fact]
+        public void RoundTrip_KeepsTheWorkshopType()
+        {
+            var ledger = new WorkshopLedger();
+            ledger.SetWorkshop("town_S1", "brewery", new WorkshopState { AbarPermille = 5, LastEvalDay = 1, ShadowRhoPct = 25, LastChangeDay = 1, TypeId = "brewery" });
+            ledger.SetWorkshop("town_S1", "untyped", WorkshopState.Fresh);
+
+            WorkshopLedger back = WorkshopLedger.Parse(ledger.Serialize());
+
+            Assert.Null(back.DroppedReason);
+            Assert.Equal("brewery", back.GetWorkshop("town_S1", "brewery").TypeId);
+            Assert.Null(back.GetWorkshop("town_S1", "untyped").TypeId);
+            Assert.Equal(WorkshopState.Fresh, back.GetWorkshop("town_S1", "untyped"));
+        }
+
+        [Fact]
+        public void TypeChange_ResetsTheWorkshopToFresh()
+        {
+            var ledger = new WorkshopLedger();
+            ledger.SetWorkshop("town_S1", "w1", new WorkshopState { AbarPermille = 80, LastEvalDay = 9, ShadowRhoPct = 75, LastChangeDay = 3, TypeId = "brewery" });
+
+            Assert.Equal(75, ledger.GetWorkshop("town_S1", "w1", "brewery").ShadowRhoPct);
+            Assert.Equal(WorkshopState.Fresh, ledger.GetWorkshop("town_S1", "w1", "smithy"));
+            Assert.Equal(WorkshopState.Fresh, ledger.GetWorkshop("town_S1", "other", "brewery"));
+        }
+
+        [Fact]
+        public void RemoveWorkshopsExcept_DropsTheOnesNoLongerOwned()
+        {
+            var ledger = new WorkshopLedger();
+            ledger.SetWorkshop("a", "1", WorkshopState.Fresh);
+            ledger.SetWorkshop("b", "2", WorkshopState.Fresh);
+            ledger.SetWorkshop("c", "3", WorkshopState.Fresh);
+
+            int removed = ledger.RemoveWorkshopsExcept(new System.Collections.Generic.HashSet<string> { WorkshopLedger.WorkshopKey("b", "2") });
+
+            Assert.Equal(2, removed);
+            Assert.Equal(1, ledger.WorkshopCount);
+        }
+
+        [Fact]
         public void UnknownWorkshop_IsFresh()
         {
             WorkshopState s = new WorkshopLedger().GetWorkshop("x", "y");
@@ -106,7 +146,7 @@ namespace SpeedTradingTests
         [InlineData("4:ATW11:19:xxx")]                      // token runs past the end
         [InlineData("4:ATW11:01:01:0")]                     // data after the last entry
         [InlineData("4:ATW12:-1")]                          // negative count
-        [InlineData("4:ATW11:11:k1:01:13:2001:11:0")]       // share 200 is not valid
+        [InlineData("4:ATW11:11:k0:1:01:13:2001:11:0")]     // share 200 is not valid (key k, no type, abar 0, day 1, share 200, day 1)
         [InlineData("4:ATW11:01:11:t1:11:5")]               // visit gap of 0.5 days is below the minimum
         public void Corrupt_GivesAnEmptyLedgerAndAMessage(string data)
         {
@@ -134,7 +174,7 @@ namespace SpeedTradingTests
         [Fact]
         public void DuplicateKeys_AreCorrupt()
         {
-            string entry = "1:k1:01:11:01:1";   // key, abar 0, eval day 1, share 0, change day 1
+            string entry = "1:k0:1:01:11:01:1";   // key, no type, abar 0, eval day 1, share 0, change day 1
             WorkshopLedger ledger = WorkshopLedger.Parse("4:ATW1" + "1:2" + entry + entry + "1:0");
 
             Assert.Equal(0, ledger.WorkshopCount);

@@ -11,7 +11,7 @@ namespace AutoTrader
     /// This interface allows to exchange the actual source that provides the data for the autotrading logic.
     /// Initially this was done to make unittesting possible but right now it has only one implementation.
     /// </summary>
-    public interface ILogicConnector
+    public interface ILogicConnector : Trading.IWorkshopSource
     {
         bool IsCaravan { get; set; }
         bool IsBuying { get; set; }
@@ -133,8 +133,7 @@ namespace AutoTrader
         /// <summary>Name of the settlement traded in, or of the caravan party traded with; empty when neither.</summary>
         string GetTradePlaceName();
 
-        /// <summary>The current campaign day (whole days since the campaign start).</summary>
-        int GetCampaignDay();
+        // GetCampaignDay (whole days since the campaign start) comes from Trading.IWorkshopSource.
 
         /// <summary>
         /// On-screen note naming the goods held back this run because an active quest needs them
@@ -181,18 +180,7 @@ namespace AutoTrader
         bool IsCurrentVillage(int townId);
         float GetVillageItemPrice(int townId, bool isSelling);
 
-        // Workshops (T-0629 slice 1, shadow mode: read only)
-        /// <summary>
-        /// Guarded probe, once per session: the warehouse behaviour exists and its getters work on the first owned workshop.
-        /// Null when it passes (also when no workshop is owned yet, then it is tried again later); else the failure text.
-        /// </summary>
-        string ProbeWorkshops();
-
-        /// <summary>Plain values of every owned workshop. Throws on engine failures; a single unreadable town price is skipped.</summary>
-        IReadOnlyList<Trading.WorkshopSnapshot> ReadWorkshops();
-
-        /// <summary>StringId of the town the main party trades in; null in a caravan trade or outside a town.</summary>
-        string GetCurrentTownId();
+        // Workshops (T-0629 slice 1, shadow mode: read only): see Trading.IWorkshopSource.
 
         /// Helper Wrapper
         bool IsArmor();

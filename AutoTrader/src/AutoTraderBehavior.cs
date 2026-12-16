@@ -50,6 +50,7 @@ namespace AutoTrader
             _autoTraderLogic = autoTraderLogic;
             // The logic lives for the whole session: a new campaign must not see the previous campaign's ledger.
             _autoTraderLogic.WorkshopLedger = new WorkshopLedger();
+            _autoTraderLogic.ResetWorkshopSession();
             _pendingReport = new PendingTradeReport(_reportHistory, AutoTraderHelpers.PrintDebugMessage);
         }
 

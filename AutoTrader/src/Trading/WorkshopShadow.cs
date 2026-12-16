@@ -8,58 +8,86 @@ namespace AutoTrader.Trading
     /// Slice 1 of the workshop output share (T-0629, docs/SPEC-WORKSHOPS.md): per owned workshop and campaign day it
     /// asks the planner what AT would do and writes the proof log. SHADOW MODE: it only reads the game and never changes
     /// a workshop setting or moves an item. Any failure switches the feature off for the session; it never throws.
+    /// Engine-free: the game comes in through <see cref="IWorkshopSource"/>, the log through <see cref="IWorkshopLog"/>.
     /// </summary>
     public sealed class WorkshopShadow
     {
-        private readonly ILogicConnector _connector;
+        private readonly IWorkshopSource _source;
+        private readonly IWorkshopLog _log;
         private bool _off;
         private int _lastEvalDay = WorkshopState.None;
 
-        public WorkshopShadow(ILogicConnector connector)
+        public WorkshopShadow(IWorkshopSource source, IWorkshopLog log)
         {
-            _connector = connector;
+            _source = source;
+            _log = log;
             Ledger = new WorkshopLedger();
         }
 
         public WorkshopLedger Ledger { get; set; }
 
+        /// <summary>A new campaign or a loaded save starts: the day guard and what the source cached are forgotten.</summary>
+        public void ResetSession()
+        {
+            _lastEvalDay = WorkshopState.None;
+            try
+            {
+                _source.ResetWorkshopSession();
+            }
+            catch (Exception e)
+            {
+                SwitchOff("session reset", e);
+            }
+        }
+
         /// <summary>
         /// The daily evaluation of every owned workshop. <paramref name="floorKnown"/> is false before the first AT run of the
-        /// session: the band is then taken as Comfortable and the line says "band unknown".
+        /// session: the band is then taken as Comfortable and the line says "band unknown". A day before the last evaluated
+        /// one (an earlier save was loaded) is evaluated again; only the same day twice is skipped.
         /// </summary>
         public void EvaluateDay(long gold, int cashFloor, bool floorKnown)
         {
-            if (_off || !AutoTraderConfig.ManageWorkshopsValue)
+            if (_off || !_source.WorkshopsEnabled)
             {
                 return;
             }
             try
             {
-                string probe = _connector.ProbeWorkshops();
+                string probe = _source.ProbeWorkshops();
                 if (probe != null)
                 {
                     SwitchOff("probe failed: " + probe, null);
                     return;
                 }
 
-                int today = _connector.GetCampaignDay();
+                int today = _source.GetCampaignDay();
                 if (today == _lastEvalDay)
                 {
                     return;
                 }
 
-                IReadOnlyList<WorkshopSnapshot> workshops = _connector.ReadWorkshops();
+                IReadOnlyList<WorkshopSnapshot> workshops = _source.ReadWorkshops();
                 CashBand band = floorKnown ? CashFloor.BandOf(gold, cashFloor) : CashBand.Comfortable;
                 int evaluated = 0;
-                int wouldChange = 0;
+                int differ = 0;
+                int newChanges = 0;
                 int foreign = 0;
                 double profit = 0.0;
+                var ownedKeys = new HashSet<string>(StringComparer.Ordinal);
                 foreach (WorkshopSnapshot w in workshops)
                 {
+                    ownedKeys.Add(WorkshopLedger.WorkshopKey(w.SettlementId, w.Tag));
+                    if (w.ReadFailed)
+                    {
+                        continue;
+                    }
+
                     var input = new WorkshopPlanInput
                     {
                         Outputs = w.Outputs,
                         Capital = w.Capital,
+                        InitialCapital = w.InitialCapital,
+                        DailyExpense = w.DailyExpense,
                         DailyInputCost = w.DailyInputCost,
                         InputsFromWarehouse = w.InputsFromWarehouse,
                         VisitGapDays = Ledger.VisitGapDays(w.SettlementId),
@@ -69,24 +97,30 @@ namespace AutoTrader.Trading
                         Band = band,
                         DaysSinceVisit = Ledger.DaysSinceVisit(w.SettlementId, today),
                         Today = today,
-                        State = Ledger.GetWorkshop(w.SettlementId, w.Tag)
+                        State = Ledger.GetWorkshop(w.SettlementId, w.Tag, w.TypeId)
                     };
                     WorkshopPlan plan = WorkshopPlanner.Plan(input);
-                    Ledger.SetWorkshop(w.SettlementId, w.Tag, plan.NewState);
+                    WorkshopState stored = plan.NewState;
+                    stored.TypeId = w.TypeId;
+                    Ledger.SetWorkshop(w.SettlementId, w.Tag, stored);
 
                     evaluated++;
-                    wouldChange += plan.WouldChange ? 1 : 0;
+                    differ += plan.WouldChange ? 1 : 0;
+                    newChanges += plan.HeldChanged ? 1 : 0;
                     foreign += w.Foreign ? 1 : 0;
                     profit += plan.ExpectedProfitPerDayVsSellNow;
-                    AutoTraderHelpers.ProofLine(ProofLines.Workshop(w.TypeName, w.TownName, Pct(input.CurrentShare), Pct(plan.TargetShare),
+                    _log.ProofLine(ProofLines.Workshop(w.TypeName, w.TownName, Pct(input.CurrentShare), Pct(plan.TargetShare),
                         Pct(plan.HeldShare), plan.Advantage, plan.Abar, plan.ExpectedProfitPerDayVsSellNow, plan.Reason.ToString(),
-                        plan.ReasonText, !floorKnown));
+                        plan.ReasonText, !floorKnown, w.SkippedTowns));
                 }
+
+                // A workshop that was sold, lost or is not in the list any more keeps no state.
+                Ledger.RemoveWorkshopsExcept(ownedKeys);
 
                 _lastEvalDay = today;
                 if (evaluated > 0)
                 {
-                    AutoTraderHelpers.ProofLine(ProofLines.WorkshopsDay(today, evaluated, wouldChange, profit, foreign));
+                    _log.ProofLine(ProofLines.WorkshopsDay(today, evaluated, differ, newChanges, profit, foreign));
                 }
             }
             catch (Exception e)
@@ -95,19 +129,22 @@ namespace AutoTrader.Trading
             }
         }
 
-        /// <summary>Books AT's own trade run in the current town in the ledger (no workshop is evaluated).</summary>
+        /// <summary>
+        /// Books AT's own trade run in the current town in the ledger (no workshop is evaluated). It only writes the ledger,
+        /// so it also runs while the MCM switch is off: the visit rhythm is then right when the switch goes on again.
+        /// </summary>
         public void RecordVisit()
         {
-            if (_off || !AutoTraderConfig.ManageWorkshopsValue)
+            if (_off)
             {
                 return;
             }
             try
             {
-                string town = _connector.GetCurrentTownId();
+                string town = _source.GetCurrentTownId();
                 if (town != null)
                 {
-                    Ledger.RecordVisit(town, _connector.GetCampaignDay());
+                    Ledger.RecordVisit(town, _source.GetCampaignDay());
                 }
             }
             catch (Exception e)
@@ -120,15 +157,22 @@ namespace AutoTrader.Trading
         private void SwitchOff(string where, Exception e)
         {
             _off = true;
-            if (e != null)
+            try
             {
-                AutoTraderHelpers.LogError("WorkshopShadow " + where, e);
+                if (e != null)
+                {
+                    _log.Error("WorkshopShadow " + where, e);
+                }
+                else
+                {
+                    _log.ErrorText("WorkshopShadow " + where);
+                }
+                _log.Proof("workshop", "management off for this session (" + where + ")");
             }
-            else
+            catch (Exception)
             {
-                AutoTraderHelpers.LogErrorText("WorkshopShadow " + where);
+                // The log failing must not break the caller.
             }
-            AutoTraderHelpers.Proof("workshop", "management off for this session (" + where + ")");
         }
 
         private static int Pct(double share)

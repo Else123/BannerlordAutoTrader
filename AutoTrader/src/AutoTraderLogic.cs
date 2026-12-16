@@ -128,6 +128,7 @@ namespace AutoTrader
         private bool _cashFloorKnown;
         // Workshop output share, shadow mode (T-0629 slice 1).
         private readonly WorkshopShadow _workshops;
+        private bool _workshopDailyFailureLogged;
         // Gold below the food need with nothing left to release: only food is bought, from all the gold there is.
         private bool _foodOnly;
         private ReleaseTally _releaseTally = new ReleaseTally();
@@ -166,7 +167,7 @@ namespace AutoTrader
         {
             AutoTraderHelpers.PrintDebugMessage("####### AutoTrader Initialization #######");
             _logicConnector = logicConnector;
-            _workshops = new WorkshopShadow(logicConnector);
+            _workshops = new WorkshopShadow(logicConnector, new WorkshopLog());
         }
 
         public void OnApplicationTick()
@@ -198,6 +199,8 @@ namespace AutoTrader
             _availablePlayerGold = initialGold - _wageNeed;
             _foodNeed = 0;
             _cashFloor = _wageNeed;
+            // The workshop band needs a floor computed by THIS run: unknown again until ComputeCashFloor succeeds.
+            _cashFloorKnown = false;
             _foodOnly = false;
             _releaseTally = new ReleaseTally();
             _startBand = CashBand.Comfortable;
@@ -256,7 +259,6 @@ namespace AutoTrader
 
                 TradeScreenOpened = true;
                 ComputeCashFloor();
-                _cashFloorKnown = true;
                 // The reserve grain is only known once the daily food use is read above; without a buy before the
                 // first sale the flag would still be the one from the run start, judged without the reserve.
                 _overCargoQuota = BuyGate.OverCargoQuota(_lastCapacity, _lastWeight, AutoTraderConfig.UseInventorySpaceValue,
@@ -538,29 +540,53 @@ namespace AutoTrader
         }
 
         /// <summary>
+        /// A new campaign or a loaded save starts (TradeBehavior constructor): forgets what this session learned from the
+        /// previous campaign (workshop day guard, cached items, the cash floor of the last run).
+        /// </summary>
+        public void ResetWorkshopSession()
+        {
+            _cashFloorKnown = false;
+            _cashFloor = 0;
+            _workshops.ResetSession();
+        }
+
+        /// <summary>
         /// Shadow mode of the workshop output share, once per campaign day: plans every owned workshop and writes the proof
-        /// lines; changes nothing in the game. Never throws.
+        /// lines; changes nothing in the game. Never throws: a failure (also in the MCM refresh or the gold read) is logged
+        /// once per session and the daily evaluation is skipped.
         /// </summary>
         public void EvaluateWorkshopsDaily()
         {
-            // A switch changed in MCM since the last run counts from the next day on.
-            AutoTraderMcmSettings.Apply();
-            if (!AutoTraderConfig.ManageWorkshopsValue)
+            try
             {
-                return;
+                // A switch changed in MCM since the last run counts from the next day on.
+                AutoTraderMcmSettings.Apply();
+                if (!AutoTraderConfig.ManageWorkshopsValue)
+                {
+                    return;
+                }
+                _workshops.EvaluateDay(Hero.MainHero.Gold, _cashFloor, _cashFloorKnown);
             }
-            _workshops.EvaluateDay(Hero.MainHero.Gold, _cashFloor, _cashFloorKnown);
+            catch (Exception e)
+            {
+                if (!_workshopDailyFailureLogged)
+                {
+                    _workshopDailyFailureLogged = true;
+                    AutoTraderHelpers.LogError("AutoTraderLogic.EvaluateWorkshopsDaily", e);
+                }
+            }
         }
 
         private void ComputeCashFloor()
         {
-            RefreshCashFloor(true);
+            _cashFloorKnown = RefreshCashFloor(true);
             _startBand = CashFloor.BandOf(CurrentGold(), _cashFloor);
             int floor = _cashFloor;
             _reportGuard.Run("cash floor", () => _report.SetCashFloor(floor));
         }
 
-        private void RefreshCashFloor(bool initial)
+        // False when the food need could not be read and the floor fell back to the wage need.
+        private bool RefreshCashFloor(bool initial)
         {
             try
             {
@@ -589,6 +615,7 @@ namespace AutoTrader
                 AutoTraderHelpers.PrintDebugMessage("cash floor: " + (initial ? "start" : "recomputed") + " W=" + _wageNeed + " F=" + _foodNeed
                     + " C=" + _cashFloor + " band=" + CashFloor.BandOf(CurrentGold(), _cashFloor) + " gold=" + CurrentGold() + " foodDays=" + foodDays
                     + " grainDays=" + grainDays + " grainPrice=" + reservePrice);
+                return true;
             }
             catch (Exception e)
             {
@@ -599,6 +626,7 @@ namespace AutoTrader
                     _cashFloor = _wageNeed;
                 }
                 AutoTraderHelpers.PrintDebugMessage("cash floor: food need could not be read, using C=" + _cashFloor + ": " + e.ToString());
+                return false;
             }
         }
 

@@ -14,7 +14,19 @@ namespace SpeedTradingTests
                 "[workshop] Brewery (Sargot): share 0% -> target 50% (held 50%), A +8.2%, Abar +6.0%, stock vs sell now +12/day, "
                 + "reason StockingPays: stocking pays after transport and risk, shadow",
                 ProofLines.Workshop("Brewery", "Sargot", 0, 50, 50, 0.082, 0.06, 11.6, "StockingPays",
-                    "stocking pays after transport and risk", false));
+                    "stocking pays after transport and risk", false, 0));
+        }
+
+        [Fact]
+        public void Workshop_PartialTownsComeBeforeBandUnknownAndShadow()
+        {
+            Assert.Equal(
+                "[workshop] Brewery (Sargot): share 0% -> target 50% (held 50%), A +8.2%, Abar +6.0%, stock vs sell now +12/day, "
+                + "reason StockingPays: stocking pays after transport and risk, 3 partial, shadow",
+                ProofLines.Workshop("Brewery", "Sargot", 0, 50, 50, 0.082, 0.06, 11.6, "StockingPays",
+                    "stocking pays after transport and risk", false, 3));
+            Assert.EndsWith(", 1 partial, band unknown, shadow",
+                ProofLines.Workshop("Brewery", "Sargot", 0, 50, 50, 0.082, 0.06, 11.6, "StockingPays", "t", true, 1));
         }
 
         [Fact]
@@ -24,16 +36,16 @@ namespace SpeedTradingTests
                 "[workshop] Smithy (Varcheg): share 25% -> target 0% (held 25%), A -12.5%, Abar -3.0%, stock vs sell now -7/day, "
                 + "reason HoldActive: change postponed by the 7-day hold, band unknown, shadow",
                 ProofLines.Workshop("Smithy", "Varcheg", 25, 0, 25, -0.125, -0.03, -7.0, "HoldActive",
-                    "change postponed by the 7-day hold", true));
+                    "change postponed by the 7-day hold", true, 0));
         }
 
         [Fact]
         public void WorkshopsDay_SummarisesTheDay()
         {
-            Assert.Equal("[workshops] day 412: 3 evaluated, 1 would change, stock vs sell now +12/day, 0 foreign",
-                ProofLines.WorkshopsDay(412, 3, 1, 12.4, 0));
-            Assert.Equal("[workshops] day 5: 1 evaluated, 0 would change, stock vs sell now +0/day, 1 foreign",
-                ProofLines.WorkshopsDay(5, 1, 0, 0.0, 1));
+            Assert.Equal("[workshops] day 412: 3 evaluated, 2 differ from vanilla, 1 new shadow changes, stock vs sell now +12/day, 0 foreign",
+                ProofLines.WorkshopsDay(412, 3, 2, 1, 12.4, 0));
+            Assert.Equal("[workshops] day 5: 1 evaluated, 0 differ from vanilla, 0 new shadow changes, stock vs sell now +0/day, 1 foreign",
+                ProofLines.WorkshopsDay(5, 1, 0, 0, 0.0, 1));
         }
 
         [Fact]

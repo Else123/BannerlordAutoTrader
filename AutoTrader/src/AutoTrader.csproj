@@ -238,6 +238,7 @@
     <Compile Include="Trading\WorkshopLedger.cs" />
     <Compile Include="Trading\WorkshopSnapshot.cs" />
     <Compile Include="Trading\WorkshopShadow.cs" />
+    <Compile Include="Trading\WorkshopRules.cs" />
     <Compile Include="Warehouse\ConsignmentPlanner.cs" />
     <Compile Include="Warehouse\DepositLedger.cs" />
     <Compile Include="Warehouse\DepositUndoPlanner.cs" />

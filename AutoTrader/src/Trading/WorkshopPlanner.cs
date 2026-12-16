@@ -30,6 +30,9 @@ namespace AutoTrader.Trading
         /// <summary>AT has not been in the town for more than twice the visit gap: nobody collects the stock.</summary>
         Stale,
 
+        /// <summary>AT has never been in the town (no visit in the ledger): nobody collects the stock.</summary>
+        NeverVisited,
+
         /// <summary>The workshop's capital would fall too low to carry the market inputs until the next visit.</summary>
         CapitalGuard,
 
@@ -72,6 +75,12 @@ namespace AutoTrader.Trading
         /// <summary>I: the daily market cost of the inputs of paid productions.</summary>
         public double DailyInputCost;
 
+        /// <summary>The workshop's InitialCapital as the engine reports it (<see cref="WorkshopPlanner.DefaultInitialCapital"/> in tests).</summary>
+        public double InitialCapital;
+
+        /// <summary>The engine's daily expense of a workshop (<see cref="WorkshopPlanner.DefaultDailyExpense"/> in tests).</summary>
+        public double DailyExpense;
+
         /// <summary>The workshop takes its inputs from the warehouse (then the capital guard does not apply).</summary>
         public bool InputsFromWarehouse;
 
@@ -89,7 +98,7 @@ namespace AutoTrader.Trading
 
         public CashBand Band;
 
-        /// <summary>Days since AT's last visit to the town; negative when unknown (then the stale rule does not apply).</summary>
+        /// <summary>Days since AT's last visit to the town; negative when AT has never been there (forced 0, <see cref="WorkshopReason.NeverVisited"/>).</summary>
         public int DaysSinceVisit;
 
         /// <summary>The campaign day.</summary>
@@ -121,6 +130,9 @@ namespace AutoTrader.Trading
 
         /// <summary>Shadow mode: AT would change the vanilla share now (<see cref="DiffersFromCurrent"/> and <see cref="HoldAllows"/>).</summary>
         public bool WouldChange;
+
+        /// <summary>The held (shadow) share changed in this evaluation: it moved to the target, the hold did not postpone it.</summary>
+        public bool HeldChanged;
 
         /// <summary>The change skips the hold: Short cash, stale, or the capital guard lowering the share.</summary>
         public bool Forced;
@@ -167,11 +179,11 @@ namespace AutoTrader.Trading
         /// <summary>The share moves in steps of a quarter, as in the clan screen.</summary>
         public const double ShareStep = 0.25;
 
-        /// <summary>The vanilla InitialCapital of a workshop.</summary>
-        public const double InitialCapital = 10000.0;
+        /// <summary>A default InitialCapital for tests; the connector passes the engine's value.</summary>
+        public const double DefaultInitialCapital = 10000.0;
 
-        /// <summary>The workshop's daily expense.</summary>
-        public const double DailyExpense = 100.0;
+        /// <summary>A default daily expense for tests; the connector passes the engine's value.</summary>
+        public const double DefaultDailyExpense = 100.0;
 
         /// <summary>AT's last visit is stale after this many visit gaps.</summary>
         public const double StaleGaps = 2.0;
@@ -232,9 +244,9 @@ namespace AutoTrader.Trading
             bool stocking = abarPermille >= EnterPermille ? true : abarPermille <= LeavePermille ? false : heldPct > 0;
 
             double visitGap = input.VisitGapDays;
-            double expenses = input.DailyInputCost + DailyExpense;
+            double expenses = input.DailyInputCost + input.DailyExpense;
             double rhoCap = 1.0;
-            if (!input.InputsFromWarehouse && input.Capital < InitialCapital + visitGap * expenses)
+            if (!input.InputsFromWarehouse && input.Capital < input.InitialCapital + visitGap * expenses)
             {
                 rhoCap = Math.Max(0.0, 1.0 - expenses / baseline);
             }
@@ -242,7 +254,8 @@ namespace AutoTrader.Trading
             double rhoFit = need > 0.0 ? Math.Max(0.0, input.FreeWarehouseWeight / need) : 1.0;
             double rhoBand = input.Band == CashBand.Comfortable ? 1.0 : input.Band == CashBand.Recovering ? held : 0.0;
 
-            bool stale = input.DaysSinceVisit >= 0 && input.DaysSinceVisit > StaleGaps * visitGap;
+            bool neverVisited = input.DaysSinceVisit < 0;
+            bool stale = !neverVisited && input.DaysSinceVisit > StaleGaps * visitGap;
             bool forced = false;
             double wanted;
             WorkshopReason reason;
@@ -252,11 +265,11 @@ namespace AutoTrader.Trading
                 forced = true;
                 reason = WorkshopReason.CashShort;
             }
-            else if (stale)
+            else if (neverVisited || stale)
             {
                 wanted = 0.0;
                 forced = true;
-                reason = WorkshopReason.Stale;
+                reason = neverVisited ? WorkshopReason.NeverVisited : WorkshopReason.Stale;
             }
             else if (!stocking)
             {
@@ -307,6 +320,7 @@ namespace AutoTrader.Trading
                 DiffersFromCurrent = wantedPct != currentPct,
                 HoldAllows = holdAllows,
                 WouldChange = wantedPct != currentPct && holdAllows,
+                HeldChanged = moves,
                 Forced = forced,
                 Reason = reason,
                 ExpectedProfitPerDayVsSellNow = target * gain,
@@ -347,6 +361,8 @@ namespace AutoTrader.Trading
                     return "cash below twice the floor, share not raised";
                 case WorkshopReason.Stale:
                     return "no visit for too long, nobody collects the stock";
+                case WorkshopReason.NeverVisited:
+                    return "never visited";
                 case WorkshopReason.CapitalGuard:
                     return "workshop capital too low to stock more";
                 case WorkshopReason.WarehouseRoom:

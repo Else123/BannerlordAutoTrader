@@ -17,6 +17,8 @@ namespace SpeedTradingTests
                 Outputs = new[] { new WorkshopOutput(units, credit, net, 1.0) },
                 Capital = 20000,
                 DailyInputCost = 0,
+                InitialCapital = WorkshopPlanner.DefaultInitialCapital,
+                DailyExpense = WorkshopPlanner.DefaultDailyExpense,
                 InputsFromWarehouse = false,
                 VisitGapDays = 7,
                 FreeWarehouseWeight = 6000,
@@ -395,14 +397,58 @@ namespace SpeedTradingTests
         }
 
         [Fact]
-        public void Stale_DoesNotApplyAtExactlyTwoVisitGapsOrWhenUnknown()
+        public void Stale_DoesNotApplyAtExactlyTwoVisitGaps()
         {
             WorkshopPlanInput input = Input(NetFor(0.20));
             input.DaysSinceVisit = 14;
             Assert.Equal(1.0, WorkshopPlanner.Plan(input).TargetShare);
+        }
 
+        [Fact]
+        public void NeverVisitedTown_CountsAsStale_ForcedZeroWithItsOwnReason()
+        {
+            WorkshopPlanInput input = Input(NetFor(0.20));
+            input.CurrentShare = 0.5;
+            input.State = State(200, 9, 50, 9);     // changed yesterday: the hold would postpone an unforced change
             input.DaysSinceVisit = -1;
+
+            WorkshopPlan plan = WorkshopPlanner.Plan(input);
+
+            Assert.Equal(0.0, plan.TargetShare);
+            Assert.True(plan.Forced);
+            Assert.True(plan.HeldChanged);
+            Assert.Equal(WorkshopReason.NeverVisited, plan.Reason);
+            Assert.Equal("never visited", plan.ReasonText);
+        }
+
+        [Fact]
+        public void CapitalGuard_UsesTheEnginesInitialCapitalAndExpense()
+        {
+            // Capital 20000 passes at the defaults (10000 + 7 x 100); with an engine initial capital of 19900 it does not.
+            WorkshopPlanInput input = Input(NetFor(0.20));
             Assert.Equal(1.0, WorkshopPlanner.Plan(input).TargetShare);
+
+            input.InitialCapital = 19900.0;
+            WorkshopPlan guarded = WorkshopPlanner.Plan(input);
+            Assert.True(guarded.TargetShare < 1.0);
+            Assert.Equal(WorkshopReason.CapitalGuard, guarded.Reason);
+
+            input.InitialCapital = WorkshopPlanner.DefaultInitialCapital;
+            input.DailyExpense = 2000.0;        // 10000 + 7 x 2000 = 24000 > 20000
+            Assert.Equal(WorkshopReason.CapitalGuard, WorkshopPlanner.Plan(input).Reason);
+        }
+
+        [Fact]
+        public void HeldChanged_IsTrueOnlyWhenTheHeldShareMoves()
+        {
+            WorkshopPlanInput input = Input(NetFor(0.20));
+            Assert.True(WorkshopPlanner.Plan(input).HeldChanged);           // fresh, 0% held -> 100%
+
+            input.State = State(200, 9, 100, 5);
+            input.CurrentShare = 0.0;
+            WorkshopPlan holding = WorkshopPlanner.Plan(input);
+            Assert.True(holding.WouldChange);                               // differs from vanilla ...
+            Assert.False(holding.HeldChanged);                              // ... but nothing new in the shadow
         }
 
         [Fact]

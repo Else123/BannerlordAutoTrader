@@ -23,6 +23,9 @@ namespace AutoTrader.Trading
         /// <summary>The campaign day of the last (shadow) change of the share, or <see cref="None"/>.</summary>
         public int LastChangeDay;
 
+        /// <summary>The StringId of the workshop type the state belongs to, or null (a type change makes the state void).</summary>
+        public string TypeId;
+
         /// <summary>The state of a workshop AT has never evaluated.</summary>
         public static WorkshopState Fresh
         {
@@ -57,7 +60,7 @@ namespace AutoTrader.Trading
     /// </summary>
     public sealed class WorkshopLedger
     {
-        public const string Header = "ATW1";
+        public const string Header = "ATW1";   // per workshop: key, type id, Abar, last evaluation day, held share, last change day
 
         /// <summary>V_T before AT has seen two visits to a town.</summary>
         public const double DefaultVisitGapDays = 7.0;
@@ -94,6 +97,16 @@ namespace AutoTrader.Trading
             return _workshops.TryGetValue(WorkshopKey(settlementStringId, workshopTag), out state) ? state : WorkshopState.Fresh;
         }
 
+        /// <summary>
+        /// Like <see cref="GetWorkshop(string, string)"/>, but a stored state of another workshop type (the workshop at this
+        /// town and tag changed hands or type) counts as none: <see cref="WorkshopState.Fresh"/>.
+        /// </summary>
+        public WorkshopState GetWorkshop(string settlementStringId, string workshopTag, string typeId)
+        {
+            WorkshopState state = GetWorkshop(settlementStringId, workshopTag);
+            return string.Equals(state.TypeId, typeId, StringComparison.Ordinal) ? state : WorkshopState.Fresh;
+        }
+
         public void SetWorkshop(string settlementStringId, string workshopTag, WorkshopState state)
         {
             _workshops[WorkshopKey(settlementStringId, workshopTag)] = state;
@@ -103,6 +116,24 @@ namespace AutoTrader.Trading
         public bool RemoveWorkshop(string settlementStringId, string workshopTag)
         {
             return _workshops.Remove(WorkshopKey(settlementStringId, workshopTag));
+        }
+
+        /// <summary>Drops every workshop whose key is not in <paramref name="ownedKeys"/> (<see cref="WorkshopKey"/>); returns how many.</summary>
+        public int RemoveWorkshopsExcept(ISet<string> ownedKeys)
+        {
+            var gone = new List<string>();
+            foreach (string key in _workshops.Keys)
+            {
+                if (ownedKeys == null || !ownedKeys.Contains(key))
+                {
+                    gone.Add(key);
+                }
+            }
+            foreach (string key in gone)
+            {
+                _workshops.Remove(key);
+            }
+            return gone.Count;
         }
 
         /// <summary>V_T of a town in days: the stored average, or <see cref="DefaultVisitGapDays"/> without one.</summary>
@@ -160,6 +191,7 @@ namespace AutoTrader.Trading
             {
                 WorkshopState s = _workshops[key];
                 Put(sb, key);
+                Put(sb, s.TypeId);
                 Put(sb, s.AbarPermille);
                 Put(sb, s.LastEvalDay);
                 Put(sb, s.ShadowRhoPct);
@@ -203,8 +235,10 @@ namespace AutoTrader.Trading
                 for (int i = 0; i < workshops; i++)
                 {
                     string key = reader.Next();
+                    string typeId = reader.Next();
                     var s = new WorkshopState
                     {
+                        TypeId = typeId.Length > 0 ? typeId : null,
                         AbarPermille = reader.NextInt(),
                         LastEvalDay = reader.NextInt(),
                         ShadowRhoPct = reader.NextInt(),

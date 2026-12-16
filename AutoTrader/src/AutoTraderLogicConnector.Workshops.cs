@@ -17,13 +17,26 @@ namespace AutoTrader
     // warehouse behaviour is called anywhere in the mod.
     partial class AutoTraderLogicConnector
     {
-        private const string NeutralCulture = "neutral_culture";
         private const int MaxCreditPerUnit = 1000;
 
         private bool _workshopProbeDone;
 
-        // Representative item per town and category, once per session ("townId|categoryId"); null = the category has no item.
+        // Once per session: one unreadable town price, one unreadable workshop.
+        private bool _townFailureLogged;
+        private bool _workshopReadFailureLogged;
+
+        // Representative item per town and category, per campaign ("townId|categoryId"); null = the category has no item.
         private readonly Dictionary<string, ItemObject> _workshopItems = new Dictionary<string, ItemObject>();
+
+        public bool WorkshopsEnabled
+        {
+            get { return AutoTraderConfig.ManageWorkshopsValue; }
+        }
+
+        public void ResetWorkshopSession()
+        {
+            _workshopItems.Clear();
+        }
 
         public string ProbeWorkshops()
         {
@@ -82,99 +95,145 @@ namespace AutoTrader
             IWorkshopWarehouseCampaignBehavior behavior = Campaign.Current.GetCampaignBehavior<IWorkshopWarehouseCampaignBehavior>();
             WorkshopModel model = Campaign.Current.Models.WorkshopModel;
             IFaction playerFaction = Clan.PlayerClan.MapFaction;
-            // N_c per town and item, shared by the player's workshops in one town; a failing town is logged once per read.
-            var bestElsewhere = new Dictionary<string, double>();
-            bool townFailureLogged = false;
+            // N_c per town and item, shared by the player's workshops in one town (with the towns skipped while reading it).
+            var bestElsewhere = new Dictionary<string, KeyValuePair<double, int>>();
 
             foreach (Workshop workshop in owned)
             {
-                Settlement settlement = workshop.Settlement;
-                Town town = settlement != null ? settlement.Town : null;
-                if (town == null || workshop.WorkshopType == null)
+                try
                 {
-                    continue;
-                }
-
-                var unitsPerDay = new Dictionary<ItemCategory, double>();
-                double inputCost = 0.0;
-                foreach (WorkshopType.Production production in workshop.WorkshopType.Productions)
-                {
-                    double speed = model.GetEffectiveConversionSpeedOfProduction(workshop, production.ConversionSpeed, false).ResultNumber;
-                    bool paid = true;
-                    foreach ((ItemCategory category, int count) in production.Outputs)
+                    WorkshopSnapshot snapshot = ReadWorkshop(workshop, behavior, model, playerFaction, bestElsewhere);
+                    if (snapshot != null)
                     {
-                        if (category == null || !category.IsTradeGood)
-                        {
-                            paid = false;
-                            continue;
-                        }
-                        double sum;
-                        unitsPerDay.TryGetValue(category, out sum);
-                        unitsPerDay[category] = sum + speed * count;
-                    }
-                    foreach ((ItemCategory category, int count) in production.Inputs)
-                    {
-                        if (category == null || !category.IsTradeGood)
-                        {
-                            paid = false;
-                        }
-                    }
-                    if (!paid)
-                    {
-                        continue;
-                    }
-                    foreach ((ItemCategory category, int count) in production.Inputs)
-                    {
-                        ItemObject item = RepresentativeItem(town, category);
-                        if (item != null)
-                        {
-                            inputCost += speed * count * town.GetItemPrice(item);
-                        }
+                        result.Add(snapshot);
                     }
                 }
-
-                var outputs = new List<WorkshopOutput>();
-                foreach (KeyValuePair<ItemCategory, double> pair in unitsPerDay)
+                catch (Exception e)
                 {
-                    ItemObject item = RepresentativeItem(town, pair.Key);
-                    if (item == null)
+                    // One bad workshop is skipped; its ledger entry stays (ReadFailed) and the feature keeps running.
+                    if (!_workshopReadFailureLogged)
                     {
-                        continue;
+                        _workshopReadFailureLogged = true;
+                        AutoTraderHelpers.LogError("AutoTraderLogicConnector.Workshops.ReadWorkshops", e);
                     }
-                    double credit = Math.Min(MaxCreditPerUnit, town.GetItemPrice(item));
-                    string key = settlement.StringId + "|" + item.StringId;
-                    double net;
-                    if (!bestElsewhere.TryGetValue(key, out net))
-                    {
-                        net = BestNetElsewhere(town, item, ref townFailureLogged);
-                        bestElsewhere[key] = net;
-                    }
-                    outputs.Add(new WorkshopOutput(pair.Value, credit, net, item.Weight));
+                    AddFailedSnapshot(result, workshop);
                 }
-
-                result.Add(new WorkshopSnapshot
-                {
-                    SettlementId = settlement.StringId,
-                    Tag = workshop.Tag,
-                    TypeName = workshop.WorkshopType.Name.ToString(),
-                    TownName = settlement.Name.ToString(),
-                    Capital = workshop.Capital,
-                    CurrentShare = behavior.GetStockProductionInWarehouseRatio(workshop),
-                    InputsFromWarehouse = behavior.IsGettingInputsFromWarehouse(workshop),
-                    FreeWarehouseWeight = Math.Max(0.0, model.WarehouseCapacity - behavior.GetWarehouseItemRosterWeight(settlement)),
-                    Foreign = town.MapFaction != playerFaction,
-                    DailyInputCost = inputCost,
-                    Outputs = outputs
-                });
             }
             return result;
         }
 
-        // N_c: the best sale price of the item in another town within the search radius of this one, after transport
-        // (as LossFloor.NetPrice); 0 when no town qualifies.
-        private double BestNetElsewhere(Town from, ItemObject item, ref bool failureLogged)
+        private static void AddFailedSnapshot(List<WorkshopSnapshot> result, Workshop workshop)
         {
-            bool unlimitedRadius = AutoTraderConfig.SearchRadiusValue > 999;
+            try
+            {
+                if (workshop.Settlement != null)
+                {
+                    result.Add(new WorkshopSnapshot { SettlementId = workshop.Settlement.StringId, Tag = workshop.Tag, ReadFailed = true });
+                }
+            }
+            catch (Exception)
+            {
+                // Without a key there is nothing to keep.
+            }
+        }
+
+        private WorkshopSnapshot ReadWorkshop(Workshop workshop, IWorkshopWarehouseCampaignBehavior behavior, WorkshopModel model,
+            IFaction playerFaction, Dictionary<string, KeyValuePair<double, int>> bestElsewhere)
+        {
+            Settlement settlement = workshop.Settlement;
+            Town town = settlement != null ? settlement.Town : null;
+            if (town == null || workshop.WorkshopType == null)
+            {
+                return null;
+            }
+
+            var plains = new List<ProductionPlain>();
+            var categories = new Dictionary<string, ItemCategory>();
+            foreach (WorkshopType.Production production in workshop.WorkshopType.Productions)
+            {
+                double speed = model.GetEffectiveConversionSpeedOfProduction(workshop, production.ConversionSpeed, false).ResultNumber;
+                plains.Add(new ProductionPlain
+                {
+                    Speed = speed,
+                    Inputs = ToEntries(production.Inputs, categories),
+                    Outputs = ToEntries(production.Outputs, categories)
+                });
+            }
+            ProductionTotals totals = WorkshopRules.Aggregate(plains);
+
+            // I: every input entry of a paid production costs its price once per cycle.
+            double inputCost = 0.0;
+            foreach (KeyValuePair<string, double> input in totals.InputPaymentsPerDay)
+            {
+                ItemObject item = RepresentativeItem(town, categories[input.Key]);
+                if (item != null)
+                {
+                    inputCost += input.Value * town.GetItemPrice(item);
+                }
+            }
+
+            var outputs = new List<WorkshopOutput>();
+            int skippedTowns = 0;
+            foreach (KeyValuePair<string, double> output in totals.OutputUnitsPerDay)
+            {
+                ItemObject item = RepresentativeItem(town, categories[output.Key]);
+                if (item == null)
+                {
+                    continue;
+                }
+                double credit = Math.Min(MaxCreditPerUnit, town.GetItemPrice(item));
+                string key = settlement.StringId + "|" + item.StringId;
+                KeyValuePair<double, int> net;
+                if (!bestElsewhere.TryGetValue(key, out net))
+                {
+                    int skipped = 0;
+                    net = new KeyValuePair<double, int>(BestNetElsewhere(town, item, ref skipped), skipped);
+                    bestElsewhere[key] = net;
+                }
+                skippedTowns = Math.Max(skippedTowns, net.Value);
+                outputs.Add(new WorkshopOutput(output.Value, credit, net.Key, item.Weight));
+            }
+
+            return new WorkshopSnapshot
+            {
+                SettlementId = settlement.StringId,
+                Tag = workshop.Tag,
+                TypeId = workshop.WorkshopType.StringId,
+                TypeName = workshop.WorkshopType.Name.ToString(),
+                TownName = settlement.Name.ToString(),
+                Capital = workshop.Capital,
+                InitialCapital = workshop.InitialCapital,
+                DailyExpense = model.DailyExpense,
+                CurrentShare = behavior.GetStockProductionInWarehouseRatio(workshop),
+                InputsFromWarehouse = behavior.IsGettingInputsFromWarehouse(workshop),
+                FreeWarehouseWeight = Math.Max(0.0, model.WarehouseCapacity - behavior.GetWarehouseItemRosterWeight(settlement)),
+                Foreign = town.MapFaction != playerFaction,
+                DailyInputCost = inputCost,
+                Outputs = outputs,
+                SkippedTowns = skippedTowns
+            };
+        }
+
+        private static List<ProductionEntry> ToEntries(IEnumerable<(ItemCategory, int)> entries, Dictionary<string, ItemCategory> categories)
+        {
+            var list = new List<ProductionEntry>();
+            foreach ((ItemCategory category, int count) in entries)
+            {
+                if (category != null)
+                {
+                    categories[category.StringId] = category;
+                }
+                list.Add(new ProductionEntry(category != null ? category.StringId : null, category != null && category.IsTradeGood, count));
+            }
+            return list;
+        }
+
+        // N_c: the best sale price of the item in another town within the search radius of this one, after transport
+        // (as LossFloor.NetPrice); 0 when no town qualifies. Towns whose price cannot be read are counted in skipped.
+        private double BestNetElsewhere(Town from, ItemObject item, ref int skipped)
+        {
+            // The same condition as the other market scans (GetNearbySellOffers).
+            bool unlimitedRadius = AutoTraderConfig.UseWeightedValue || AutoTraderConfig.SearchRadiusValue > 999;
             double best = 0.0;
             foreach (Town other in Town.AllTowns)
             {
@@ -199,9 +258,10 @@ namespace AutoTrader
                 }
                 catch (Exception e)
                 {
-                    if (!failureLogged)
+                    skipped++;
+                    if (!_townFailureLogged)
                     {
-                        failureLogged = true;
+                        _townFailureLogged = true;
                         AutoTraderHelpers.LogError("AutoTraderLogicConnector.Workshops.BestNetElsewhere", e);
                     }
                 }
@@ -209,8 +269,8 @@ namespace AutoTrader
             return best;
         }
 
-        // The item a category stands for in a town: the cheapest item of the category that vanilla would produce there (no
-        // culture, neutral, or the town's culture), else the cheapest of the category. Cached per session.
+        // The item a category stands for in a town (WorkshopRules.PickRepresentative over the items vanilla may produce).
+        // Cached per campaign.
         private ItemObject RepresentativeItem(Town town, ItemCategory category)
         {
             if (category == null)
@@ -224,33 +284,47 @@ namespace AutoTrader
                 return cached;
             }
 
-            ItemObject cheapestPreferred = null;
-            ItemObject cheapest = null;
+            var items = new List<ItemObject>();
+            var candidates = new List<ItemCandidate>();
             foreach (ItemObject item in MBObjectManager.Instance.GetObjectTypeList<ItemObject>())
             {
                 if (item == null || item.ItemCategory != category)
                 {
                     continue;
                 }
-                if (IsCheaper(item, cheapest))
-                {
-                    cheapest = item;
-                }
-                bool preferred = item.Culture == null || item.Culture.StringId == NeutralCulture || item.Culture == town.Culture;
-                if (preferred && IsCheaper(item, cheapestPreferred))
-                {
-                    cheapestPreferred = item;
-                }
+                // Vanilla IsProducable (WorkshopsCampaignBehavior).
+                bool producible = !item.MultiplayerItem && !item.NotMerchandise && !item.IsCraftedByPlayer;
+                items.Add(item);
+                candidates.Add(new ItemCandidate(item.Value, item.StringId, item.Culture != null ? item.Culture.StringId : null, producible));
             }
-            ItemObject chosen = cheapestPreferred ?? cheapest;
+            int index = WorkshopRules.PickRepresentative(candidates, town.Culture != null ? town.Culture.StringId : null);
+            ItemObject chosen = index >= 0 ? items[index] : null;
             _workshopItems[key] = chosen;
             return chosen;
         }
+    }
 
-        private static bool IsCheaper(ItemObject item, ItemObject than)
+    /// <summary>Writes the workshop shadow's proof lines and errors to the mod log.</summary>
+    internal sealed class WorkshopLog : IWorkshopLog
+    {
+        public void ProofLine(string line)
         {
-            return than == null || item.Value < than.Value
-                || (item.Value == than.Value && string.CompareOrdinal(item.StringId, than.StringId) < 0);
+            AutoTraderHelpers.ProofLine(line);
+        }
+
+        public void Proof(string tag, string text)
+        {
+            AutoTraderHelpers.Proof(tag, text);
+        }
+
+        public void Error(string where, Exception e)
+        {
+            AutoTraderHelpers.LogError(where, e);
+        }
+
+        public void ErrorText(string text)
+        {
+            AutoTraderHelpers.LogErrorText(text);
         }
     }
 }

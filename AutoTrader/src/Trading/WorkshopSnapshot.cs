@@ -15,12 +15,21 @@ namespace AutoTrader.Trading
         /// <summary>The workshop tag (other half of the ledger key).</summary>
         public string Tag;
 
+        /// <summary>The workshop type's StringId: a workshop of another type at the same town and tag is a new workshop.</summary>
+        public string TypeId;
+
         /// <summary>The workshop type's display name, for the proof log.</summary>
         public string TypeName;
 
         public string TownName;
 
         public double Capital;
+
+        /// <summary>The engine's InitialCapital of this workshop.</summary>
+        public double InitialCapital;
+
+        /// <summary>The engine's daily expense of a workshop.</summary>
+        public double DailyExpense;
 
         /// <summary>The vanilla output share now, 0..1.</summary>
         public double CurrentShare;
@@ -37,6 +46,52 @@ namespace AutoTrader.Trading
         public double DailyInputCost;
 
         public IReadOnlyList<WorkshopOutput> Outputs = new WorkshopOutput[0];
+
+        /// <summary>Towns whose price could not be read for this workshop's N_c (the most over its outputs); 0 = complete.</summary>
+        public int SkippedTowns;
+
+        /// <summary>The workshop could not be read: only its key is set. It stays in the ledger but is not evaluated.</summary>
+        public bool ReadFailed;
+    }
+
+    /// <summary>What <see cref="WorkshopShadow"/> needs from the game: plain values only (the connector implements it).</summary>
+    public interface IWorkshopSource
+    {
+        /// <summary>The MCM switch "Manage my workshops".</summary>
+        bool WorkshopsEnabled { get; }
+
+        /// <summary>
+        /// Guarded probe, once per session: the warehouse behaviour exists and its getters work on the first owned workshop.
+        /// Null when it passes (also when no workshop is owned yet, then it is tried again later); else the failure text.
+        /// </summary>
+        string ProbeWorkshops();
+
+        /// <summary>The campaign day.</summary>
+        int GetCampaignDay();
+
+        /// <summary>StringId of the town the main party trades in; null in a caravan trade or outside a town.</summary>
+        string GetCurrentTownId();
+
+        /// <summary>
+        /// Plain values of every owned workshop. Throws on engine failures of the whole read; a single unreadable town price
+        /// or workshop is skipped (<see cref="WorkshopSnapshot.SkippedTowns"/>, <see cref="WorkshopSnapshot.ReadFailed"/>).
+        /// </summary>
+        IReadOnlyList<WorkshopSnapshot> ReadWorkshops();
+
+        /// <summary>Forgets what was cached from the campaign (a new campaign or a loaded save starts).</summary>
+        void ResetWorkshopSession();
+    }
+
+    /// <summary>Where <see cref="WorkshopShadow"/> writes its proof lines and errors.</summary>
+    public interface IWorkshopLog
+    {
+        void ProofLine(string line);
+
+        void Proof(string tag, string text);
+
+        void Error(string where, Exception e);
+
+        void ErrorText(string text);
     }
 
     /// <summary>Small engine-free formulas the connector uses for the workshop prices.</summary>
