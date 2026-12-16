@@ -44,6 +44,8 @@ namespace AutoTraderSpeed.Scenarios
         private const int GoldG = 20000;
         private const int ReferenceGold = 50000;
         private const int MinMargin = 10;
+        // Phase D only: high enough that the cows (paid ~96, floor ~125) run out of margin before they run out of units, so the AK10 stop happens.
+        private const int MarginD = 30;
         private const int Buffer = 10;
         private const int PackForC = 8;
         private const int SheepForC = 3;
@@ -261,12 +263,13 @@ namespace AutoTraderSpeed.Scenarios
             double reference = ratios.Count > 1 ? ratios[1] : 0;
             double minDays = offers.Min(o => o.Days);
             double maxDays = offers.Max(o => o.Days);
-            bool moved = buyPrice < rig.BuyBase && offers.All(o => o.Sell > rig.RefBase[o.Town]);
+            // A dear town that already had no cows keeps its price (the seeding removes nothing there), so: none cheaper, at least one dearer.
+            bool moved = buyPrice < rig.BuyBase && offers.All(o => o.Sell >= rig.RefBase[o.Town]) && offers.Any(o => o.Sell > rig.RefBase[o.Town]);
             ctx.Log("a before: men " + men + ", cap " + cap + ", gold " + Hero.MainHero.Gold + ", wage reserve W " + wage + ", speed " + speed.ToString("0.00", CultureInfo.InvariantCulture)
                 + ", buy price " + buyPrice.ToString("0", CultureInfo.InvariantCulture) + ", offers " + string.Join("; ", offers.Select(o => o.Town.StringId + " sell " + o.Sell.ToString("0", CultureInfo.InvariantCulture)
                     + " days " + o.Days.ToString("0.00", CultureInfo.InvariantCulture))));
             ctx.Check("a.premise", men == MenA && offers.Count >= 2 && moved && reference >= MinReferenceRatio && minDays >= 0.1 && maxDays <= 15,
-                "50 members, >= 2 offers, seeded prices moved (buy cheaper, dear towns dearer than before), second-best reference first-unit sell / buy >= " + MinReferenceRatio
+                "50 members, >= 2 offers, seeded prices moved (buy cheaper, no dear town cheaper and at least one dearer than before), second-best reference first-unit sell / buy >= " + MinReferenceRatio
                 + ", days of nearest and farthest offer within 0.1-15",
                 "members " + men + ", offers " + offers.Count + ", prices moved " + moved + " (buy " + buyPrice.ToString("0", CultureInfo.InvariantCulture) + " vs base " + rig.BuyBase.ToString("0", CultureInfo.InvariantCulture)
                 + "), reference ratio " + reference.ToString("0.00", CultureInfo.InvariantCulture) + ", days " + minDays.ToString("0.00", CultureInfo.InvariantCulture) + "-" + maxDays.ToString("0.00", CultureInfo.InvariantCulture));
@@ -290,6 +293,9 @@ namespace AutoTraderSpeed.Scenarios
             ctx.Log("a after: gold " + Hero.MainHero.Gold + ", herd " + herd + ", report livestock lines " + Describe(lines) + "; proof lines: " + string.Join(" | ", buys.Select(p => p.Text)));
 
             rig.AAveragePrice = buys.Sum(p => (long)p.Price * p.Quantity) > 0 ? (int)(buys.Sum(p => (long)p.Price * p.Quantity) / buys.Sum(p => p.Quantity)) : 0;
+            string cowName = rig.Cow.Name.ToString();
+            List<ProofEntry> cowBuys = buys.Where(p => p.Item == cowName).ToList();
+            rig.ACowPrice = cowBuys.Sum(p => p.Quantity) > 0 ? (int)(cowBuys.Sum(p => (long)p.Price * p.Quantity) / cowBuys.Sum(p => p.Quantity)) : 0;
             List<int> margins = DebugBuy.Matches(run.Log).Cast<Match>().Select(m => int.Parse(m.Groups["mg"].Value, CultureInfo.InvariantCulture)).ToList();
             rig.BestMargin = margins.Count > 0 ? (int?)margins.Max() : null;
             ctx.Log("a margins of the bought units: " + (margins.Count == 0 ? "none" : "best " + margins.Max() + "%, worst " + margins.Min() + "%") + ", average price " + rig.AAveragePrice);
@@ -313,6 +319,7 @@ namespace AutoTraderSpeed.Scenarios
             Settlement dear = rig.Refs[0];
             int livestockBefore = party.ItemRoster.NumberOfLivestockAnimals;
             int cowsBefore = party.ItemRoster.GetItemNumber(rig.Cow);
+            ConfigureSettings(rig, MarginD, Buffer);
 
             foreach (ScenarioStep step in TownFixture.LeaveTown())
             {
@@ -326,10 +333,10 @@ namespace AutoTraderSpeed.Scenarios
 
             double dearPrice = MarketPrice(dear, rig.Cow, true);
             ctx.Log("d before: town " + dear.StringId + " (gold " + dear.Town.Gold + ", cows " + dear.ItemRoster.GetItemNumber(rig.Cow) + ", sell price " + dearPrice.ToString("0", CultureInfo.InvariantCulture)
-                + "), party livestock " + livestockBefore + " (cows " + cowsBefore + "), average purchase price of A " + rig.AAveragePrice);
-            ctx.Check("d.premise", rig.AAveragePrice > 0 && cowsBefore > 0 && dearPrice >= rig.AAveragePrice * (1 + MinMargin / 100.0),
-                "A left cows with a known purchase price and the dear town pays >= purchase x (1 + " + MinMargin + " %)",
-                "A average " + rig.AAveragePrice + ", cows " + cowsBefore + ", dear price " + dearPrice.ToString("0", CultureInfo.InvariantCulture));
+                + "), party livestock " + livestockBefore + " (cows " + cowsBefore + "), average purchase price of A " + rig.AAveragePrice + ", of the cows " + rig.ACowPrice + ", minimum margin " + MarginD + "%");
+            ctx.Check("d.premise", rig.ACowPrice > 0 && cowsBefore > 0 && dearPrice >= rig.ACowPrice * (1 + MarginD / 100.0),
+                "A left cows with a known purchase price and the dear town pays the first unit >= cow purchase x (1 + " + MarginD + " %)",
+                "A cow price " + rig.ACowPrice + ", cows " + cowsBefore + ", dear price " + dearPrice.ToString("0", CultureInfo.InvariantCulture));
 
             var runD = new RunResult();
             foreach (ScenarioStep step in RunTrade(rig, "d", runD))
@@ -344,21 +351,25 @@ namespace AutoTraderSpeed.Scenarios
                 Match start = RunStart.Match(runD.Log);
                 int keep = start.Success ? int.Parse(start.Groups["k"].Value, CultureInfo.InvariantCulture) : -1;
                 int livestockAfter = party.ItemRoster.NumberOfLivestockAnimals;
+                int cowsAfter = party.ItemRoster.GetItemNumber(rig.Cow);
                 bool blocked = runD.Log.IndexOf("do not sell livestock: price", StringComparison.Ordinal) >= 0;
-                ctx.Log("d after: livestock " + livestockBefore + " -> " + livestockAfter + ", keep K " + keep + ", price block logged " + blocked + ", report sold " + Describe(sold)
+                ctx.Log("d after: livestock " + livestockBefore + " -> " + livestockAfter + " (cows " + cowsBefore + " -> " + cowsAfter + "; the run may buy other animals after selling), keep K " + keep + ", price block logged " + blocked + ", report sold " + Describe(sold)
                     + "; proof: " + string.Join(" | ", sells.Select(p => p.Text)));
                 ctx.Check("d.sold", sold.Count > 0 && sold.All(l => l.Profit.HasValue && l.Profit.Value > 0), "livestock Sold lines, each with a profit > 0", Describe(sold));
-                ctx.Check("d.each-unit-margin", sells.Count > 0 && sells.All(p => p.Margin.HasValue && p.Margin.Value >= MinMargin),
-                    "every livestock [sell] line (its last unit is the lowest) has margin >= +" + MinMargin + "%", sells.Count + " line(s): " + string.Join(" | ", sells.Select(p => p.Text)));
-                ctx.Check("d.stops-at-margin", keep >= 0 && (livestockAfter == keep || (livestockAfter > keep && blocked)),
-                    "units remain with a 'do not sell livestock: price' line, or livestock after == K",
-                    "livestock after " + livestockAfter + ", K " + keep + ", block line " + blocked);
+                ctx.Check("d.each-unit-margin", sells.Count > 0 && sells.All(p => p.Margin.HasValue && p.Margin.Value >= MarginD),
+                    "every livestock [sell] line (its last unit is the lowest) has margin >= +" + MarginD + "%", sells.Count + " line(s): " + string.Join(" | ", sells.Select(p => p.Text)));
+                // Judged on the cows: the run also buys trade animals (sheep) after selling, so the total says nothing about where selling stopped.
+                // At MarginD the price falls below the floor before the cows run out: units must remain and the stop must be logged (AK10).
+                ctx.Check("d.stops-at-margin", keep >= 0 && cowsAfter > 0 && blocked,
+                    "cows remain after the sale and the stop is logged with a 'do not sell livestock: price' line",
+                    "cows after " + cowsAfter + ", livestock after " + livestockAfter + ", K " + keep + ", block line " + blocked);
                 ctx.Check("d.proof-sell", sells.Any(p => p.Herd.HasValue && p.Margin.HasValue), "a livestock [sell] line with herd= and margin=", sells.Count + " line(s)");
                 int reserve = Math.Min(rig.Settings.KeepLivestockReserve, livestockBefore);
                 ctx.Check("d.keep-floor", livestockAfter >= reserve, "livestock after >= KeepLivestockReserve (" + rig.Settings.KeepLivestockReserve + ", capped by what was held)", "livestock " + livestockAfter);
             }
 
             // E: back at the cheap town with a full herd (so nothing is bought either) bought at the dear price.
+            ConfigureSettings(rig, MinMargin, Buffer);
             foreach (ScenarioStep step in TownFixture.LeaveTown())
             {
                 yield return step;
@@ -452,19 +463,21 @@ namespace AutoTraderSpeed.Scenarios
 
             int herd1 = Herd(party);
             var run2 = new RunResult();
-            foreach (ScenarioStep step in RunTrade(rig, "c2", run2))
+            foreach (ScenarioStep step in RunTrade(rig, "c2", run2, false))
             {
                 yield return step;
             }
 
             int herd2 = Herd(party);
-            if (run1.Report == null || run2.Report == null)
+            if (run1.Report == null)
             {
                 yield break;
             }
 
-            List<ReportLine> bought2 = run2.Report.Lines.Where(l => l.Action == ReportAction.Bought && IsLivestockId(l.ItemId)).ToList();
-            List<ReportLine> surplus = run1.Report.Lines.Concat(run2.Report.Lines).Where(l => l.Action == ReportAction.Sold && l.Reason == ReportReason.HerdSurplus).ToList();
+            // Run 2 may have no report at all: with the herd full there is nothing to buy or sell, and an empty report is not stored.
+            List<ReportLine> lines2 = run2.Report != null ? run2.Report.Lines.ToList() : new List<ReportLine>();
+            List<ReportLine> bought2 = lines2.Where(l => l.Action == ReportAction.Bought && IsLivestockId(l.ItemId)).ToList();
+            List<ReportLine> surplus = run1.Report.Lines.Concat(lines2).Where(l => l.Action == ReportAction.Sold && l.Reason == ReportReason.HerdSurplus).ToList();
             bool surplusProof = ParseProof(run1.Log + "\n" + run2.Log).Any(p => !p.Buying && p.Reason == "HerdSurplus");
             ctx.Log("c after: herd " + herdBefore + " -> " + herd1 + " -> " + herd2 + ", run 2 livestock buys " + Describe(bought2));
             ctx.Check("c.herd-equals-men", herd1 == men && herd2 <= men, "roster herd after run 1 == men (" + men + ") and never more after run 2", "herd " + herd1 + " then " + herd2);
@@ -602,6 +615,7 @@ namespace AutoTraderSpeed.Scenarios
             public FixedTroops Troops;
             public int? BestMargin;
             public int AAveragePrice;
+            public int ACowPrice;
         }
 
         private sealed class Offer
@@ -687,7 +701,7 @@ namespace AutoTraderSpeed.Scenarios
         }
 
         // One AutoTrader run through TradeBehavior (screen opened and closed like the sibling scenarios do); the log and the new report are in the result.
-        private static IEnumerable<ScenarioStep> RunTrade(Rig rig, string tag, RunResult result)
+        private static IEnumerable<ScenarioStep> RunTrade(Rig rig, string tag, RunResult result, bool reportExpected = true)
         {
             IScenarioContext ctx = rig.Ctx;
             ctx.Log("===== " + tag + " =====");
@@ -717,8 +731,12 @@ namespace AutoTraderSpeed.Scenarios
             result.Log = ModLogFile.ReadSince(logOffset);
             result.Report = trade.TradeReports.Count > 0 && !ReferenceEquals(trade.TradeReports[0], newestBefore) ? trade.TradeReports[0] : null;
             crash = crash || result.Log.IndexOf(CrashLogMarker, StringComparison.Ordinal) >= 0;
-            ctx.Check(tag + ".run-completed", opened && closed && result.Report != null && !crash, "screen opened and closed, a new trade report exists, no '" + CrashLogMarker + "' in the log",
-                "opened " + opened + ", closed " + closed + ", report " + (result.Report != null) + ", crash marker " + crash);
+            // A run without a single transaction or kept line leaves no report by design (TradeReportHistory.Add ignores it); its [run] end line proves it ran.
+            bool runEnded = result.Log.IndexOf("[run] end", StringComparison.Ordinal) >= 0;
+            ctx.Check(tag + ".run-completed", opened && closed && (reportExpected ? result.Report != null : runEnded) && !crash,
+                reportExpected ? "screen opened and closed, a new trade report exists, no '" + CrashLogMarker + "' in the log"
+                    : "screen opened and closed, a [run] end line (no report needed: nothing to trade), no '" + CrashLogMarker + "' in the log",
+                "opened " + opened + ", closed " + closed + ", report " + (result.Report != null) + ", [run] end " + runEnded + ", crash marker " + crash);
             foreach (string line in result.Log.Replace("\r", string.Empty).Split('\n').Where(l => l.Contains("[livestock]") && !l.Contains("[livestock] buy") && !l.Contains("[livestock] skip")).Take(6))
             {
                 ctx.Log(tag + " log> " + (line.Length > 220 ? line.Substring(0, 220) : line));
