@@ -116,6 +116,7 @@
     <Compile Include="EarlyGameScenario.cs" />
     <Compile Include="GrainReserveScenario.cs" />
     <Compile Include="LivestockMeasureScenario.cs" />
+    <Compile Include="LivestockTradeScenario.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- The README's example preset file, embedded so the scenario writes exactly the documented text. -->
